@@ -4,6 +4,16 @@
 
 Dotweave is a local-first, cross-device pixel art and frame-by-frame animation editor. It ships as a Progressive Web App, Windows/Linux desktop installers and an Android APK, stores projects locally in each app, and uses a self-contained `.pxproj` archive that round-trips losslessly.
 
+## 预览
+
+![Dotweave 编辑器演示](docs/assets/demo.gif)
+
+| 桌面编辑器 | 移动端 |
+|---|---|
+| ![桌面编辑器](docs/assets/screenshots/editor-desktop.png) | <img src="docs/assets/screenshots/editor-mobile.png" width="260" alt="移动端编辑器"> |
+
+示例工程为内部生成的像素小鸟（32×32、两层两帧、链接/动画演示），不含任何真实作品数据。
+
 ## 适合谁 / 不适合谁
 
 **适合：**
