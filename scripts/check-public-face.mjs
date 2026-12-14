@@ -21,6 +21,7 @@ const words = {
   refApp: "墨" + "契|Mo" + "qi",
   workflow: "用户" + "裁决|内部" + "复核|任务" + "编号|老" + "板|阶段" + "[0-9]",
   privateDrive: "C:" + "\\\\Project|/c/" + "Project|/mnt/" + "c/",
+  internalStage: "\\bW\\d+(?:-\\d+)?\\b|\\bStage\\s*\\d+\\b",
 };
 const forbiddenGlobal = [
   ["internal task ID", new RegExp("\\b" + words.task + "\\b")],
@@ -32,6 +33,7 @@ const forbiddenGlobal = [
   ["real device/serial", new RegExp(words.device)],
   ["absolute private path", new RegExp(words.privateDrive)],
   ["internal reference sample name", new RegExp(words.refApp)],
+  ["internal stage/worksheet label", new RegExp(words.internalStage)],
 ];
 const commentExtensions = new Set([".rs", ".js", ".mjs", ".cjs", ".css", ".html", ".toml", ".yml", ".yaml"]);
 const datePattern = /20\d\d-\d\d-\d\d/;

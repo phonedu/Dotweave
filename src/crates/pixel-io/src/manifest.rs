@@ -16,7 +16,7 @@ use crate::error::PxprojError;
 /// The public baseline is schema version 10. Older development schemas are
 /// rejected explicitly; this build never migrates or guesses them.
 pub const SCHEMA_VERSION: u32 = 10;
-/// Canonical color-mode string (M0 only supports `rgba8`).
+/// Canonical color-mode string (only supports `rgba8`).
 pub const COLOR_MODE_RGBA8: &str = "rgba8";
 /// Default `backgroundColor` (opaque white): used for new documents.
 pub const DEFAULT_BACKGROUND_HEX: &str = "#ffffffff";

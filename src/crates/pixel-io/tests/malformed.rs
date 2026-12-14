@@ -1,4 +1,4 @@
-//! Table-driven malformed-input samples (W1-08).
+//! Table-driven malformed-input samples.
 //!
 //! Every sample must produce a typed `PxprojError` (`IO` or
 //! `InvalidArgument`) quickly and without panicking. This is the single list
@@ -156,8 +156,31 @@ fn samples() -> Vec<(&'static str, Vec<u8>)> {
             ),
         ),
         (
-            "old schema",
+            "old schema v1",
             project(&manifest(1, "rgba8", CEL, None), Some(PALETTE), None),
+        ),
+        (
+            "old schema v9",
+            project(&manifest(9, "rgba8", CEL, None), Some(PALETTE), None),
+        ),
+        (
+            "missing schemaVersion",
+            project(
+                &valid_manifest().replace(r#""schemaVersion":10,"#, ""),
+                Some(PALETTE),
+                None,
+            ),
+        ),
+        (
+            "duplicate schemaVersion",
+            project(
+                &valid_manifest().replace(
+                    r#""schemaVersion":10,"#,
+                    r#""schemaVersion":10,"schemaVersion":1,"#,
+                ),
+                Some(PALETTE),
+                None,
+            ),
         ),
         (
             "unsupported color mode",
@@ -193,7 +216,7 @@ fn samples() -> Vec<(&'static str, Vec<u8>)> {
             "cel references unknown layer",
             project(
                 &manifest(
-                    2,
+                    pixel_io::manifest::SCHEMA_VERSION,
                     "rgba8",
                     r#"{"id":"C0","layer":"L9","frame":"F0","offset":[0,0],"image":"cels/L9_0.png"}"#,
                     None,

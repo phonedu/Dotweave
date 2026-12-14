@@ -55,7 +55,7 @@ cargo fmt --all -- --check
 
 - 先读 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) 与 [docs/EXTENDING.md](docs/EXTENDING.md)；数据/格式改动先读 [docs/FORMAT.md](docs/FORMAT.md)。
 - 新命令必须走 `Edit` 枚举与 `Editor::dispatch`，并在 `pixel-core` 加回放/撤销测试；壳层只发命令。
-- 修改 `.pxproj` schema 时必须升 `schemaVersion`、写迁移与旧文件打开测试，并更新 `docs/FORMAT.md`。
+- 修改 `.pxproj` schema 时必须明确版本策略（当前公开基线只接受 `schemaVersion = 10`，非当前版本明确拒绝；格式冻结后升版必须写迁移与旧工程打开测试），并更新 `docs/FORMAT.md`。
 - 新 UI 面板/组件先使用 `tokens.css` 中的 token 与已有原语，遵守 [docs/UI-SYSTEM.md](docs/UI-SYSTEM.md)。
 - 改行为先改测试（或先写失败测试），再改实现；完成后跑 `npm run check:full`。
 

@@ -56,7 +56,7 @@ npm run check:full  # check + test:e2e
 │  │  ├─ pixel-core        # 文档/命令总线/撤销/选区模型
 │  │  ├─ pixel-ops         # 合成原语与组缓冲
 │  │  ├─ pixel-render      # CPU 合成、PNG/GIF/APNG/精灵表编码
-│  │  ├─ pixel-io          # .pxproj 容器、迁移、限制、水印
+│  │  ├─ pixel-io          # .pxproj 容器、版本校验、限制、水印
 │  │  ├─ pixel-tools       # 画笔/填充/选区工具算法
 │  │  ├─ pixel-wasm        # 浏览器 Session 门面
 │  │  └─ pixel-cli         # CLI 测试/工具入口

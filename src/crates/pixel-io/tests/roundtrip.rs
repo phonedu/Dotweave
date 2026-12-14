@@ -1,4 +1,4 @@
-//! End-to-end lossless round-trip tests (W1-07).
+//! End-to-end lossless round-trip tests.
 //!
 //! Every test goes through real `.pxproj` bytes: save/open (in memory or on
 //! disk), edit through the command bus, then save/open again. Structure,

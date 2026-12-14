@@ -141,7 +141,7 @@ fn composite_latency_256_32() {
     );
 }
 
-/// 1024×1024, 64 layers, one frame: the Stage 1 target (≈256 MiB of cels).
+/// 1024×1024, 64 layers, one frame: the performance target (≈256 MiB of cels).
 fn large_fixture() -> Document {
     let mut doc = Document::new(Size2::new(1024, 1024), "large").unwrap();
     doc.add_frame(Frame::new("F0").unwrap()).unwrap();

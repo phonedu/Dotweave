@@ -27,7 +27,7 @@ npm run check:full
 1. `npm run check:full` 全绿。
 2. 改过壳文件 → `BUILD` 与 `CACHE` 同时递增；`npm run check:web` 确认 manifest/图标/SW 资产一致。
 3. 人工视口：1280×800、844×390、390×844；离线冷启动；保存→刷新恢复；导出→导入往返。
-4. 改过格式/迁移 → 用旧文件与新文件各做一次往返，并更新 `docs/FORMAT.md`。
+4. 改过格式 → 用当前版本文件做一次往返，确认旧开发版明确拒绝；并更新 `docs/FORMAT.md`。
 5. 公开面检查：无个人路径/设备型号/令牌/内部流程词；`gitleaks` 或等价工具扫历史；依赖许可更新 `THIRD_PARTY.md`。
 6. 更新 `CHANGELOG.md` 与版本/发布说明；提交与 tag 仅在维护者决定发布时创建。
 

@@ -188,7 +188,7 @@ fn concurrent_saves_do_not_corrupt_the_target() {
 
     let barrier = std::sync::Arc::new(std::sync::Barrier::new(2));
     // All saves are expected to succeed here; a spurious Windows sharing
-    // violation under AV would be a real-machine concern (W5), not a logic bug.
+    // violation under AV would be a real-machine concern when antivirus software is involved, not a logic bug.
     let path_a = path.clone();
     let path_b = path.clone();
     let barrier_a = barrier.clone();

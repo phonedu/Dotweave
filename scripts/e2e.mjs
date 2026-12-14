@@ -490,7 +490,7 @@ function hostileProject(cel, extras = [], manifest = null) {
   const manifestJson =
     manifest ??
     JSON.stringify({
-      schemaVersion: 2,
+      schemaVersion: 10,
       name: "evil",
       canvas: { width: 4, height: 4 },
       colorMode: "rgba8",
@@ -4123,7 +4123,7 @@ async function main() {
         data: "",
       }));
       const traversalManifest = JSON.stringify({
-        schemaVersion: 2,
+        schemaVersion: 10,
         name: "evil",
         canvas: { width: 4, height: 4 },
         colorMode: "rgba8",

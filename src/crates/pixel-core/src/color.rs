@@ -37,7 +37,7 @@ impl Color {
 }
 
 /// Supported color modes. Currently only implements [`ColorMode::Rgba8`]; `Gray8` and
-/// `Indexed8` are planned for M1.
+/// `Indexed8` is not implemented yet.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ColorMode {
     /// 8 bits per RGBA channel.

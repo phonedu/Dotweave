@@ -31,7 +31,7 @@ pub const MAX_LAYERS: usize = 64;
 pub const MAX_FRAMES: usize = 64;
 /// Minimum canvas edge length.
 pub const MIN_CANVAS: u32 = 1;
-/// Maximum canvas edge length (Stage 1 performance target).
+/// Maximum canvas edge length (performance target).
 pub const MAX_CANVAS: u32 = 1024;
 /// Maximum nesting depth of layer groups.
 pub const MAX_GROUP_DEPTH: usize = 8;
