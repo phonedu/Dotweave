@@ -745,7 +745,7 @@ function isTyping(e) {
 
 function dialogOpen() {
   return commandPaletteOpen() || !$('#loss-dialog').hidden || !$('#projects-dialog').hidden
-    || !$('#about-dialog').hidden || !$('#settings-dialog').hidden || !$('#tag-dialog').hidden
+    || !$('#settings-dialog').hidden || !$('#tag-dialog').hidden
     || !$('#new-dialog').hidden || !$('#canvas-dialog').hidden || !$('#export-dialog').hidden
     || !$('#project-action-dialog').hidden;
 }
@@ -764,7 +764,6 @@ function onKeyDown(e) {
       if (commandPaletteOpen()) closeCommandPalette();
       else if (!loss.hidden && loss._cancel) loss._cancel();
       else if (!$('#tag-dialog').hidden) closeTagDialog();
-      else if (!$('#about-dialog').hidden) $('#about-dialog').hidden = true;
       else if (!$('#settings-dialog').hidden) $('#settings-dialog').hidden = true;
       else if (!$('#new-dialog').hidden) $('#new-cancel').click();
       else if (!$('#canvas-dialog').hidden) $('#canvas-dialog').hidden = true;

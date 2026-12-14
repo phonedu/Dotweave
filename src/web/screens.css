@@ -88,8 +88,10 @@
     flex-wrap: nowrap;
     justify-content: flex-start;
     gap: 2px;
-    padding: 4px;
+    /* 3px inline padding keeps the 44px color pin inside the 52px rail. */
+    padding: 4px 3px;
     overflow-y: auto;
+    overflow-x: hidden;
     border-radius: var(--radius-12);
   }
   #tools .tool { width: var(--control-40); height: var(--control-44); flex: none; }
@@ -329,13 +331,8 @@
   .layer-row .more::after { inset: -6px -4px; }
 }
 
-/* Very small phones: wrap the tool bar instead of clipping it. */
+/* Very small phones: keep the single-column rail and let it scroll vertically. */
 @media (max-width: 350px) {
-  #tools {
-    display: grid;
-    grid-template-columns: repeat(4, 40px);
-    gap: 2px;
-  }
   #tools .tool { width: 40px; height: 44px; }
 }
 
@@ -369,7 +366,6 @@
   #command-palette { background: var(--scrim); }
   #projects-dialog,
   #loss-dialog,
-  #about-dialog,
   #settings-dialog { background: var(--scrim); }
 }
 

@@ -340,19 +340,26 @@ function formatSize(bytes) {
   return `${bytes} B`;
 }
 
+function setCloudMessage(box, text) {
+  const p = document.createElement('p');
+  p.className = 'cloud-state';
+  p.textContent = text;
+  box.replaceChildren(p);
+}
+
 function updateCloudHint() {
   const box = $('#cloud-list');
   if (!box) return;
-  box.textContent = configStatus().configured
+  setCloudMessage(box, configStatus().configured
     ? '点击「刷新列表」读取云端工程'
-    : '未配置时不可用';
+    : '未配置时不可用');
 }
 
 async function refreshCloudList() {
   const box = $('#cloud-list');
   if (!box) return;
   if (!configStatus().configured) {
-    box.textContent = '未配置时不可用';
+    setCloudMessage(box, '未配置时不可用');
     return;
   }
   const button = $('#cloud-refresh');
@@ -369,17 +376,17 @@ async function refreshCloudList() {
 async function loadCloudList() {
   const box = $('#cloud-list');
   if (!box) return;
-  box.textContent = '正在读取云端列表…';
+  setCloudMessage(box, '正在读取云端列表…');
   const out = await listRemote();
   if (!out.ok) {
-    box.textContent = out.message || '读取云端列表失败';
+    setCloudMessage(box, out.message || '读取云端列表失败');
     return;
   }
   if (!out.files.length) {
-    box.textContent = '云端暂无工程';
+    setCloudMessage(box, '云端暂无工程');
     return;
   }
-  box.textContent = '';
+  box.replaceChildren();
   for (const file of out.files) {
     const row = document.createElement('div');
     row.className = 'cloud-row';
@@ -3334,17 +3341,7 @@ function wire() {
     event.preventDefault();
     event.stopPropagation();
   }, true);
-  $('#about-build').textContent = BUILD;
   $('#settings-build').textContent = BUILD;
-  function openAbout() {
-    $('#about-dialog').hidden = false;
-    $('#about-close').focus();
-  }
-  $('#settings-about').addEventListener('click', () => {
-    $('#settings-dialog').hidden = true;
-    openAbout();
-  });
-  $('#about-close').addEventListener('click', () => { $('#about-dialog').hidden = true; });
 
   function cycleDoc(delta) {
     const index = state.docs.findIndex((doc) => doc.id === state.activeDocId);
@@ -3466,7 +3463,7 @@ function wire() {
       },
     },
     { id: 'app.settings', title: '设置', group: '应用', run: openSettings },
-    { id: 'app.about', title: '关于 点织 Dotweave', group: '应用', run: openAbout },
+    { id: 'app.about', title: '关于 点织 Dotweave', group: '应用', run: () => openSettings('about', { detail: true }) },
   ];
   commands.forEach(register);
 
@@ -3480,7 +3477,7 @@ function wire() {
     }
     selectSettingsCategory('appearance', false);
   });
-  // Any close path (close button, Escape, import picker, about) must drop the
+  // Any close path (close button, Escape, import picker, category) must drop the
   // unsaved editor preview back to the saved theme.
   new MutationObserver(() => {
     if ($('#settings-dialog').hidden && themeDraft) void cancelThemeEditor({ navigate: false, notify: true });

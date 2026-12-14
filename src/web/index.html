@@ -965,19 +965,6 @@ try {
   </div>
 </div>
 
-<div id="about-dialog" hidden role="dialog" aria-modal="true" aria-labelledby="about-title">
-  <div class="dialog">
-    <h2 id="about-title">关于 点织 Dotweave</h2>
-    <p class="about-line">版本 <span id="about-build">—</span></p>
-    <p class="about-line">Copyright © 2026 phonedu</p>
-    <p class="about-line">Apache License 2.0</p>
-    <p class="about-note">LICENSE 与 NOTICE 随源码分发；贡献采用 DCO，不要求 CLA。</p>
-    <div class="dialog-actions">
-      <button id="about-close" class="primary">关闭</button>
-    </div>
-  </div>
-</div>
-
 <div id="settings-dialog" hidden role="dialog" aria-modal="true" aria-labelledby="settings-title">
   <div class="dialog settings-shell" id="settings-shell" tabindex="-1">
     <header class="settings-head">
@@ -1170,11 +1157,14 @@ try {
             <p class="settings-note">填写仓库与访问令牌后点「保存并启用」。凭据只保存在本机；同步只读写仓库的 projects/ 目录。</p>
           </div>
           <p class="settings-section">云端工程 · projects/</p>
-          <div class="cloud-tools">
-            <button id="cloud-refresh" class="mini text" type="button">刷新列表</button>
-            <span class="settings-note">列表显示工程 id 与大小；名称在导入后显示。</span>
+          <div class="settings-group cloud-group">
+            <div class="settings-row">
+              <span>远端工程</span>
+              <button id="cloud-refresh" type="button">刷新列表</button>
+            </div>
+            <div id="cloud-list" class="cloud-list">未配置时不可用</div>
           </div>
-          <div id="cloud-list" class="cloud-list">未配置时不可用</div>
+          <p class="settings-note">列表显示工程 id 与大小；名称在导入后显示。</p>
           <div class="settings-actions">
             <button id="sync-clear" type="button">清除</button>
             <button id="sync-now" type="button">立即同步</button>
@@ -1206,15 +1196,13 @@ try {
           </div>
           <p class="settings-note">切换会立即应用到当前画布，并作为新建文档的默认。透明底会显示棋盘格；PNG 导入默认也是透明。</p>
 
-          <p class="settings-section">时间轴与工具</p>
+          <p class="settings-section">时间轴</p>
           <div class="settings-group">
             <div class="settings-row"><span>时间轴</span>
               <label class="settings-switch"><input id="settings-timeline" type="checkbox"> 打开工程时显示</label>
             </div>
-            <div class="settings-row"><span>工具轨</span><span class="settings-value">底部「更多」可勾选</span></div>
-            <div class="settings-row"><span>颜色面板</span><span class="settings-value">左下角图钉打开</span></div>
           </div>
-          <p class="settings-note">这些是显示偏好，只存本机，不写进 .pxproj，也不影响导出。</p>
+          <p class="settings-note">这些是显示偏好，只存本机，不写进 .pxproj，也不影响导出。工具轨常驻项在编辑器「更多工具」右上角齿轮里编辑；颜色面板从工具轨底部图钉打开。</p>
         </section>
 
         <section class="settings-panel" data-settings-panel="author">
@@ -1262,10 +1250,12 @@ try {
 
         <section class="settings-panel" data-settings-panel="about">
           <p class="settings-section">关于</p>
-          <p class="settings-note">Dotweave <span id="settings-build">—</span> · Apache-2.0<br>数据只存本机；同步凭据只存 localStorage。</p>
           <div class="settings-group">
-            <div class="settings-row"><span>版本与许可</span><button id="settings-about" type="button">打开关于对话框</button></div>
+            <div class="settings-row"><span>版本</span><span id="settings-build" class="settings-value">—</span></div>
+            <div class="settings-row"><span>版权</span><span class="settings-value">Copyright © 2026 phonedu</span></div>
+            <div class="settings-row"><span>许可</span><span class="settings-value">Apache License 2.0</span></div>
           </div>
+          <p class="settings-note">LICENSE 与 NOTICE 随源码分发；贡献采用 DCO，不要求 CLA。<br>数据只存本机；同步凭据只存 localStorage。</p>
         </section>
       </div>
     </div>
