@@ -40,8 +40,8 @@ use crate::limits::{
     MAX_ZIP_ENTRIES,
 };
 use crate::manifest::{
-    declared_schema_version, migrate_manifest, parse_json_strict, validate_manifest_header, Canvas,
-    CelEntry, FrameEntry, LayerEntry, Manifest, PaletteFile, TagEntry, CELS_DIR, MANIFEST_ENTRY,
+    declared_schema_version, parse_json_strict, validate_manifest_header, Canvas, CelEntry,
+    FrameEntry, LayerEntry, Manifest, PaletteFile, TagEntry, CELS_DIR, MANIFEST_ENTRY,
     PALETTE_ENTRY, SCHEMA_VERSION,
 };
 use crate::png::{decode_rgba8, encode_rgba8};
@@ -278,21 +278,19 @@ fn from_bytes_with_budget(data: &[u8], decoded_limit: u64) -> Result<Document> {
     // not depend on which duplicate serde_json would keep.
     let manifest_value = parse_json_strict(&manifest_bytes)?;
     let declared = declared_schema_version(&manifest_value)?;
-    let (manifest, captured_value) = if declared == SCHEMA_VERSION {
-        // Current version: duplicates were already rejected above; the typed
-        // parse supplies precise type errors.
-        let manifest: Manifest = serde_json::from_slice(&manifest_bytes)
-            .map_err(|e| PxprojError::invalid_argument(format!("manifest JSON: {e}")))?;
-        (manifest, manifest_value)
-    } else {
-        // Non-current version: migrate first, then parse (a newer version is
-        // rejected inside `migrate_manifest`). Extras must come from the
-        // migrated value so a renamed/removed field cannot be resurrected.
-        let migrated = migrate_manifest(manifest_value)?;
-        let manifest: Manifest = serde_json::from_value(migrated.clone())
-            .map_err(|e| PxprojError::invalid_argument(format!("manifest JSON: {e}")))?;
-        (manifest, migrated)
-    };
+    if declared != SCHEMA_VERSION {
+        let detail = if declared > SCHEMA_VERSION {
+            "newer than this build"
+        } else {
+            "older development schema; this build only opens the current version"
+        };
+        return Err(PxprojError::invalid_argument(format!(
+            "unsupported schemaVersion {declared} (expected {SCHEMA_VERSION}): {detail}"
+        )));
+    }
+    let manifest: Manifest = serde_json::from_slice(&manifest_bytes)
+        .map_err(|e| PxprojError::invalid_argument(format!("manifest JSON: {e}")))?;
+    let captured_value = manifest_value;
     validate_manifest_header(&manifest)?;
     // Capture unknown fields (already known to be valid JSON) so they can be
     // restored on save. Only kept when the input has fields the typed manifest
@@ -411,8 +409,7 @@ fn from_bytes_with_budget(data: &[u8], decoded_limit: u64) -> Result<Document> {
                 .map_err(map_core_error)?;
         }
     }
-    // v5 and older files may list group children away from their group row.
-    // Normalize once on read; the saved order is the new group-block order.
+    // Normalize group blocks on read so child rows stay next to their group.
     document.normalize_group_blocks();
 
     for frame in &manifest.frames {
@@ -1424,7 +1421,7 @@ mod tests {
     #[test]
     fn decoded_budget_is_enforced_through_from_bytes() {
         let png = crate::png::encode_rgba8(4, 4, &[0u8; 64]).unwrap();
-        let manifest = r#"{"schemaVersion":1,"name":"hero","canvas":{"width":4,"height":4},"colorMode":"rgba8","layers":[{"id":"L1","name":"BG","visible":true,"locked":false,"opacity":255}],"frames":[{"id":"F0","durationMs":100}],"cels":[{"id":"C0","layer":"L1","frame":"F0","offset":[0,0],"image":"cels/L1_0.png"}],"palette":"palette.json"}"#;
+        let manifest = r#"{"schemaVersion":10,"name":"hero","canvas":{"width":4,"height":4},"colorMode":"rgba8","layers":[{"id":"L1","name":"BG","visible":true,"locked":false,"opacity":255}],"frames":[{"id":"F0","durationMs":100}],"cels":[{"id":"C0","layer":"L1","frame":"F0","offset":[0,0],"image":"cels/L1_0.png"}],"palette":"palette.json"}"#;
         let palette = r##"{"colors":["#00000000"]}"##;
         let bytes = zip_of(&[
             (MANIFEST_ENTRY, manifest.as_bytes()),

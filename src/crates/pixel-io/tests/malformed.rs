@@ -1,4 +1,4 @@
-//! Table-driven malformed-input samples .
+//! Table-driven malformed-input samples (W1-08).
 //!
 //! Every sample must produce a typed `PxprojError` (`IO` or
 //! `InvalidArgument`) quickly and without panicking. This is the single list
@@ -38,7 +38,7 @@ fn manifest(schema: u32, color_mode: &str, cels: &str, background: Option<&str>)
 }
 
 fn valid_manifest() -> String {
-    manifest(2, "rgba8", CEL, None)
+    manifest(pixel_io::manifest::SCHEMA_VERSION, "rgba8", CEL, None)
 }
 
 fn cel_png() -> Vec<u8> {
@@ -149,20 +149,33 @@ fn samples() -> Vec<(&'static str, Vec<u8>)> {
         ),
         (
             "future schema",
-            project(&manifest(3, "rgba8", CEL, None), Some(PALETTE), None),
+            project(
+                &manifest(pixel_io::manifest::SCHEMA_VERSION + 1, "rgba8", CEL, None),
+                Some(PALETTE),
+                None,
+            ),
         ),
         (
-            "unregistered schema",
-            project(&manifest(0, "rgba8", CEL, None), Some(PALETTE), None),
+            "old schema",
+            project(&manifest(1, "rgba8", CEL, None), Some(PALETTE), None),
         ),
         (
             "unsupported color mode",
-            project(&manifest(2, "indexed", CEL, None), Some(PALETTE), None),
+            project(
+                &manifest(pixel_io::manifest::SCHEMA_VERSION, "indexed", CEL, None),
+                Some(PALETTE),
+                None,
+            ),
         ),
         (
             "bad background hex",
             project(
-                &manifest(2, "rgba8", CEL, Some("#zzzzzzzz")),
+                &manifest(
+                    pixel_io::manifest::SCHEMA_VERSION,
+                    "rgba8",
+                    CEL,
+                    Some("#zzzzzzzz"),
+                ),
                 Some(PALETTE),
                 None,
             ),
@@ -170,7 +183,7 @@ fn samples() -> Vec<(&'static str, Vec<u8>)> {
         (
             "duplicate layer id",
             project(
-                &manifest(2, "rgba8", CEL, None)
+                &manifest(pixel_io::manifest::SCHEMA_VERSION, "rgba8", CEL, None)
                     .replace(&format!("[{LAYER}]"), &format!("[{LAYER},{LAYER}]")),
                 Some(PALETTE),
                 None,
@@ -272,8 +285,13 @@ fn samples() -> Vec<(&'static str, Vec<u8>)> {
                 &{
                     let l2 = LAYER.replace(r#""id":"L1""#, r#""id":"L2""#);
                     let c2 = CEL.replace(r#""layer":"L1""#, r#""layer":"L2""#);
-                    let m = manifest(2, "rgba8", &format!("{CEL},{c2}"), None)
-                        .replace(&format!("[{LAYER}]"), &format!("[{LAYER},{l2}]"));
+                    let m = manifest(
+                        pixel_io::manifest::SCHEMA_VERSION,
+                        "rgba8",
+                        &format!("{CEL},{c2}"),
+                        None,
+                    )
+                    .replace(&format!("[{LAYER}]"), &format!("[{LAYER},{l2}]"));
                     m
                 },
                 Some(PALETTE),

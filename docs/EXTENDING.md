@@ -33,12 +33,12 @@
 
 ## 4. 升级 `.pxproj` schema
 
-1. 在 `pixel-io/src/manifest.rs` 提升 `SCHEMA_VERSION`，定义新字段/默认值。
-2. 在迁移表加 vN→vN+1 纯函数；迁移前捕获未知字段，迁移后捕获 extras，确保清空可选字段不复活。
+1. 在 `pixel-io/src/manifest.rs` 定义新字段/默认值；当前公开基线只接受 `SCHEMA_VERSION = 10`，非当前版本明确拒绝。
+2. 公开格式冻结后，升版必须在 `pixel-io/src/manifest.rs` 补 vN→vN+1 纯函数迁移；迁移前捕获未知字段、迁移后捕获 extras，确保清空可选字段不复活。
 3. 更新 `pixel-io/src/project.rs` 的读写、预算与未知资源保留逻辑。
-4. 测试：最新版本往返、旧版本逐级迁移、未知字段/未知 ZIP 资源、畸形输入与上限拒绝；`pixel-wasm` 若暴露 API 同步更新。
-5. 更新 [FORMAT.md](FORMAT.md)（字段、示例、迁移表），并考虑旧版本明确拒绝策略与备份提示。
-6. 公开格式冻结后，升版必须保留迁移与旧工程打开测试。
+4. 测试：最新版本往返、非当前版本明确拒绝（冻结后补逐级迁移与旧工程打开）、未知字段/未知 ZIP 资源、畸形输入与上限拒绝；`pixel-wasm` 若暴露 API 同步更新。
+5. 更新 [FORMAT.md](FORMAT.md)（字段、示例、版本策略），并保留旧文件拒绝或迁移测试。
+6. 同步递增 `src/web/sw.js` 的 `CACHE` 与 `BUILD`，避免设备继续跑旧壳。
 
 ## 5. 新增 UI 面板、组件或主题 token
 

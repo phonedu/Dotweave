@@ -89,7 +89,7 @@ fn cleared_palette_metadata_does_not_resurrect_from_extras() {
 }
 
 #[test]
-fn palette_metadata_round_trips_schema_v9() {
+fn palette_metadata_round_trips() {
     let mut doc = build_doc();
     let colors = doc.palette().colors().to_vec();
     doc.set_palette(Palette::with_meta(colors, Some("Demo".into()), Some(8)).unwrap())
@@ -267,7 +267,14 @@ fn zip_with(manifest: &str, palette: Option<&str>, cel: Option<(&str, &[u8])>) -
 }
 
 fn valid_manifest() -> String {
-    manifest_json(1, "rgba8", CANVAS_4, LAYER_L1, FRAME_F0, CEL_C0)
+    manifest_json(
+        pixel_io::manifest::SCHEMA_VERSION,
+        "rgba8",
+        CANVAS_4,
+        LAYER_L1,
+        FRAME_F0,
+        CEL_C0,
+    )
 }
 
 #[test]
@@ -329,34 +336,34 @@ fn future_schema_version_is_rejected() {
 
 #[test]
 fn unregistered_schema_version_is_rejected() {
-    // No migration is registered from version 0; it must not be skipped.
+    // Version 0 is rejected like every non-current schema version.
     let m = manifest_json(0, "rgba8", CANVAS_4, LAYER_L1, FRAME_F0, CEL_C0);
     let data = zip_with(&m, Some(PALETTE_OK), None);
-    assert_invalid_argument_with(&data, "version 0", "no migration registered");
+    assert_invalid_argument_with(&data, "version 0", "unsupported schemaVersion 0");
 }
 
 #[test]
-fn old_schema_is_migrated_on_open_and_save() {
-    // `valid_manifest` declares schema 1; opening migrates to the current
-    // version and saving writes it.
-    let data = zip_with(
-        &valid_manifest(),
-        Some(PALETTE_OK),
-        Some(("cels/L1_0.png", &valid_cel_png())),
-    );
-    let doc = from_bytes(&data).unwrap();
-    let saved = to_bytes(&doc).unwrap();
-    let manifest = manifest_of(&saved);
-    assert_eq!(
-        manifest["schemaVersion"],
-        serde_json::json!(pixel_io::manifest::SCHEMA_VERSION)
-    );
-    assert!(from_bytes(&saved).is_ok());
+fn old_schema_version_is_rejected() {
+    for version in 1..pixel_io::manifest::SCHEMA_VERSION {
+        let m = manifest_json(version, "rgba8", CANVAS_4, LAYER_L1, FRAME_F0, CEL_C0);
+        let data = zip_with(
+            &m,
+            Some(PALETTE_OK),
+            Some(("cels/L1_0.png", &valid_cel_png())),
+        );
+        assert_invalid_argument_with(&data, "old schema", "older development schema");
+    }
 }
-
 #[test]
 fn wrong_color_mode_is_invalid_argument() {
-    let m = manifest_json(1, "indexed", CANVAS_4, LAYER_L1, FRAME_F0, CEL_C0);
+    let m = manifest_json(
+        pixel_io::manifest::SCHEMA_VERSION,
+        "indexed",
+        CANVAS_4,
+        LAYER_L1,
+        FRAME_F0,
+        CEL_C0,
+    );
     let data = zip_with(&m, Some(PALETTE_OK), None);
     assert!(matches!(
         from_bytes(&data),
@@ -367,7 +374,14 @@ fn wrong_color_mode_is_invalid_argument() {
 #[test]
 fn duplicate_layer_id_is_invalid_argument() {
     let layers = format!("{LAYER_L1},{LAYER_L1}");
-    let m = manifest_json(1, "rgba8", CANVAS_4, &layers, FRAME_F0, CEL_C0);
+    let m = manifest_json(
+        pixel_io::manifest::SCHEMA_VERSION,
+        "rgba8",
+        CANVAS_4,
+        &layers,
+        FRAME_F0,
+        CEL_C0,
+    );
     let data = zip_with(&m, Some(PALETTE_OK), None);
     assert!(matches!(
         from_bytes(&data),
@@ -378,7 +392,14 @@ fn duplicate_layer_id_is_invalid_argument() {
 #[test]
 fn cel_referencing_unknown_layer_is_invalid_argument() {
     let cel = r#"{"id":"C0","layer":"L9","frame":"F0","offset":[0,0],"image":"cels/L9_0.png"}"#;
-    let m = manifest_json(1, "rgba8", CANVAS_4, LAYER_L1, FRAME_F0, cel);
+    let m = manifest_json(
+        pixel_io::manifest::SCHEMA_VERSION,
+        "rgba8",
+        CANVAS_4,
+        LAYER_L1,
+        FRAME_F0,
+        cel,
+    );
     let data = zip_with(
         &m,
         Some(PALETTE_OK),
@@ -393,7 +414,14 @@ fn cel_referencing_unknown_layer_is_invalid_argument() {
 #[test]
 fn cel_referencing_unknown_frame_is_invalid_argument() {
     let cel = r#"{"id":"C0","layer":"L1","frame":"F9","offset":[0,0],"image":"cels/L1_0.png"}"#;
-    let m = manifest_json(1, "rgba8", CANVAS_4, LAYER_L1, FRAME_F0, cel);
+    let m = manifest_json(
+        pixel_io::manifest::SCHEMA_VERSION,
+        "rgba8",
+        CANVAS_4,
+        LAYER_L1,
+        FRAME_F0,
+        cel,
+    );
     let data = zip_with(
         &m,
         Some(PALETTE_OK),
@@ -480,7 +508,14 @@ fn missing_palette_is_invalid_argument() {
 #[test]
 fn canvas_out_of_bounds_is_invalid_argument() {
     for bad in [r#"{"width":0,"height":4}"#, r#"{"width":1025,"height":4}"#] {
-        let m = manifest_json(1, "rgba8", bad, LAYER_L1, FRAME_F0, CEL_C0);
+        let m = manifest_json(
+            pixel_io::manifest::SCHEMA_VERSION,
+            "rgba8",
+            bad,
+            LAYER_L1,
+            FRAME_F0,
+            CEL_C0,
+        );
         let data = zip_with(&m, Some(PALETTE_OK), None);
         assert!(
             matches!(from_bytes(&data), Err(PxprojError::InvalidArgument(_))),
@@ -538,7 +573,7 @@ fn encode_rgb_png(width: u32, height: u32, rgb: &[u8]) -> Vec<u8> {
     out
 }
 
-// ---- resource limits  ----------------------------------------------
+// ---- resource limits ------------------------------------------------------
 
 fn assert_invalid_argument(data: &[u8], what: &str) {
     assert!(
@@ -644,7 +679,14 @@ fn cel_image_path_traversal_is_rejected() {
             format!(r#"{{"id":"C0","layer":"L1","frame":"F0","offset":[0,0],"image":"{bad}"}}"#);
         // The archive itself only holds safe entries, so the rejection must
         // come from validating the manifest's `image` field.
-        let m = manifest_json(1, "rgba8", CANVAS_4, LAYER_L1, FRAME_F0, &cel);
+        let m = manifest_json(
+            pixel_io::manifest::SCHEMA_VERSION,
+            "rgba8",
+            CANVAS_4,
+            LAYER_L1,
+            FRAME_F0,
+            &cel,
+        );
         let data = zip_with(&m, Some(PALETTE_OK), None);
         assert_invalid_argument_with(&data, bad, needle);
     }
@@ -698,7 +740,7 @@ fn compressed_entry_bomb_is_rejected() {
     assert_invalid_argument(&data, "cel entry bomb");
 }
 
-// ---- PNG decode limits  --------------------------------------------
+// ---- PNG decode limits ----------------------------------------------------
 
 fn crc32(bytes: &[u8]) -> u32 {
     let mut crc = 0xFFFF_FFFFu32;
@@ -795,7 +837,7 @@ fn oversized_png_in_project_is_rejected_before_allocation() {
     assert_invalid_argument_with(&data, "project png dims", "px limit");
 }
 
-// ---- unknown manifest fields  --------------------------------------
+// ---- unknown manifest fields ----------------------------------------------
 
 fn palette_of(bytes: &[u8]) -> serde_json::Value {
     let mut archive = zip::ZipArchive::new(Cursor::new(bytes)).unwrap();
@@ -881,8 +923,15 @@ fn duplicate_manifest_keys_are_rejected() {
     // The strict JSON parse runs before version routing, so a duplicated
     // known key is an error rather than a silent last-wins.
     // Current-version files take the strict typed parse.
-    let m = manifest_json(2, "rgba8", CANVAS_4, LAYER_L1, FRAME_F0, CEL_C0)
-        .replace(r#""name":"hero""#, r#""name":"hero","name":"dup""#);
+    let m = manifest_json(
+        pixel_io::manifest::SCHEMA_VERSION,
+        "rgba8",
+        CANVAS_4,
+        LAYER_L1,
+        FRAME_F0,
+        CEL_C0,
+    )
+    .replace(r#""name":"hero""#, r#""name":"hero","name":"dup""#);
     let data = zip_with(&m, Some(PALETTE_OK), None);
     assert_invalid_argument(&data, "duplicate manifest key");
 }
@@ -929,13 +978,13 @@ fn deleted_entry_unknown_fields_are_not_reused() {
     assert!(added.get("futureLayerField").is_none());
 }
 
-// ---- schema migration  ---------------------------------------------
+// ---- schema version gate ------------------------------------------------
 
 #[test]
 fn duplicate_schema_version_cannot_route_past_the_gate() {
     // Declares a future version first, then an old one: last-wins would open it.
     let m = format!(
-        r#"{{"schemaVersion":3,"schemaVersion":1,"name":"hero","canvas":{CANVAS_4},"colorMode":"rgba8","layers":[{LAYER_L1}],"frames":[{FRAME_F0}],"cels":[{CEL_C0}],"palette":"palette.json"}}"#
+        r#"{{"schemaVersion":10,"schemaVersion":1,"name":"hero","canvas":{CANVAS_4},"colorMode":"rgba8","layers":[{LAYER_L1}],"frames":[{FRAME_F0}],"cels":[{CEL_C0}],"palette":"palette.json"}}"#
     );
     let data = zip_with(&m, Some(PALETTE_OK), None);
     assert_invalid_argument_with(&data, "duplicate schemaVersion", "duplicate field");
@@ -946,8 +995,8 @@ fn duplicate_nested_manifest_key_is_rejected() {
     // The duplicate sits inside an unknown field, where the typed manifest
     // ignores it and only the strict JSON visitor can catch it.
     let m = valid_manifest().replace(
-        r#""schemaVersion":1,"#,
-        r#""future":{"a":1,"a":2},"schemaVersion":1,"#,
+        r#""schemaVersion":10,"#,
+        r#""future":{"a":1,"a":2},"schemaVersion":10,"#,
     );
     let data = zip_with(&m, Some(PALETTE_OK), None);
     assert_invalid_argument_with(&data, "duplicate nested key", "duplicate field");
@@ -962,13 +1011,15 @@ fn invalid_schema_version_values_are_rejected() {
         ("4294967296", "unsupported schemaVersion"),
     ];
     for (raw, needle) in cases {
-        let m =
-            valid_manifest().replace(r#""schemaVersion":1"#, &format!(r#""schemaVersion":{raw}"#));
+        let m = valid_manifest().replace(
+            r#""schemaVersion":10"#,
+            &format!(r#""schemaVersion":{raw}"#),
+        );
         let data = zip_with(&m, Some(PALETTE_OK), None);
         assert_invalid_argument_with(&data, raw, needle);
     }
 
-    let missing = valid_manifest().replace(r#""schemaVersion":1,"#, "");
+    let missing = valid_manifest().replace(r#""schemaVersion":10,"#, "");
     let data = zip_with(&missing, Some(PALETTE_OK), None);
     assert_invalid_argument_with(&data, "missing version", "missing schemaVersion");
 }
@@ -990,7 +1041,7 @@ fn save_preserves_existing_permissions() {
     assert_eq!(mode, 0o600);
 }
 
-// ---- background color  ---------------------------------------------
+// ---- background color -----------------------------------------------------
 
 #[test]
 fn background_color_round_trips() {
@@ -1011,8 +1062,8 @@ fn background_color_round_trips() {
 }
 
 #[test]
-fn old_manifest_without_background_defaults_to_white() {
-    // `valid_manifest` is v1 and has no backgroundColor field.
+fn manifest_without_background_defaults_to_white() {
+    // The current schema requires no backgroundColor; the default fills it.
     let data = zip_with(
         &valid_manifest(),
         Some(PALETTE_OK),
@@ -1040,8 +1091,15 @@ fn transparent_background_round_trips() {
 
 #[test]
 fn current_schema_without_background_defaults_to_white() {
-    // A v2 file written before backgroundColor existed: serde default fills it.
-    let m = manifest_json(2, "rgba8", CANVAS_4, LAYER_L1, FRAME_F0, CEL_C0);
+    // Omitted backgroundColor takes the default.
+    let m = manifest_json(
+        pixel_io::manifest::SCHEMA_VERSION,
+        "rgba8",
+        CANVAS_4,
+        LAYER_L1,
+        FRAME_F0,
+        CEL_C0,
+    );
     let data = zip_with(
         &m,
         Some(PALETTE_OK),
@@ -1054,7 +1112,15 @@ fn current_schema_without_background_defaults_to_white() {
 #[test]
 fn invalid_background_hex_is_rejected() {
     for bad in ["", "#123", "#zzzzzzzz"] {
-        let m = manifest_json(2, "rgba8", CANVAS_4, LAYER_L1, FRAME_F0, CEL_C0).replace(
+        let m = manifest_json(
+            pixel_io::manifest::SCHEMA_VERSION,
+            "rgba8",
+            CANVAS_4,
+            LAYER_L1,
+            FRAME_F0,
+            CEL_C0,
+        )
+        .replace(
             r#""colorMode":"rgba8""#,
             &format!(r#""backgroundColor":"{bad}","colorMode":"rgba8""#),
         );
@@ -1070,23 +1136,6 @@ fn default_background_hex_matches_core_color() {
         pixel_io::manifest::DEFAULT_BACKGROUND_HEX,
         pixel_io::color_to_hex(pixel_core::document::DEFAULT_BACKGROUND_COLOR)
     );
-}
-
-#[test]
-fn v1_with_malformed_background_is_repaired_to_white() {
-    // `backgroundColor` was not a v1 field; an invalid value must not make an
-    // otherwise valid v1 project unopenable.
-    let m = valid_manifest().replace(
-        r#""schemaVersion":1,"#,
-        r##""schemaVersion":1,"backgroundColor":"#fff","##,
-    );
-    let data = zip_with(
-        &m,
-        Some(PALETTE_OK),
-        Some(("cels/L1_0.png", &valid_cel_png())),
-    );
-    let doc = from_bytes(&data).unwrap();
-    assert_eq!(doc.background_color(), Color::rgb(255, 255, 255));
 }
 
 #[test]
@@ -1175,7 +1224,7 @@ fn layer_blend_round_trips_and_defaults_to_normal() {
     assert!(layer.get("blend").is_none());
 }
 
-// ---- layer groups  ---------------------------------------
+// ---- layer groups -------------------------------------------------------
 
 const GROUP_G1: &str =
     r#"{"id":"G1","name":"Group","visible":true,"locked":false,"opacity":255,"isGroup":true}"#;
@@ -1183,8 +1232,15 @@ const LAYER_L1_IN_G1: &str =
     r#"{"id":"L1","name":"BG","visible":true,"locked":false,"opacity":255,"group":"G1"}"#;
 
 #[test]
-fn schema_2_layers_gain_group_defaults_on_open() {
-    let m = manifest_json(2, "rgba8", CANVAS_4, LAYER_L1, FRAME_F0, CEL_C0);
+fn layer_without_group_fields_loads_with_defaults() {
+    let m = manifest_json(
+        pixel_io::manifest::SCHEMA_VERSION,
+        "rgba8",
+        CANVAS_4,
+        LAYER_L1,
+        FRAME_F0,
+        CEL_C0,
+    );
     let data = zip_with(
         &m,
         Some(PALETTE_OK),
@@ -1207,27 +1263,16 @@ fn schema_2_layers_gain_group_defaults_on_open() {
 }
 
 #[test]
-fn schema_2_stray_group_keys_do_not_break_opening() {
-    // v2 has no group semantics; a stray isGroup/group must not turn a cel
-    // layer into a group or point at a missing parent.
-    let layer = r#"{"id":"L1","name":"BG","visible":true,"locked":false,"opacity":255,"isGroup":true,"group":"missing"}"#;
-    let m = manifest_json(2, "rgba8", CANVAS_4, layer, FRAME_F0, CEL_C0);
-    let data = zip_with(
-        &m,
-        Some(PALETTE_OK),
-        Some(("cels/L1_0.png", &valid_cel_png())),
-    );
-    let doc = from_bytes(&data).unwrap();
-    let layer = doc.layer("L1").unwrap();
-    assert!(!layer.is_group());
-    assert_eq!(layer.group(), None);
-    assert_eq!(doc.cels().len(), 1);
-}
-
-#[test]
-fn v3_group_links_load_even_when_the_child_precedes_the_group() {
+fn group_links_load_even_when_the_child_precedes_the_group() {
     let layers = format!("{LAYER_L1_IN_G1},{GROUP_G1}");
-    let m = manifest_json(3, "rgba8", CANVAS_4, &layers, FRAME_F0, CEL_C0);
+    let m = manifest_json(
+        pixel_io::manifest::SCHEMA_VERSION,
+        "rgba8",
+        CANVAS_4,
+        &layers,
+        FRAME_F0,
+        CEL_C0,
+    );
     let data = zip_with(
         &m,
         Some(PALETTE_OK),
@@ -1243,9 +1288,16 @@ fn v3_group_links_load_even_when_the_child_precedes_the_group() {
 }
 
 #[test]
-fn v5_layer_color_migrates_and_v6_invalid_color_is_rejected() {
+fn layer_color_round_trips_and_invalid_color_is_rejected() {
     let layer = r#"{"id":"L1","name":"BG","visible":true,"locked":false,"opacity":255,"color":3}"#;
-    let m = manifest_json(5, "rgba8", CANVAS_4, layer, FRAME_F0, CEL_C0);
+    let m = manifest_json(
+        pixel_io::manifest::SCHEMA_VERSION,
+        "rgba8",
+        CANVAS_4,
+        layer,
+        FRAME_F0,
+        CEL_C0,
+    );
     let data = zip_with(
         &m,
         Some(PALETTE_OK),
@@ -1255,7 +1307,14 @@ fn v5_layer_color_migrates_and_v6_invalid_color_is_rejected() {
     assert_eq!(doc.layer("L1").unwrap().color(), Some(3));
 
     let bad = r#"{"id":"L1","name":"BG","visible":true,"locked":false,"opacity":255,"color":8}"#;
-    let m = manifest_json(6, "rgba8", CANVAS_4, bad, FRAME_F0, CEL_C0);
+    let m = manifest_json(
+        pixel_io::manifest::SCHEMA_VERSION,
+        "rgba8",
+        CANVAS_4,
+        bad,
+        FRAME_F0,
+        CEL_C0,
+    );
     let data = zip_with(
         &m,
         Some(PALETTE_OK),
@@ -1274,7 +1333,14 @@ fn group_children_are_normalized_into_a_contiguous_block_on_load() {
     let cel_l2 = r#"{"id":"C1","layer":"L2","frame":"F0","offset":[0,0],"image":"cels/L2_0.png"}"#;
     let layers = format!("{LAYER_L1_IN_G1},{layer_l2},{layer_l3},{GROUP_G1}");
     let cels = format!("{CEL_C0},{cel_l2}");
-    let m = manifest_json(5, "rgba8", CANVAS_4, &layers, FRAME_F0, &cels);
+    let m = manifest_json(
+        pixel_io::manifest::SCHEMA_VERSION,
+        "rgba8",
+        CANVAS_4,
+        &layers,
+        FRAME_F0,
+        &cels,
+    );
     let png = valid_cel_png();
     let data = build_zip(&[
         ("manifest.json", m.as_bytes()),
@@ -1309,10 +1375,17 @@ fn group_children_are_normalized_into_a_contiguous_block_on_load() {
 }
 
 #[test]
-fn v3_invalid_group_parents_are_rejected() {
+fn invalid_group_parents_are_rejected() {
     let missing =
         r#"{"id":"L1","name":"BG","visible":true,"locked":false,"opacity":255,"group":"nope"}"#;
-    let m = manifest_json(3, "rgba8", CANVAS_4, missing, FRAME_F0, CEL_C0);
+    let m = manifest_json(
+        pixel_io::manifest::SCHEMA_VERSION,
+        "rgba8",
+        CANVAS_4,
+        missing,
+        FRAME_F0,
+        CEL_C0,
+    );
     let data = zip_with(
         &m,
         Some(PALETTE_OK),
@@ -1324,7 +1397,14 @@ fn v3_invalid_group_parents_are_rejected() {
         r#"{"id":"L1","name":"BG","visible":true,"locked":false,"opacity":255,"group":"L2"}"#;
     let l2 = r#"{"id":"L2","name":"Plain","visible":true,"locked":false,"opacity":255}"#;
     let layers = format!("{not_a_group},{l2}");
-    let m = manifest_json(3, "rgba8", CANVAS_4, &layers, FRAME_F0, CEL_C0);
+    let m = manifest_json(
+        pixel_io::manifest::SCHEMA_VERSION,
+        "rgba8",
+        CANVAS_4,
+        &layers,
+        FRAME_F0,
+        CEL_C0,
+    );
     let data = zip_with(
         &m,
         Some(PALETTE_OK),
@@ -1335,7 +1415,14 @@ fn v3_invalid_group_parents_are_rejected() {
     let cycle_a = r#"{"id":"G1","name":"A","visible":true,"locked":false,"opacity":255,"isGroup":true,"group":"G2"}"#;
     let cycle_b = r#"{"id":"G2","name":"B","visible":true,"locked":false,"opacity":255,"isGroup":true,"group":"G1"}"#;
     let layers = format!("{LAYER_L1},{cycle_a},{cycle_b}");
-    let m = manifest_json(3, "rgba8", CANVAS_4, &layers, FRAME_F0, CEL_C0);
+    let m = manifest_json(
+        pixel_io::manifest::SCHEMA_VERSION,
+        "rgba8",
+        CANVAS_4,
+        &layers,
+        FRAME_F0,
+        CEL_C0,
+    );
     let data = zip_with(
         &m,
         Some(PALETTE_OK),
@@ -1345,7 +1432,7 @@ fn v3_invalid_group_parents_are_rejected() {
 }
 
 #[test]
-fn v3_group_depth_beyond_the_limit_is_rejected() {
+fn group_depth_beyond_the_limit_is_rejected() {
     let mut layers: Vec<String> = vec![LAYER_L1.to_string()];
     for i in 1..=10 {
         let group = if i == 1 {
@@ -1358,7 +1445,14 @@ fn v3_group_depth_beyond_the_limit_is_rejected() {
         ));
     }
     let layers = layers.join(",");
-    let m = manifest_json(3, "rgba8", CANVAS_4, &layers, FRAME_F0, CEL_C0);
+    let m = manifest_json(
+        pixel_io::manifest::SCHEMA_VERSION,
+        "rgba8",
+        CANVAS_4,
+        &layers,
+        FRAME_F0,
+        CEL_C0,
+    );
     let data = zip_with(
         &m,
         Some(PALETTE_OK),
@@ -1367,7 +1461,7 @@ fn v3_group_depth_beyond_the_limit_is_rejected() {
     assert_invalid_argument_with(&data, "depth", "nesting exceeds");
 }
 
-// ---- linked cels  ---------------------------------------
+// ---- linked cels --------------------------------------------------------
 
 const FRAME_F1: &str = r#"{"id":"F1","durationMs":100}"#;
 
@@ -1376,13 +1470,20 @@ fn linked_manifest(first: &str, second: &str, layers: &str) -> String {
         r#"{{"id":"C0","layer":"L1","frame":"F0","offset":[0,0],"image":"{first}","linkGroup":"K1"}},{{"id":"C1","layer":"L1","frame":"F1","offset":[0,0],"image":"{second}","linkGroup":"K1"}}"#
     );
     format!(
-        r#"{{"schemaVersion":4,"name":"hero","canvas":{CANVAS_4},"colorMode":"rgba8","layers":[{layers}],"frames":[{FRAME_F0},{FRAME_F1}],"cels":[{cels}],"palette":"palette.json"}}"#
+        r#"{{"schemaVersion":10,"name":"hero","canvas":{CANVAS_4},"colorMode":"rgba8","layers":[{layers}],"frames":[{FRAME_F0},{FRAME_F1}],"cels":[{cels}],"palette":"palette.json"}}"#
     )
 }
 
 #[test]
-fn schema_3_cels_gain_independent_defaults_on_open() {
-    let m = manifest_json(3, "rgba8", CANVAS_4, LAYER_L1, FRAME_F0, CEL_C0);
+fn cels_without_optional_fields_load_with_defaults() {
+    let m = manifest_json(
+        pixel_io::manifest::SCHEMA_VERSION,
+        "rgba8",
+        CANVAS_4,
+        LAYER_L1,
+        FRAME_F0,
+        CEL_C0,
+    );
     let data = zip_with(
         &m,
         Some(PALETTE_OK),
@@ -1402,7 +1503,7 @@ fn schema_3_cels_gain_independent_defaults_on_open() {
 }
 
 #[test]
-fn v4_linked_cels_share_one_zip_entry() {
+fn linked_cels_share_one_zip_entry() {
     // The JSON uses one image path for both cels; the ZIP has that entry once.
     let m = linked_manifest("cels/link_K1.png", "cels/link_K1.png", LAYER_L1);
     let data = zip_with(
@@ -1436,7 +1537,7 @@ fn v4_linked_cels_share_one_zip_entry() {
 }
 
 #[test]
-fn v4_link_group_with_mismatched_or_missing_images_is_rejected() {
+fn link_group_with_mismatched_or_missing_images_is_rejected() {
     let mismatched = linked_manifest("cels/link_K1.png", "cels/other.png", LAYER_L1);
     let data = zip_with(
         &mismatched,
@@ -1451,12 +1552,12 @@ fn v4_link_group_with_mismatched_or_missing_images_is_rejected() {
 }
 
 #[test]
-fn v4_link_group_across_layers_is_rejected() {
+fn link_group_across_layers_is_rejected() {
     let l2 = r#"{"id":"L2","name":"Other","visible":true,"locked":false,"opacity":255}"#;
     let layers = format!("{LAYER_L1},{l2}");
     let cels = r#"{"id":"C0","layer":"L1","frame":"F0","offset":[0,0],"image":"cels/link_K1.png","linkGroup":"K1"},{"id":"C1","layer":"L2","frame":"F1","offset":[0,0],"image":"cels/link_K1.png","linkGroup":"K1"}"#;
     let m = format!(
-        r#"{{"schemaVersion":4,"name":"hero","canvas":{CANVAS_4},"colorMode":"rgba8","layers":[{layers}],"frames":[{FRAME_F0},{FRAME_F1}],"cels":[{cels}],"palette":"palette.json"}}"#
+        r#"{{"schemaVersion":10,"name":"hero","canvas":{CANVAS_4},"colorMode":"rgba8","layers":[{layers}],"frames":[{FRAME_F0},{FRAME_F1}],"cels":[{cels}],"palette":"palette.json"}}"#
     );
     let data = zip_with(
         &m,
@@ -1464,19 +1565,6 @@ fn v4_link_group_across_layers_is_rejected() {
         Some(("cels/link_K1.png", &valid_cel_png())),
     );
     assert_invalid_argument_with(&data, "cross-layer link", "share one layer");
-}
-
-#[test]
-fn v3_stray_link_group_keys_are_ignored() {
-    let cel = r#"{"id":"C0","layer":"L1","frame":"F0","offset":[0,0],"image":"cels/L1_0.png","linkGroup":"missing"}"#;
-    let m = manifest_json(3, "rgba8", CANVAS_4, LAYER_L1, FRAME_F0, cel);
-    let data = zip_with(
-        &m,
-        Some(PALETTE_OK),
-        Some(("cels/L1_0.png", &valid_cel_png())),
-    );
-    let doc = from_bytes(&data).unwrap();
-    assert_eq!(doc.cel("L1", "F0").unwrap().link_group(), None);
 }
 
 #[test]
@@ -1596,7 +1684,14 @@ fn cleared_known_fields_do_not_resurrect_from_format_extras() {
 #[test]
 fn invalid_frame_duration_and_cel_offset_are_rejected_on_load() {
     let bad_frame = r#"{"id":"F0","durationMs":0}"#;
-    let m = manifest_json(7, "rgba8", CANVAS_4, LAYER_L1, bad_frame, CEL_C0);
+    let m = manifest_json(
+        pixel_io::manifest::SCHEMA_VERSION,
+        "rgba8",
+        CANVAS_4,
+        LAYER_L1,
+        bad_frame,
+        CEL_C0,
+    );
     let data = zip_with(
         &m,
         Some(PALETTE_OK),
@@ -1606,7 +1701,14 @@ fn invalid_frame_duration_and_cel_offset_are_rejected_on_load() {
 
     let bad_cel =
         r#"{"id":"C0","layer":"L1","frame":"F0","offset":[2000000,0],"image":"cels/L1_0.png"}"#;
-    let m = manifest_json(7, "rgba8", CANVAS_4, LAYER_L1, FRAME_F0, bad_cel);
+    let m = manifest_json(
+        pixel_io::manifest::SCHEMA_VERSION,
+        "rgba8",
+        CANVAS_4,
+        LAYER_L1,
+        FRAME_F0,
+        bad_cel,
+    );
     let data = zip_with(
         &m,
         Some(PALETTE_OK),
@@ -1663,7 +1765,7 @@ fn removing_the_last_link_member_stops_writing_the_empty_group() {
 }
 
 #[test]
-fn tags_round_trip_and_old_schema_ignores_stray_tags() {
+fn tags_round_trip_and_conflict_is_rejected() {
     let mut doc = Document::new(Size2::new(4, 4), "tags").unwrap();
     doc.add_layer(Layer::new("L1", "Layer").unwrap()).unwrap();
     doc.add_frame(Frame::new("F0").unwrap()).unwrap();
@@ -1701,31 +1803,18 @@ fn tags_round_trip_and_old_schema_ignores_stray_tags() {
         ),
         Err(pixel_core::Error::Conflict(_))
     ));
-
-    let mut old: serde_json::Value = serde_json::from_str(&manifest_json(
-        7, "rgba8", CANVAS_4, LAYER_L1, FRAME_F0, CEL_C0,
-    ))
-    .unwrap();
-    old["tags"] = serde_json::json!([{
-        "id": "OLD", "name": "stray", "from": "F0", "to": "F0",
-        "color": "#000000ff", "direction": "forward"
-    }]);
-    let data = zip_with(
-        &old.to_string(),
-        Some(PALETTE_OK),
-        Some(("cels/L1_0.png", &valid_cel_png())),
-    );
-    let migrated = from_bytes(&data).unwrap();
-    assert!(migrated.tags().is_empty());
-    let saved = manifest_of(&to_bytes(&migrated).unwrap());
-    assert!(saved.get("tags").is_none(), "stray v7 tags were saved");
 }
 
 #[test]
-fn invalid_v8_tags_are_rejected() {
+fn invalid_tags_are_rejected() {
     let make = |tag: serde_json::Value| {
         let mut manifest: serde_json::Value = serde_json::from_str(&manifest_json(
-            8, "rgba8", CANVAS_4, LAYER_L1, FRAME_F0, CEL_C0,
+            pixel_io::manifest::SCHEMA_VERSION,
+            "rgba8",
+            CANVAS_4,
+            LAYER_L1,
+            FRAME_F0,
+            CEL_C0,
         ))
         .unwrap();
         manifest["tags"] = serde_json::json!([tag]);
@@ -1758,7 +1847,12 @@ fn invalid_v8_tags_are_rejected() {
 fn removing_a_tagged_frame_does_not_resurrect_tags_from_extras() {
     let frames = format!("{FRAME_F0},{{\"id\":\"F1\",\"durationMs\":100}}");
     let mut manifest: serde_json::Value = serde_json::from_str(&manifest_json(
-        8, "rgba8", CANVAS_4, LAYER_L1, &frames, CEL_C0,
+        pixel_io::manifest::SCHEMA_VERSION,
+        "rgba8",
+        CANVAS_4,
+        LAYER_L1,
+        &frames,
+        CEL_C0,
     ))
     .unwrap();
     manifest["future"] = serde_json::json!({"keep": true});

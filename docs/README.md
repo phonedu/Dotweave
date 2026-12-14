@@ -19,7 +19,7 @@ Dotweave（点织）的公开文档分为用户文档与开发者文档；全部
 |---|---|
 | [../CONTRIBUTING.md](../CONTRIBUTING.md) | 环境、构建、门禁、提交/DCO、评审约定 |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | 分层、crate 与 Web 模块、数据模型、命令总线、渲染、存储、UI 架构 |
-| [FORMAT.md](FORMAT.md) | `.pxproj` 公开格式、schema/迁移/上限、导出格式、哈希与追踪 ID |
+| [FORMAT.md](FORMAT.md) | `.pxproj` 公开格式、schema 版本/上限、导出格式、哈希与追踪 ID |
 | [UI-SYSTEM.md](UI-SYSTEM.md) | 设计令牌、原语、组件、布局、输入/触控规则与门禁 |
 | [TESTING.md](TESTING.md) | 门禁分层、测试类型、e2e、性能预算 |
 | [EXTENDING.md](EXTENDING.md) | 继续开发的菜谱：加命令、工具、导出、schema、主题、偏好、同步 |

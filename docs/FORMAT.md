@@ -1,6 +1,6 @@
 # 文件格式与交换契约
 
-本页面向实现/维护格式的开发者与工具作者。当前工程格式 `schemaVersion = 10`；公开格式在 1.0 前仍可能调整，每次调整都会记录迁移或明确拒绝旧文件。
+本页面向实现/维护格式的开发者与工具作者。当前工程格式 `schemaVersion = 10`；公开格式在 1.0 前仍可能调整，每次调整都会明确记录拒绝旧文件或迁移策略。
 
 ## 1. `.pxproj` 容器
 
@@ -48,14 +48,14 @@ camelCase 字段：
 }
 ```
 
-- `schemaVersion` 必填，当前 **10**；大于当前版本明确拒绝，低于当前版本按迁移表升级。
-- `colorMode` 仅 `rgba8`；`backgroundColor` 为 `#RRGGBBAA`（旧文件缺省迁移为 `#ffffffff`）。
+- `schemaVersion` 必填，当前公开基线 **10**；读取只接受 10，低于 10 的旧开发版或高于 10 的版本都明确拒绝，不做迁移。
+- `colorMode` 仅 `rgba8`；`backgroundColor` 为 `#RRGGBBAA`（缺省按 `#ffffffff` 读取）。
 - `layers` 自下而上；图层组是数组内 `isGroup: true` 节点，同组子树连续、组行在块顶部（数组最高索引）；组不挂 Cel；父链最多 8 层且禁环；`group` 为可选父 id；`blend` 省略为 `normal`（normal/multiply/screen/overlay/darken/lighten）；`color` 为 0..=7 可选标签。
 - `frames` 顺序即时间轴；`durationMs` 1..=60000。
 - `tags` 可选且空时省略；`from`/`to` 为稳定 FrameId（含端点）；颜色 `#RRGGBBAA`；方向 `forward`/`reverse`/`ping_pong`/`ping_pong_reverse`（读取兼容 `pingpong` 别名）；删除帧会移除引用标签。
 - `author` 可选：`name`/`handle`/`homepage`/`license`/`copyright`；去首尾空白，空可选字段省略。**不参与文档哈希与撤销**；Web 保存时从本机作者档案写入。
 - `cels` 的 `image` 指向容器内 PNG；`offset` 可为负/画布外（绝对值 ≤1,000,000）；`linkGroup` 可选；没有 Cel 的图层×帧视为透明，不写显式 Empty。
-- `projectId` 可选，字符集 `[A-Za-z0-9_-]{1,64}`；同步/身份 key，不参与哈希、不进撤销；旧文件可无值。
+- `projectId` 可选，字符集 `[A-Za-z0-9_-]{1,64}`；同步/身份 key，不参与哈希、不进撤销；缺省不写。
 - 未知字段：按对象/按 `id` 合并保留；已清空的已知可选字段不会从旧 extras 复活；新增/删除实体只带自己的未知字段。
 
 ## 3. `palette.json`
@@ -68,24 +68,12 @@ camelCase 字段：
 - `name`（≤128 字节）与 `columns`（1..=32）可选，来自 `.gpl` 元数据；缺省显示 Name=Dotweave、Columns=8；未知字段保留；类型异常按缺省处理并留在 extras。
 - 元数据存在时参与文档哈希，不存在不追加字节；`.gpl` 导出写回。
 
-## 4. schema 迁移与兼容策略
+## 4. schema 版本与兼容策略
 
-| 版本 | 变化 |
-|---|---|
-| v1 | 初始格式 |
-| v2 | 增加 `backgroundColor` |
-| v3 | 增加图层组（`group`/`isGroup`） |
-| v4 | 增加链接 Cel（`linkGroup` + 共享图像） |
-| v5 | 增加 `projectId` |
-| v6 | 增加图层 `color`（0..=7） |
-| v7 | 增加图层/组 `blend` |
-| v8 | 增加动画标签 `tags` |
-| v9 | 增加色板 `name`/`columns` 元数据 |
-| v10 | 增加 `author` 作者/许可字段 |
-
-- 迁移为逐级纯函数；迁移先抓未知字段、迁移后再捕获 extras，避免改名字段复活。
-- 当前版本内导出→导入必须无损；格式冻结前旧开发版文件可能被明确拒绝，不得误读；冻结后任何升版必须带迁移与旧文件打开测试。
+- 公开基线是 **schema v10**。读取只接受 `schemaVersion == 10`；低于 10（含 v1–v9 开发版）返回 `unsupported schemaVersion … older development schema`，高于 10 返回 `newer than this build`。两条路径都不迁移、不降级、不猜测字段语义。
+- 当前版本内导出→导入必须无损；格式冻结前旧开发版文件被明确拒绝，不得误读；冻结后任何升版必须带迁移与旧文件打开测试。
 - 新版本文件在旧版中应明确拒绝而非静默降级。
+- 已知字段与未知字段规则：同版本打开时未知字段原样保留；已清空的已知可选字段不从旧 extras 复活；未知 ZIP 资源原样保留。
 
 ## 5. 读取上限
 
@@ -136,5 +124,5 @@ camelCase 字段：
 
 - 保存→打开、导出→导入→再画→再导出→再导入：结构与像素哈希一致。
 - 未知字段/未知 ZIP 资源/链接组/组块顺序/清空可选字段不复活。
-- 畸形样本：截断 ZIP、超限条目/总量、路径穿越/绝对路径/重复 id、JSON 重复键、超大/截断 PNG、新版本拒绝、旧版本迁移。
+- 畸形样本：截断 ZIP、超限条目/总量、路径穿越/绝对路径/重复 id、JSON 重复键、超大/截断 PNG、新版本拒绝、旧开发版 v1–v9 明确拒绝（不迁移）。
 - 导出格式逐格式解码检查尺寸/帧数/时长/循环/alpha/元数据与追踪 ID 提取。

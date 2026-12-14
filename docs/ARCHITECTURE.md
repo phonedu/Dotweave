@@ -25,7 +25,7 @@ IO/存储层（pixel-io + Web storage/sync）
 | `pixel-ops` | 区域/像素合成（混合模式、组缓冲、预算） |
 | `pixel-tools` | 画笔扩张、选区 mask、填充/Lasso 等算法 |
 | `pixel-render` | CPU 合成、区域合成、洋葱预览、PNG/GIF/APNG/精灵表编码 |
-| `pixel-io` | `.pxproj` manifest/容器/迁移/上限、PNG 解码、作者元数据、可见署名与追踪 ID |
+| `pixel-io` | `.pxproj` manifest/容器/版本校验/上限、PNG 解码、作者元数据、可见署名与追踪 ID |
 | `pixel-wasm` | `Session` 门面：渲染、编辑、导出、查询 API（浏览器调用） |
 | `pixel-cli` | CLI 工具/测试入口（与 core 同源） |
 

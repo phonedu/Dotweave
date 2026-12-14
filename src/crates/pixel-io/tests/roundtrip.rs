@@ -1,4 +1,4 @@
-//! End-to-end lossless round-trip tests .
+//! End-to-end lossless round-trip tests (W1-07).
 //!
 //! Every test goes through real `.pxproj` bytes: save/open (in memory or on
 //! disk), edit through the command bus, then save/open again. Structure,
@@ -258,7 +258,7 @@ fn unknown_manifest_fields_survive_edit_and_resave() {
 }
 
 #[test]
-fn project_id_round_trips_and_v4_migrates_without_one() {
+fn project_id_round_trips_and_missing_id_opens_as_none() {
     let mut doc = rich_document();
     doc.set_project_id(Some("P-abc_123".to_string())).unwrap();
     let bytes = to_bytes(&doc).unwrap();
@@ -272,25 +272,10 @@ fn project_id_round_trips_and_v4_migrates_without_one() {
     let reopened = from_bytes(&bytes).unwrap();
     assert_eq!(reopened.project_id(), Some("P-abc_123"));
 
-    // A v4 manifest (no projectId) opens with None and saves as v5.
-    let mut entries = read_entries(&to_bytes(&rich_document()).unwrap());
-    let manifest = entries
-        .iter_mut()
-        .find(|(name, _)| name == "manifest.json")
-        .expect("manifest entry");
-    let mut value: serde_json::Value = serde_json::from_slice(&manifest.1).unwrap();
-    value["schemaVersion"] = serde_json::json!(4);
-    manifest.1 = serde_json::to_vec(&value).unwrap();
-    let old = write_entries(&entries);
-    let reopened = from_bytes(&old).unwrap();
+    let bytes = to_bytes(&rich_document()).unwrap();
+    let reopened = from_bytes(&bytes).unwrap();
     assert_eq!(reopened.project_id(), None);
-    assert_eq!(
-        manifest_of(&to_bytes(&reopened).unwrap())["schemaVersion"],
-        serde_json::json!(pixel_io::manifest::SCHEMA_VERSION)
-    );
 }
-
-// ---- animation edits through a real export/import  ------------------
 
 #[test]
 fn animation_edits_round_trip_through_pxproj() {
@@ -364,7 +349,7 @@ fn animation_edits_round_trip_through_pxproj() {
     }
 }
 
-// ---- Stage 1 size limits  ------------------------------------------
+// ---- size limits ----------------------------------------------------------
 
 #[test]
 fn layer_groups_round_trip_through_pxproj() {
@@ -417,7 +402,7 @@ fn canvas_1024_single_layer_round_trips() {
 /// because the default test run must stay small; run explicitly:
 /// `cargo test -p pixel-io --test roundtrip -- --ignored full_1024_64`.
 #[test]
-#[ignore = "256 MiB fixture; run explicitly for the size evidence"]
+#[ignore = "256 MiB fixture; run explicitly for size evidence"]
 fn full_1024_64_layer_round_trip() {
     let mut doc = Document::new(Size2::new(1024, 1024), "max").unwrap();
     doc.add_frame(Frame::new("F0").unwrap().with_duration_ms(100))

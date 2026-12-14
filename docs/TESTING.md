@@ -22,7 +22,7 @@
 
 | 层级 | 内容 | 位置 |
 |---|---|---|
-| 单元测试 | 文档模型、命令、撤销、选区、格式迁移/上限、渲染、工具、同步 | `src/crates/*`、`scripts/*.test.mjs` |
+| 单元测试 | 文档模型、命令、撤销、选区、格式版本/上限、渲染、工具、同步 | `src/crates/*`、`scripts/*.test.mjs` |
 | 回放测试 | 命令序列→文档哈希一致、撤销/重做一致性 | `pixel-core/tests/replay.rs` |
 | 图像/Golden | 合成、混合模式、缩放、PNG/动画导出、缩略图与局部脏区一致性 | `pixel-render`/`pixel-io`/`pixel-wasm` 测试 |
 | 格式往返/畸形 | `.pxproj`/PNG 往返、未知字段/资源、截断/炸弹/路径穿越/超限拒绝 | `pixel-io`、`pixel-wasm`、e2e |
