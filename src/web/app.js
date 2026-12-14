@@ -1850,7 +1850,7 @@ function exportTraceLedgerFile() {
     return;
   }
   const body = JSON.stringify({ version: 1, exportedAt: Date.now(), entries }, null, 2);
-  void saveBytes(body, `pixelapp-trace-ledger-${new Date().toISOString().slice(0, 10)}.json`, 'application/json')
+  void saveBytes(body, `dotweave-trace-ledger-${new Date().toISOString().slice(0, 10)}.json`, 'application/json')
     .then((saved) => { if (saved) toast(`已导出 ${entries.length} 条追踪记录`); })
     .catch((e) => toast(`导出失败：${e.message || e}`));
 }

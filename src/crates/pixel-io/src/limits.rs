@@ -3,8 +3,7 @@
 //! Every number is derived from the `pixel-core` document caps so that every
 //! single-frame document the MVP produces (canvas ≤1024×1024, ≤64 layers)
 //! stays readable, while a hostile container is rejected before it can
-//! allocate or decompress without bound (see `docs/FEATURES.md` NFR-05 and
-//! `docs/ARCHITECTURE.md`):
+//! allocate or decompress without bound (see `docs/FORMAT.md` and `docs/LIMITS.md`):
 //!
 //! - canvas ≤ 1024×1024, layers ≤ 64, frames ≤ 64, cel ≤ 1024×1024
 //!   (`pixel_core::{MAX_CANVAS, MAX_LAYERS, MAX_FRAMES, MAX_CEL_PIXELS}`).
@@ -12,9 +11,9 @@
 //!   filter/deflate overhead, i.e. just over 4 MiB; an 8 MiB per-entry cap
 //!   leaves ~2× headroom.
 //!
-//! Limits are read-side only: writing never checks them, so a pathological
-//! document may save successfully and then be refused on open. That trade-off
-//! is recorded in `docs/LIMITS.md`.
+//! The same caps apply before saving: `to_bytes` builds the ZIP in memory and
+//! rejects documents whose entries, declared sizes or decoded pixel totals would
+//! exceed the documented read budget, so a saved file stays readable by this build.
 //!
 //! ZIP64 containers are refused outright. This writer never emits them, and
 //! the limits above admit no archive that needs them; refusing avoids trusting

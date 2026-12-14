@@ -12,7 +12,7 @@ Dotweave = **Rust 核心（WASM） + 原生 ES module Web 壳**，同一 Web 壳
 渲染层（pixel-ops / pixel-tools / pixel-render）
   CPU 参考合成 · 区域合成 · 混合/组缓冲 · 工具算法 · 导出编码
 IO/存储层（pixel-io + Web storage/sync）
-  .pxproj(ZIP) · PNG/GIF/APNG/精灵表 · 原子写盘 · IndexedDB/Gitee 同步
+  .pxproj(ZIP) · PNG/GIF/APNG/精灵表 · 文件路径原子写盘/Android SAF 流式写 · IndexedDB/Gitee 同步
 ```
 
 依赖只向下：上层依赖下层，下层不知道上层存在。
@@ -111,7 +111,7 @@ Cel: id, layer, frame, offset(x,y), image, linkGroup(Option)
 
 ## 存储、恢复与同步
 
-- `.pxproj` 是 ZIP（`manifest.json` + `palette.json` + Cel PNG + 未知资源）；解析/写入在 `pixel-io`；临时文件 + 原子替换 + 失败回滚。
+- `.pxproj` 是 ZIP（`manifest.json` + `palette.json` + Cel PNG + 未知资源）；解析/写入在 `pixel-io`；文件路径（核心 `save`/桌面壳）用临时文件 + 原子替换 + 失败回滚；Android SAF content URI 流式截断写入，非原子（失败可能留下部分文件）。
 - 每个浏览器 origin 或桌面/Android 壳 WebView 数据目录各自拥有 IndexedDB `pixeltool`（DB v5）：`projects`（工程字节）、`projectMeta`（首页元数据/缩略图投影，未知字段保留）、`snapshots`（3 槽恢复快照）、`themes`（自定义主题）、`themeAssets`（背景 Blob）；壳/浏览器/设备之间不共享。
 - 本地偏好走 `prefs.js`/localStorage（每个壳/origin 独立）；同步凭据/状态、追踪台账、作者档案只存当前壳/浏览器本机；`pixeltool` 前缀是保持旧数据兼容的内部标识。
 - 自动保存约 1s 节流、保存队列串行、保存代际守卫防止旧写覆盖；页面隐藏/关闭写草稿；切换/关闭标签前保存。

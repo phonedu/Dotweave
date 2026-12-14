@@ -252,7 +252,7 @@ pub fn encode_sprite_sheet(
         .collect();
     let png = encode_png(sheet_width, sheet_height, &sheet)?;
     let manifest = json!({
-        "format": "pixelapp-spritesheet",
+        "format": "dotweave-spritesheet",
         "size": { "w": sheet_width, "h": sheet_height },
         "frameSize": { "w": width, "h": height },
         "columns": columns,

@@ -17,7 +17,7 @@ cels/links/<groupId>.png         # 链接 Cel 的共享图像（每组一份）
 - `frameIndex` 是文档帧顺序下标；同组 Cel 共享 `cels/links/<groupId>.png`，各自 `offset` 独立。
 - **规范条目路径**：冻结基线要求 `manifest.palette` 必须为 `palette.json`，独立 Cel 的 `image` 必须为 `cels/<layerId>_<frameIndex>.png`，链接 Cel 必须为 `cels/links/<groupId>.png`；其他路径即使安全也会被拒绝，避免下次保存时变成未知资源。
 - 未知 ZIP 资源读入 `Document.unknown_assets`，保存时逐字节写回并参与文档哈希；与生成条目冲突或超限则拒绝保存。
-- 写盘：完整 ZIP 在内存构造后写临时文件并原子 rename/替换，失败不留半成品、旧文件完好。保存前执行与读取相同预算检查。
+- 写盘：完整 ZIP 在内存构造后，核心 `save`/桌面壳文件路径写临时文件并原子 rename/替换，失败不留半成品、旧文件完好；Android SAF content URI 由系统 provider 流式写入，不保证原子替换，失败可能留下部分文档（保留上一份导出备份）。保存前执行与读取相同预算检查。
 - 读取拒绝 ZIP64；条目名必须为规范相对路径（≤256 字节、不得以 `/`/`\` 开头、不得含 `\`、`:`、控制字符；路径段不得为空、`.`、`..`；目录条目末尾 `/` 允许）。
 - manifest/palette JSON 严格解析，禁止重复键。
 
@@ -54,7 +54,7 @@ camelCase 字段：
 - `layers` 自下而上；图层组是数组内 `isGroup: true` 节点，同组子树连续、组行在块顶部（数组最高索引）；组不挂 Cel；父链最多 8 层且禁环；`group` 为可选父 id；`blend` 省略为 `normal`（normal/multiply/screen/overlay/darken/lighten）；`color` 为 0..=7 可选标签。
 - `frames` 顺序即时间轴；`durationMs` 1..=60000。
 - `tags` 可选且空时省略；`from`/`to` 为稳定 FrameId（含端点）；颜色 `#RRGGBBAA`；方向 `forward`/`reverse`/`ping_pong`/`ping_pong_reverse`（读取兼容 `pingpong` 别名）；删除帧会移除引用标签。
-- `author` 可选：`name`/`handle`/`homepage`/`license`/`copyright`；去首尾空白，空可选字段省略。**不参与文档哈希与撤销**；Web 保存时从本机作者档案写入。
+- `author` 可选：`name`/`handle`/`homepage`/`license`/`copyright`；去首尾空白，空可选字段省略。**不参与文档哈希与撤销**；壳层保存时从本机作者档案写入。
 - `cels` 的 `image` 指向容器内 PNG；`offset` 可为负/画布外（绝对值 ≤1,000,000）；`linkGroup` 可选；没有 Cel 的图层×帧视为透明，不写显式 Empty。
 - `projectId` 可选，字符集 `[A-Za-z0-9_-]{1,64}`；同步/身份 key，不参与哈希、不进撤销；缺省不写。
 - 未知字段：按对象/按 `id` 合并保留；已清空的已知可选字段不会从旧 extras 复活；新增/删除实体只带自己的未知字段。
@@ -105,7 +105,7 @@ camelCase 字段：
 
 - **GIF**：1-bit 透明、256 色；半透明/多色会降级；不写追踪 ID；可写注释元数据。
 - **APNG**：保留 8-bit alpha；按帧时长与循环；可写 PNG 文本元数据与追踪 ID。
-- **精灵表**：PNG+JSON；PNG 按列/间距/边距排布（`columns=0` 表示单行最多 8 列）；JSON 含帧矩形、时长与标签（from/to 为导出序列下标）；倍率/背景同样生效；可写 PNG 元数据与追踪 ID。
+- **精灵表**：PNG+JSON；PNG 按列/间距/边距排布（`columns=0` 表示单行最多 8 列）；JSON 含 `format: "dotweave-spritesheet"`、帧矩形、时长与标签（from/to 为导出序列下标）；倍率/背景同样生效；可写 PNG 元数据与追踪 ID。
 - 所有格式共用 CPU 参考合成；同文档同参数导出确定。
 
 ## 8. 作者元数据、可见署名与追踪 ID

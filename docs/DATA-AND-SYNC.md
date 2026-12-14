@@ -24,7 +24,7 @@ localStorage（每个壳/origin 各自一份）：`pixeltool:last`、`pixeltool:
 3. 另一台设备打开应用 → 设置/首页「从文件导入工程」→ 选 `.pxproj`。
 4. 导入作为**新的本地工程记录**打开，不覆盖已有记录；继续画后再导出覆盖/另存。
 
-Android/iPad 的文件选择器可能不返回无 MIME 的 `.pxproj`：导出名为 `名称.pxproj.zip`，导入端自动还原名称。桌面壳通过原生打开/保存对话框处理 `.pxproj`/`.zip` 并原子写盘，自动补扩展名时若候选已存在会拒绝而不是静默覆盖。PNG/GIF/APNG/精灵表只用于交付，跨设备/跨壳应使用 `.pxproj`。
+Android/iPad 的文件选择器可能不返回无 MIME 的 `.pxproj`：导出名为 `名称.pxproj.zip`，导入端自动还原名称。桌面壳通过原生打开/保存对话框处理 `.pxproj`/`.zip` 并原子写盘，自动补扩展名时若候选已存在会拒绝而不是静默覆盖；Android SAF content URI 为流式截断写入，非原子，保存失败可能留下部分文件，请保留上一份导出备份。PNG/GIF/APNG/精灵表只用于交付，跨设备/跨壳应使用 `.pxproj`。
 
 ### Gitee 当前工程同步（可选）
 

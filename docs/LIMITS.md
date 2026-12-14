@@ -10,6 +10,7 @@
 - Android APK 仅 arm64（aarch64），自签 keystore 签名（APK Signature Scheme v2，minSdk 24/Android 7.0+）：必须用同一 keystore 才能覆盖升级，不上架、无自动更新；卸载或清除应用数据会丢本机工程。
 - 浏览器/PWA 离线安装需要 HTTPS 或 localhost；局域网 `http://` 可用于开发但不支持离线壳。桌面/Android 壳资源随安装包内置，不使用 Service Worker。
 - Android/iPad 的下载目录与文件选择器由系统决定；Android 导出工程为 `.pxproj.zip` 兜底；桌面壳自动补扩展名时若候选已存在会拒绝覆盖。
+- Android APK 保存到系统文件选择器（SAF content URI）是流式截断写入，不是 POSIX 原子替换：写入失败或中断可能留下部分/损坏的导出文件；本机自动保存不受影响，重要工程请保留上一份导出备份。
 - iPad 性能未单独实测；实体 Linux 桌面未单独验收；Linux 桌面壳仅在 WSL Ubuntu Xfce 做过启动/窗口检查，WSLg 软件合成不作为帧率依据。已实测平台为 Windows Chromium、中端 Android 真机与 WSL Ubuntu Chrome/Xfce。
 
 ## 文档与资源上限

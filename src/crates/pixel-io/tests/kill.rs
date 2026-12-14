@@ -1,4 +1,4 @@
-//! Process-kill atomicity for `.pxproj` saves .
+//! Process-kill atomicity for `.pxproj` saves.
 //!
 //! The parent starts a child test process that saves a large project in a
 //! loop, kills it at a random moment, then asserts the target file still

@@ -36,7 +36,7 @@ Dotweave 是**本地优先**应用：无账号、无后端、无遥测；工程�
 - **多标签/同步竞态**：后写方另存冲突副本，不静默覆盖；拉取遇绘制/保存/未保存改动会取消并提示。
 - **无遥测、无崩溃上报、无第三方分析脚本**；Gitee 同步仅在用户配置后发生。
 - **离线壳**：浏览器 Service Worker 使用 network-first 与版本号；桌面/Android 壳不注册 Service Worker，内嵌资源离线可用。
-- **桌面壳/Android 加固**：CSP `script-src 'self' 'wasm-unsafe-eval'`（无 `unsafe-inline`，首屏脚本外置）、`object-src 'none'`、`connect-src` 仅允许 Tauri IPC 与 Gitee；capability 只含 `core:default` + 窗口标题权限；Android 壳只接受系统文件选择器返回的 content URI，不暴露任意路径参数；原生 JNI 文件读写运行在后台线程，16 KiB 分块、大小上限 288 MiB、传播 close/flush 错误，并在安全/限制文档中保留 SAF 非原子写入边界。
+- **桌面壳/Android 加固**：CSP `script-src 'self' 'wasm-unsafe-eval'`（无 `unsafe-inline`，首屏脚本外置）、`object-src 'none'`、`connect-src` 仅允许 Tauri IPC 与 Gitee；capability 只含 `core:default` + 窗口标题权限；Android 壳只接受系统文件选择器返回的 content URI，不暴露任意路径参数；原生 JNI 文件读写运行在后台线程，16 KiB 分块、大小上限 288 MiB、传播 close/flush 错误，公开边界见 [docs/LIMITS.md](docs/LIMITS.md) 与 [docs/DATA-AND-SYNC.md](docs/DATA-AND-SYNC.md)。
 - **安装包完整性**：发布附 `SHA256SUMS` 与三段安装说明；Windows/Linux 安装包未签名，Android 使用自签 keystore；校验和本身无签名，需从发布页核对。
 
 ### 明确不承诺

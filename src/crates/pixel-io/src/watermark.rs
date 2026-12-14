@@ -1,4 +1,4 @@
-//! Invisible trace IDs for exported PNG/APNG/sprite sheets .
+//! Invisible trace IDs for exported PNG/APNG/sprite sheets.
 //!
 //! Payload is fixed-size: `PXW1` + 16 hex characters = 20 bytes / 160 bits.
 //! Bits are carried in transparent pixels' RGB LSBs (3 bits/pixel; RGB is
