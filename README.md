@@ -1,8 +1,19 @@
+<div align="center">
+
 # 点织 Dotweave
 
-**跨设备的像素画与逐帧动画编辑器**：手机、平板、电脑打开同一份可编辑工程，接着画、接着改。核心用 Rust 编写并编译为 WebAssembly，界面是零构建器的 Web 壳，交付为 Web/PWA、Windows/Linux 桌面安装包与 Android APK。
+**跨设备的像素画与逐帧动画编辑器**
 
-Dotweave is a local-first, cross-device pixel art and frame-by-frame animation editor. It ships as a Progressive Web App, Windows/Linux desktop installers and an Android APK, stores projects locally in each app, and uses a self-contained `.pxproj` archive that round-trips losslessly.
+[![License](https://img.shields.io/badge/license-Apache--2.0-3b82f6.svg)](LICENSE)
+[![Release](https://img.shields.io/badge/release-v0.1.0-56a8ff.svg)](https://github.com/phonedu/Dotweave/releases)
+[![Rust + WASM](https://img.shields.io/badge/Rust-WASM-orange.svg)](https://www.rust-lang.org/)
+[![Platforms](https://img.shields.io/badge/platforms-Web%20%7C%20Windows%20%7C%20Linux%20%7C%20Android-555.svg)](https://github.com/phonedu/Dotweave/releases)
+
+本地优先、无账号、无后端、无遥测。核心用 Rust 编写并编译为 WebAssembly，同一份 `.pxproj` 可编辑工程可在 Web/PWA、Windows/Linux 桌面与 Android 上继续编辑。
+
+<sub>Local-first, cross-device pixel art and frame-by-frame animation editor for Web/PWA, desktop and Android.</sub>
+
+</div>
 
 ## 预览
 
@@ -12,34 +23,30 @@ Dotweave is a local-first, cross-device pixel art and frame-by-frame animation e
 |---|---|
 | ![桌面编辑器](docs/assets/screenshots/editor-desktop.png) | <img src="docs/assets/screenshots/editor-mobile.png" width="260" alt="移动端编辑器"> |
 
-示例工程为内部生成的像素小鸟（32×32、两层两帧、链接/动画演示），不含任何真实作品数据。
+## 功能亮点
 
-## 适合谁 / 不适合谁
+- **像素绘制**：铅笔、橡皮、填充、取色、空心直线/矩形/椭圆、对称绘制、像素网格与参考图。
+- **选区与变换**：矩形/椭圆/套索/魔棒、移动/微移、翻转/旋转/缩放、裁剪、应用内剪贴板。
+- **图层与动画**：图层组、六种混合模式、链接 Cel、多帧时间轴、逐帧时长、标签与播放方向、洋葱皮、FPS 预览。
+- **颜色与主题**：HSV/RGB/HEX/Alpha、调色板与 `.gpl` 导入导出、四套内置主题、自定义主题与背景。
+- **导入与导出**：`.pxproj` 无损工程、PNG、GIF、APNG、精灵表 PNG+JSON、全部工程 ZIP 备份。
+- **多端交付**：Web/PWA、Windows NSIS、Linux deb/AppImage、Android arm64 APK；三端共用同一 Rust/WASM 核心。
+- **本地优先**：自动保存、恢复快照、冲突副本；可选 Gitee 当前工程同步，默认关闭。
 
-**适合：**
+不包含账号/云后端、实时协作、非像素绘画、索引色、图层样式、瓦片地图、PSD/Tiled 或 `.aseprite` 写回；完整边界见 [docs/LIMITS.md](docs/LIMITS.md)。
 
-- 在 Windows 桌面作画、在 Android 手机/平板或 iPad 上随手改图的人。
-- 需要图层、帧、Cel、标签、链接 Cel、调色板、洋葱皮与精灵表/GIF/APNG 导出的像素画和逐帧动画工作流。
-- 想读源码、加工具、加导出格式、或把 Rust 核心嵌入自己壳层的开发者。
+## 下载与安装
 
-**不适合：**
+从 [GitHub Releases](https://github.com/phonedu/Dotweave/releases/latest) 获取对应平台的安装包、`SHA256SUMS` 与三段发布说明：
 
-- 团队协作、云资产管理、实时多人编辑。
-- 非像素绘画（插画、照片、矢量、3D、视频）。
-- 需要内置生成式模型、账号系统或云端后端的人。
-- 当前不支持索引色、图层样式/剪贴蒙版、瓦片地图、PSD/Tiled 写回、`.aseprite` 写回。
+| 平台 | 产物 | 说明 |
+|---|---|---|
+| Windows 10/11 x64 | `Dotweave_*_x64-setup.exe` | 未签名，currentUser 安装，内嵌 WebView2 bootstrapper |
+| Linux x64 | `Dotweave_*_amd64.deb` / `Dotweave_*_amd64.AppImage` | 未签名；需要 WebKitGTK 4.1 / GTK3 |
+| Android 7.0+ arm64 | `Dotweave_*_arm64.apk` | 自签 APK（v2），侧载安装，无应用商店包 |
+| Web/PWA | 自托管静态站点 | 见下方「快速开始」；离线需要 HTTPS 或 localhost |
 
-## 功能一览
-
-- **绘制**：铅笔、橡皮、填充（容差/连续/全图/合成取样）、空心直线/矩形/椭圆、取色、对称绘制、像素网格与参考图。
-- **选区**：矩形/椭圆/套索/魔棒、加减交、全选/反选、移动/微移、翻转/旋转/手柄缩放、裁剪、应用内剪贴板。
-- **画布与工程**：预设/自定义尺寸、9 宫格改尺寸、裁透明边、最近邻缩放、整文档翻转/旋转、复制工程、多文档标签、工程库首页。
-- **图层**：图层组（最多 8 层）、可见/锁定/不透明度/重命名/颜色标签、六种混合模式、复制/解组/向下合并/整平、链接 Cel、图层缩略图。
-- **动画**：最多 64 帧、时间轴图层×帧矩阵、逐帧时长、多选批量链接/断链/时长、标签与播放方向、洋葱皮、FPS 本地预览。
-- **颜色**：HSV/RGB/HEX/Alpha、最近色、调色板增删改排、`.gpl` 导入导出、色板预设。
-- **导出**：`.pxproj` 无损工程、PNG（1/2/4/8×）、GIF、APNG、精灵表 PNG+JSON、全部工程 ZIP 备份；可选作者档案、可见署名、元数据与透明背景追踪 ID。
-- **外观与壳**：跟随系统/深色/浅色/高对比主题、自定义主题、工作区/首页背景、右手/左手布局、移动端响应式；Web/PWA 离线、桌面壳（Windows NSIS / Linux deb+AppImage）与 Android arm64 APK。
-- **存储与同步**：本机自动保存、恢复快照、冲突副本；浏览器、桌面壳与 Android 壳各自保存本机数据；可选 Gitee 当前工程同步。
+iPad/iPhone 使用 Web/PWA。桌面壳与 Android 壳不注册 Service Worker，前端资源随安装包内置，天然可离线。安装包签名与已知限制见 [docs/LIMITS.md](docs/LIMITS.md)。
 
 ## 快速开始
 
@@ -47,59 +54,70 @@ Dotweave is a local-first, cross-device pixel art and frame-by-frame animation e
 
 ```bash
 npm ci
-npm run build:web   # wasm-pack → src/web/pkg（生成产物，不入库）
-npm run serve:web   # https://<lan-ip>:8443/；--http 走 8123（无 Service Worker）
-
-npm run check       # 静态/文档/隐私/UI/命令总线/同步/Rust 全部门禁
-npm run test:e2e    # 会先 build:web，再跑无头浏览器验收
-npm run check:full  # check + test:e2e
-npm run check:desktop  # 桌面壳静态检查 + clippy + 单测
-npm run build:desktop  # Windows NSIS / Linux deb+AppImage 安装包
-npm run build:android  # Android arm64 自签 APK（需签名环境与 Android SDK/NDK）
+npm run build:web        # wasm-pack → src/web/pkg（生成产物，不入库）
+npm run serve:web        # 本地 HTTPS 服务；--http 走 8123（无 Service Worker）
 ```
 
-不需要后端或数据库；任何能托管静态文件的 HTTPS 站点都能部署 Web/PWA（Service Worker 离线需要 HTTPS 或 localhost）。桌面壳与 Android 壳把同一份 Web 资源打进安装包，离线不依赖 Service Worker。
+构建桌面/Android 安装包与运行门禁：
 
-## 目录
+```bash
+npm run check            # 静态/文档/隐私/公开面/UI/命令总线/同步/Rust 全部门禁
+npm run test:e2e         # 先 build:web，再跑 96 项无头浏览器验收
+npm run check:full       # check + test:e2e
+npm run check:desktop    # 桌面壳静态检查 + clippy + 单测
+npm run build:desktop    # Windows NSIS / Linux deb+AppImage
+npm run build:android    # Android arm64 自签 APK（需签名环境与 Android SDK/NDK）
+```
+
+不需要后端或数据库；任何能托管静态文件的 HTTPS 站点都能部署 Web/PWA。桌面/Android 的构建与签名细节见 [docs/RELEASING.md](docs/RELEASING.md)。
+
+## 文档
+
+| 想了解 | 从这里开始 |
+|---|---|
+| 上手使用、功能概念与 FAQ | [上手指南](docs/USER-GUIDE.md) · [功能与概念](docs/FEATURES.md) · [FAQ](docs/FAQ.md) |
+| 数据、备份、跨设备与恢复 | [数据与同步](docs/DATA-AND-SYNC.md) · [恢复与排障](docs/RECOVERY.md) · [已知限制](docs/LIMITS.md) |
+| 架构、文件格式与界面系统 | [架构](docs/ARCHITECTURE.md) · [文件格式](docs/FORMAT.md) · [UI 系统](docs/UI-SYSTEM.md) |
+| 开发、扩展、测试与发布 | [贡献指南](CONTRIBUTING.md) · [扩展指南](docs/EXTENDING.md) · [测试与性能](docs/TESTING.md) · [发布](docs/RELEASING.md) |
+| 全部文档索引 | [docs/README.md](docs/README.md) |
+
+## 项目结构
 
 ```text
 .
-├─ src/                    # Rust workspace + Web/PWA 壳
+├─ src/                    # Rust workspace + Web 壳
 │  ├─ crates/
 │  │  ├─ pixel-core        # 文档/命令总线/撤销/选区模型
 │  │  ├─ pixel-ops         # 合成原语与组缓冲
 │  │  ├─ pixel-render      # CPU 合成、PNG/GIF/APNG/精灵表编码
 │  │  ├─ pixel-io          # .pxproj 容器、版本校验、限制、水印
-│  │  ├─ pixel-desktop     # Tauri v2 桌面/Android 壳（复用 Web 与 WASM，原生文件对话框与 SAF）
+│  │  ├─ pixel-desktop     # Tauri v2 桌面/Android 壳（原生对话框与 SAF）
 │  │  ├─ pixel-tools       # 画笔/填充/选区工具算法
 │  │  ├─ pixel-wasm        # 浏览器/壳 Session 门面
 │  │  └─ pixel-cli         # CLI 测试/工具入口
-│  └─ web/                 # 原生 ES module Web 壳（Web/PWA、桌面与 Android 共用）
-├─ scripts/                # 门禁、浏览器验收、本地服务
-├─ docs/                   # 公开文档（见 docs/README.md）
-├─ .github/workflows/      # CI
-├─ package.json            # 前端脚本与门禁入口
+│  └─ web/                 # 原生 ES module Web 壳（三端共用）
+├─ scripts/                # 门禁、浏览器验收、本地服务与发布脚本
+├─ docs/                   # 公开文档与截图资源
+├─ .github/workflows/      # CI 与 Release 流水线
+├─ package.json            # 脚本与门禁入口
 └─ LICENSE / NOTICE        # Apache-2.0
 ```
 
-## 数据与备份
+## 数据与格式
 
-- 自动保存写入**当前浏览器或桌面/Android 壳的本地 IndexedDB**，各自数据目录互不共享；清除站点数据或应用数据/卸载会删除该壳的本机记录。
-- `.pxproj` 是唯一完整可继续编辑、可跨设备/跨壳的备份；PNG/GIF/APNG/精灵表只用于交付，不能还原图层/帧结构。
-- 可选 Gitee 同步只同步**当前工程**到用户自己的私有仓库，默认关闭；令牌存当前壳/浏览器的 localStorage、无加密、壳间不共享。
-- 桌面壳与 Android 壳通过原生文件对话框/系统文件选择器打开和保存，导出图片与工程不再走浏览器下载；Android 导出工程名为 `.pxproj.zip` 兜底。
-- 详见 [docs/DATA-AND-SYNC.md](docs/DATA-AND-SYNC.md) 与 [docs/RECOVERY.md](docs/RECOVERY.md)。
+- **`.pxproj`**：ZIP 容器，公开格式冻结在 `schemaVersion = 10`；图层、帧、Cel、标签、调色板、背景、作者字段与未知资源无损往返。详见 [docs/FORMAT.md](docs/FORMAT.md)。
+- **本机数据**：自动保存写入当前浏览器或桌面/Android 壳各自的本地 IndexedDB，三者数据目录互不共享；清除站点/应用数据或卸载会删除该壳的本机记录。详见 [docs/DATA-AND-SYNC.md](docs/DATA-AND-SYNC.md)。
+- **备份**：唯一完整、可跨设备/跨壳继续编辑的备份是导出的 `.pxproj`；PNG/GIF/APNG/精灵表只用于交付，不能还原图层与帧结构。
 
-## 文档
+## 参与贡献
 
-- 用户：[上手指南](docs/USER-GUIDE.md) · [功能与概念](docs/FEATURES.md) · [数据与同步](docs/DATA-AND-SYNC.md) · [恢复与排障](docs/RECOVERY.md) · [已知限制](docs/LIMITS.md) · [FAQ](docs/FAQ.md)
-- 开发者：[架构](docs/ARCHITECTURE.md) · [文件格式](docs/FORMAT.md) · [UI 系统](docs/UI-SYSTEM.md) · [测试与性能](docs/TESTING.md) · [扩展指南](docs/EXTENDING.md) · [发布](docs/RELEASING.md) · [贡献指南](CONTRIBUTING.md)
-- 全部文档索引：[docs/README.md](docs/README.md)
+欢迎 bug 修复、安全问题和有明确需求的功能 PR；Issue/PR 使用中文或英文均可。
 
-## 维护状态
-
-本仓库以**维护模式**开放：欢迎 bug 修复、安全问题和有明确需求的功能 PR；路线图见 [ROADMAP.md](ROADMAP.md)，不承诺排期。Issue/PR 使用中文或英文均可。
+- 开发环境、门禁与提交约定见 [CONTRIBUTING.md](CONTRIBUTING.md)，路线图见 [ROADMAP.md](ROADMAP.md)。
+- 安全漏洞请通过 GitHub Security Advisories 私密报告，不要公开利用细节或真实作品，见 [SECURITY.md](SECURITY.md)。
+- 提交使用 DCO（`git commit -s`），不要求 CLA。
+- 不要用真实作品做测试样本；使用临时目录或生成的样本工程。
 
 ## 许可
 
-Apache License 2.0，见 [LICENSE](LICENSE) 与 [NOTICE](NOTICE)。Copyright 2026 phonedu。贡献通过 DCO（`git commit -s`），不要求 CLA，见 [CONTRIBUTING.md](CONTRIBUTING.md)。
+Apache License 2.0，见 [LICENSE](LICENSE) 与 [NOTICE](NOTICE)。Copyright 2026 phonedu。第三方组件许可见 [THIRD_PARTY.md](THIRD_PARTY.md)，项目来源说明见 [PROVENANCE.md](PROVENANCE.md)。
