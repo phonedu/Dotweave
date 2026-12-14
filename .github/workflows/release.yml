@@ -162,11 +162,13 @@ jobs:
             echo "sdkmanager not found under $SDK/cmdline-tools" >&2
             exit 1
           fi
+          export ANDROID_HOME="$SDK"
+          export ANDROID_SDK_ROOT="$SDK"
           echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
           echo "$(dirname "$CMDLINE")" >> "$GITHUB_PATH"
           yes | "$CMDLINE" --licenses >/dev/null || true
-          "$CMDLINE" "platforms;android-37" "build-tools;37.0.0" "ndk;28.2.13676358"
+          "$CMDLINE" "platforms;android-37.0" "build-tools;37.0.0" "ndk;28.2.13676358"
 
       - uses: dtolnay/rust-toolchain@master
         with:
