@@ -1,0 +1,303 @@
+/*  design tokens .
+ *
+ * One home for values. Components must consume these; theme and platform
+ * changes only touch this file. Dark is the only implemented theme; 
+ * adds html[data-theme="light|hc"] overrides on the same names.
+ */
+:root {
+  /* ---------- palette: Pixel Blue  ---------- */
+  --blue-50: #EAF3FF;
+  --blue-100: #D6E8FF;
+  --blue-200: #A9CFFF;
+  --blue-300: #7AB4FF;
+  --blue-400: #4A9BFF;
+  --blue-500: #0A84FF;
+  --blue-600: #0071E3;
+  --blue-700: #005EC0;
+  --blue-800: #004B9C;
+  --blue-900: #003A79;
+  --blue-950: #00264F;
+
+  /* ---------- palette: cool neutrals ---------- */
+  --gray-50: #F2F2F7;
+  --gray-100: #E5E5EA;
+  --gray-200: #C7C7CC;
+  --gray-300: #AEAEB2;
+  --gray-400: #9F9FA6;
+  --gray-500: #8E8E93;
+  --gray-600: #636366;
+  --gray-700: #48484A;
+  --gray-750: #323236;
+  --gray-800: #2C2C2E;
+  --gray-900: #1C1C1E;
+  --gray-950: #17171A;
+
+  /* ---------- palette: status / auxiliary ---------- */
+  --green-500: #30D158;
+  --orange-500: #FF9F0A;
+  --red-300: #FF7A70;
+  --red-500: #FF453A;
+  --cyan-400: #64D2FF;
+  --amber-400: #FFD60A;
+
+  /* ---------- semantic roles ---------- */
+  --text-primary: #FFFFFF;
+  --text-secondary: #AEAEB2;
+  --text-tertiary: #9F9FA6;
+  --text-disabled: #636366;
+  --on-brand: #FFFFFF;
+  --brand: var(--blue-500);
+  --brand-fill: var(--blue-600);
+  --brand-fill-hover: var(--blue-700);
+  --brand-fill-active: var(--blue-800);
+  --brand-text: var(--blue-300);
+  --focus: #0A84FF;
+  --aux-cyan: var(--cyan-400);
+  --aux-amber: var(--amber-400);
+  --status-success: var(--green-500);
+  --status-warning: var(--orange-500);
+  --status-danger: var(--red-500);
+  --status-danger-fill: #D70015;
+  --status-danger-text: var(--red-300);
+  --status-info: var(--blue-300);
+
+  /* ---------- surfaces, lines, interaction states ---------- */
+  /* Theme work  overrides this block only; components never read the
+     raw palette above. One name per role, no compatibility aliases. */
+  --surface-desk: var(--gray-950);
+  --surface-chrome: var(--gray-900);
+  --surface-panel: var(--gray-800);
+  --surface-panel-alpha: rgba(44, 44, 46, .90);
+  --surface-menu: var(--gray-750);
+  --surface-status: rgba(28, 28, 30, .78);
+  --state-hover: rgba(120, 120, 128, .20);
+  --state-active: rgba(120, 120, 128, .30);
+  --state-selected: rgba(10, 132, 255, .16);
+  --state-disabled: rgba(120, 120, 128, .12);
+  --line-hairline: rgba(255, 255, 255, .10);
+  --line-soft: rgba(255, 255, 255, .12);
+  --line-strong: rgba(255, 255, 255, .18);
+  --field-focus-bg: rgba(120, 120, 128, .16);
+  --swatch-empty: #000000;
+  --toast-bg: rgba(44, 44, 46, .94);
+  --scrim: rgba(0, 0, 0, .52);
+  --scrim-soft: rgba(0, 0, 0, .35);
+  --hud-bg: rgba(0, 0, 0, .72);
+  --hud-text: #bfe3ff;
+  --mobile-save-bg: rgba(44, 44, 46, .78);
+  --shadow-dot: rgba(0, 0, 0, .25);
+
+  /* ---------- canvas overlays ---------- */
+  --checker-a: #222225;
+  --checker-b: #28282b;
+  --canvas-grid: rgba(255, 255, 255, .06);
+  --canvas-edge: rgba(255, 255, 255, .16);
+  --select-ink: #ffffff;
+  --select-ink-alt: #000000;
+  --cursor-ink: rgba(0, 0, 0, .55);
+  --onion-prev: #ff6b6b;
+  --onion-next: #4dabf7;
+  --guide: rgba(10, 132, 255, .6);
+
+  /* ---------- material / elevation ---------- */
+  --material-blur: blur(20px) saturate(150%);
+  --material-blur-thin: blur(12px) saturate(140%);
+  --material-blur-thick: blur(24px) saturate(150%);
+  --material-settings-head: blur(26px) saturate(160%);
+  --shadow-float: 0 0 0 .5px rgba(255, 255, 255, .07),
+                  0 1px 2px rgba(0, 0, 0, .18),
+                  0 10px 28px rgba(0, 0, 0, .24);
+  --shadow-menu: 0 0 0 .5px rgba(255, 255, 255, .10),
+                 0 2px 6px rgba(0, 0, 0, .28),
+                 0 16px 40px rgba(0, 0, 0, .42);
+  --shadow-settings-card: 0 6px 18px rgba(0, 0, 0, .05);
+  --shadow-settings-dialog: 0 24px 80px rgba(0, 0, 0, .45);
+
+  /* ---------- spacing (4px base; 2/6 are the half-step) ---------- */
+  --space-2: 2px;
+  --space-4: 4px;
+  --space-6: 6px;
+  --space-8: 8px;
+  --space-12: 12px;
+  --space-16: 16px;
+  --space-20: 20px;
+  --space-24: 24px;
+
+  /* ---------- radii (4/6/8/12/16 + pill) ---------- */
+  --radius-4: 4px;
+  --radius-6: 6px;
+  --radius-8: 8px;
+  --radius-12: 12px;
+  --radius-14: 14px;
+  --radius-16: 16px;
+  --radius-18: 18px;
+  --radius-22: 22px;
+  --radius-pill: 999px;
+  /* Derived: 16 (tool panel) - 6 (its padding), see 03 */
+  --radius-tool: 10px;
+
+  /* ---------- control heights ---------- */
+  --control-24: 24px;
+  --control-28: 28px;
+  --control-32: 32px;
+  --control-36: 36px;
+  --control-40: 40px;
+  --control-44: 44px;
+
+  /* ---------- icons / type / motion ---------- */
+  --icon-14: 14px;
+  --icon-16: 16px;
+  --icon-18: 18px;
+  --icon-24: 24px;
+  --font-11: 11px;
+  --font-12: 12px;
+  --font-13: 13px;
+  --font-14: 14px;
+  --font-15: 15px;
+  --font-16: 16px;
+  --font-17: 17px;
+  --font-34: 34px;
+  --motion-120: 120ms;
+  --motion-150: 150ms;
+  --motion-200: 200ms;
+
+  /* ---------- layout metrics ---------- */
+  --topbar-h: 48px;
+  --topbar-h-mobile: 48px;
+  --status-h: 28px;
+  --tools-w: 52px;
+  --panels-w: 240px;
+  --menu-w: 216px;
+  --dialog-w: 432px;
+  --row-h: 36px;
+  --stage-inline-start: calc(var(--tools-w) + 32px);
+  --stage-inline-end: calc(var(--panels-w) + 32px);
+}
+html[data-rail="right"] {
+  --stage-inline-start: calc(var(--panels-w) + 32px);
+  --stage-inline-end: calc(var(--tools-w) + 32px);
+}
+
+/* ---------- theme: light  ---------- */
+html[data-theme="light"] {
+  color-scheme: light;
+  --surface-desk: #E5E5EA;
+  --surface-chrome: #F2F2F7;
+  --surface-panel: #FBFBFD;
+  --surface-panel-alpha: rgba(251, 251, 253, .92);
+  --surface-menu: #FFFFFF;
+  --surface-status: rgba(242, 242, 247, .94);
+  --text-primary: #1C1C1E;
+  --text-secondary: #4F4F56;
+  --text-tertiary: #5A5A62;
+  --text-disabled: #8A8A91;
+  --on-brand: #FFFFFF;
+  --brand: #0A84FF;
+  --brand-fill: #0071E3;
+  --brand-fill-hover: #0066CC;
+  --brand-fill-active: #005EC0;
+  --brand-text: #0057B8;
+  --focus: #0057B8;
+  --state-hover: rgba(0, 0, 0, .06);
+  --state-active: rgba(0, 0, 0, .10);
+  --state-selected: rgba(0, 87, 184, .14);
+  --state-disabled: rgba(0, 0, 0, .04);
+  --status-success: #1B6E30;
+  --status-warning: #8A5A00;
+  --status-danger: #C9271E;
+  --status-danger-fill: #B3261E;
+  --status-danger-text: #B3261E;
+  --status-info: #0057B8;
+  --aux-cyan: #0E7490;
+  --aux-amber: #8A5A00;
+  --line-hairline: rgba(0, 0, 0, .14);
+  --line-soft: rgba(0, 0, 0, .18);
+  --line-strong: rgba(0, 0, 0, .26);
+  --field-focus-bg: rgba(0, 87, 184, .08);
+  --swatch-empty: #FFFFFF;
+  --toast-bg: rgba(255, 255, 255, .97);
+  --scrim: rgba(0, 0, 0, .32);
+  --scrim-soft: rgba(0, 0, 0, .18);
+  --hud-bg: rgba(255, 255, 255, .90);
+  --hud-text: #0057B8;
+  --mobile-save-bg: rgba(255, 255, 255, .86);
+  --shadow-dot: rgba(0, 0, 0, .18);
+  --checker-a: #FFFFFF;
+  --checker-b: #E9E9EE;
+  --canvas-grid: rgba(0, 0, 0, .10);
+  --canvas-edge: rgba(0, 0, 0, .25);
+  --select-ink: #000000;
+  --select-ink-alt: #FFFFFF;
+  --cursor-ink: rgba(0, 0, 0, .55);
+  --onion-prev: #C0392B;
+  --onion-next: #1F6FB2;
+  --guide: rgba(0, 87, 184, .55);
+  --shadow-float: 0 0 0 .5px rgba(0, 0, 0, .08),
+                  0 1px 2px rgba(0, 0, 0, .08),
+                  0 10px 28px rgba(0, 0, 0, .12);
+  --shadow-menu: 0 0 0 .5px rgba(0, 0, 0, .10),
+                 0 2px 6px rgba(0, 0, 0, .12),
+                 0 16px 40px rgba(0, 0, 0, .18);
+}
+
+/* ---------- theme: high contrast / retro print  ---------- */
+html[data-theme="hc"] {
+  color-scheme: dark;
+  --surface-desk: #0E0D0B;
+  --surface-chrome: #16130F;
+  --surface-panel: #1E1A15;
+  --surface-panel-alpha: rgba(30, 26, 21, .96);
+  --surface-menu: #26201A;
+  --surface-status: rgba(22, 19, 15, .94);
+  --text-primary: #F4EBDD;
+  --text-secondary: #D6C9B6;
+  --text-tertiary: #B8A78F;
+  --text-disabled: #8B7D6B;
+  --on-brand: #F4EBDD;
+  --brand: #E4572E;
+  --brand-fill: #8F1B16;
+  --brand-fill-hover: #7F1A15;
+  --brand-fill-active: #6E1712;
+  --brand-text: #F0A58A;
+  --focus: #F4EBDD;
+  --state-hover: rgba(244, 235, 221, .12);
+  --state-active: rgba(244, 235, 221, .20);
+  --state-selected: rgba(228, 87, 46, .30);
+  --state-disabled: rgba(244, 235, 221, .06);
+  --status-success: #9DBF5A;
+  --status-warning: #E0A458;
+  --status-danger: #E4572E;
+  --status-danger-fill: #B3261E;
+  --status-danger-text: #F0A58A;
+  --status-info: #6FB7B0;
+  --aux-cyan: #6FB7B0;
+  --aux-amber: #E0A458;
+  --line-hairline: rgba(244, 235, 221, .28);
+  --line-soft: rgba(244, 235, 221, .40);
+  --line-strong: rgba(244, 235, 221, .58);
+  --field-focus-bg: rgba(228, 87, 46, .14);
+  --swatch-empty: #000000;
+  --toast-bg: rgba(30, 26, 21, .97);
+  --scrim: rgba(0, 0, 0, .70);
+  --scrim-soft: rgba(0, 0, 0, .45);
+  --hud-bg: rgba(0, 0, 0, .88);
+  --hud-text: #F4EBDD;
+  --mobile-save-bg: rgba(30, 26, 21, .92);
+  --shadow-dot: rgba(0, 0, 0, .50);
+  --checker-a: #191612;
+  --checker-b: #221D18;
+  --canvas-grid: rgba(244, 235, 221, .13);
+  --canvas-edge: rgba(244, 235, 221, .45);
+  --select-ink: #F4EBDD;
+  --select-ink-alt: #0E0D0B;
+  --cursor-ink: rgba(0, 0, 0, .65);
+  --onion-prev: #E4572E;
+  --onion-next: #6FB7B0;
+  --guide: rgba(228, 87, 46, .80);
+  --shadow-float: 0 0 0 1px rgba(244, 235, 221, .18),
+                  0 2px 4px rgba(0, 0, 0, .50),
+                  0 12px 30px rgba(0, 0, 0, .60);
+  --shadow-menu: 0 0 0 1px rgba(244, 235, 221, .24),
+                 0 3px 8px rgba(0, 0, 0, .55),
+                 0 18px 44px rgba(0, 0, 0, .65);
+}

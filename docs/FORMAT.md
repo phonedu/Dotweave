@@ -1,0 +1,140 @@
+# 文件格式与交换契约
+
+本页面向实现/维护格式的开发者与工具作者。当前工程格式 `schemaVersion = 10`；公开格式在 1.0 前仍可能调整，每次调整都会记录迁移或明确拒绝旧文件。
+
+## 1. `.pxproj` 容器
+
+一个 Deflate 压缩的 ZIP：
+
+```text
+manifest.json                    # 文档结构（主索引）
+palette.json                     # 调色板颜色与可选元数据
+cels/<layerId>_<frameIndex>.png  # 每个独立 Cel：画布尺寸 RGBA8 PNG
+cels/links/<groupId>.png         # 链接 Cel 的共享图像（每组一份）
+（其他未知安全条目）              # 原样保留，不解释
+```
+
+- `frameIndex` 是文档帧顺序下标；同组 Cel 共享 `cels/links/<groupId>.png`，各自 `offset` 独立。
+- 未知 ZIP 资源读入 `Document.unknown_assets`，保存时逐字节写回并参与文档哈希；与生成条目冲突或超限则拒绝保存。
+- 写盘：完整 ZIP 在内存构造后写临时文件并原子 rename/替换，失败不留半成品、旧文件完好。保存前执行与读取相同预算检查。
+- 读取拒绝 ZIP64；条目名必须为规范相对路径（≤256 字节、不得以 `/`/`\` 开头、不得含 `\`、`:`、控制字符；路径段不得为空、`.`、`..`；目录条目末尾 `/` 允许）。
+- manifest/palette JSON 严格解析，禁止重复键。
+
+## 2. `manifest.json`
+
+camelCase 字段：
+
+```json
+{
+  "schemaVersion": 10,
+  "name": "工程名",
+  "canvas": { "width": 64, "height": 64 },
+  "backgroundColor": "#ffffffff",
+  "colorMode": "rgba8",
+  "layers": [
+    { "id": "L1", "name": "Layer 1", "visible": true, "locked": false,
+      "opacity": 255, "group": null, "isGroup": false, "color": 0, "blend": "normal" }
+  ],
+  "frames": [{ "id": "F1", "durationMs": 100 }],
+  "tags": [
+    { "id": "T1", "name": "walk", "from": "F1", "to": "F2", "color": "#ffd60aff", "direction": "forward" }
+  ],
+  "author": { "name": "…", "handle": "…", "homepage": "…", "license": "…", "copyright": "…" },
+  "cels": [
+    { "id": "C1", "layer": "L1", "frame": "F1", "offset": [0, 0], "image": "cels/L1_0.png", "linkGroup": null }
+  ],
+  "palette": "palette.json",
+  "projectId": "p-…"
+}
+```
+
+- `schemaVersion` 必填，当前 **10**；大于当前版本明确拒绝，低于当前版本按迁移表升级。
+- `colorMode` 仅 `rgba8`；`backgroundColor` 为 `#RRGGBBAA`（旧文件缺省迁移为 `#ffffffff`）。
+- `layers` 自下而上；图层组是数组内 `isGroup: true` 节点，同组子树连续、组行在块顶部（数组最高索引）；组不挂 Cel；父链最多 8 层且禁环；`group` 为可选父 id；`blend` 省略为 `normal`（normal/multiply/screen/overlay/darken/lighten）；`color` 为 0..=7 可选标签。
+- `frames` 顺序即时间轴；`durationMs` 1..=60000。
+- `tags` 可选且空时省略；`from`/`to` 为稳定 FrameId（含端点）；颜色 `#RRGGBBAA`；方向 `forward`/`reverse`/`ping_pong`/`ping_pong_reverse`（读取兼容 `pingpong` 别名）；删除帧会移除引用标签。
+- `author` 可选：`name`/`handle`/`homepage`/`license`/`copyright`；去首尾空白，空可选字段省略。**不参与文档哈希与撤销**；Web 保存时从本机作者档案写入。
+- `cels` 的 `image` 指向容器内 PNG；`offset` 可为负/画布外（绝对值 ≤1,000,000）；`linkGroup` 可选；没有 Cel 的图层×帧视为透明，不写显式 Empty。
+- `projectId` 可选，字符集 `[A-Za-z0-9_-]{1,64}`；同步/身份 key，不参与哈希、不进撤销；旧文件可无值。
+- 未知字段：按对象/按 `id` 合并保留；已清空的已知可选字段不会从旧 extras 复活；新增/删除实体只带自己的未知字段。
+
+## 3. `palette.json`
+
+```json
+{ "colors": ["#000000ff", "#ffffffff"], "name": "Dotweave", "columns": 8 }
+```
+
+- `colors` 为 `#RRGGBBAA` 数组，最多 32 色，顺序即色板顺序。
+- `name`（≤128 字节）与 `columns`（1..=32）可选，来自 `.gpl` 元数据；缺省显示 Name=Dotweave、Columns=8；未知字段保留；类型异常按缺省处理并留在 extras。
+- 元数据存在时参与文档哈希，不存在不追加字节；`.gpl` 导出写回。
+
+## 4. schema 迁移与兼容策略
+
+| 版本 | 变化 |
+|---|---|
+| v1 | 初始格式 |
+| v2 | 增加 `backgroundColor` |
+| v3 | 增加图层组（`group`/`isGroup`） |
+| v4 | 增加链接 Cel（`linkGroup` + 共享图像） |
+| v5 | 增加 `projectId` |
+| v6 | 增加图层 `color`（0..=7） |
+| v7 | 增加图层/组 `blend` |
+| v8 | 增加动画标签 `tags` |
+| v9 | 增加色板 `name`/`columns` 元数据 |
+| v10 | 增加 `author` 作者/许可字段 |
+
+- 迁移为逐级纯函数；迁移先抓未知字段、迁移后再捕获 extras，避免改名字段复活。
+- 当前版本内导出→导入必须无损；格式冻结前旧开发版文件可能被明确拒绝，不得误读；冻结后任何升版必须带迁移与旧文件打开测试。
+- 新版本文件在旧版中应明确拒绝而非静默降级。
+
+## 5. 读取上限
+
+| 项 | 上限 |
+|---|---|
+| ZIP 条目数 | 8192 |
+| 单条目压缩/未压缩 | 8 MiB |
+| 条目名 | 256 字节 |
+| `manifest.json` | 1 MiB |
+| `palette.json` | 64 KiB |
+| 整个 `.pxproj` 输入 | 288 MiB |
+| 全部条目解压总量 | 288 MiB |
+| 全部 Cel 解码像素合计 | 288 MiB（可容纳 64 层×1024²=256 MiB） |
+| PNG 解码 | ≤1024×1024 / ≤1,048,576 像素 / ≤8 MiB |
+| 文档模型 | 画布 1..=1024 两边、≤64 层、≤64 帧、≤32 色、组父链 ≤8、Cel offset 绝对值 ≤1,000,000 |
+
+超过上限返回可读错误，当前文档不变；畸形输入不崩溃、不挂起超过 5 秒。
+
+## 6. PNG 交换
+
+- 读取按 PNG 魔数，不看扩展名；≤1024×1024 / ≤1,048,576 像素 / 输入 ≤8 MiB；16-bit 降 8-bit；保留 alpha；不缩放。默认导入创建单图层单帧文档（替换当前画布）；“导入为图层”在当前帧/当前组上方新增一层，一步撤销。
+- 导出当前帧，倍率 1/2/4/8（最近邻），背景可选文档背景色合成或保持透明（alpha=0）；可写作者元数据/可见署名/追踪 ID（见 §8）。
+- 文本元数据写 PNG `tEXt`/`iTXt`；导出只读文档、不改哈希。
+
+## 7. 动画与精灵表导出
+
+通用请求参数：`frames`（帧下标序列）、`scale`（1/2/4/8）、`background`（是否合成文档背景）、`loop_play`、`columns`/`spacing`/`margin`（精灵表）。按各帧 `durationMs` 编码。
+
+- **GIF**：1-bit 透明、256 色；半透明/多色会降级；不写追踪 ID；可写注释元数据。
+- **APNG**：保留 8-bit alpha；按帧时长与循环；可写 PNG 文本元数据与追踪 ID。
+- **精灵表**：PNG+JSON；PNG 按列/间距/边距排布（`columns=0` 表示单行最多 8 列）；JSON 含帧矩形、时长与标签（from/to 为导出序列下标）；倍率/背景同样生效；可写 PNG 元数据与追踪 ID。
+- 所有格式共用 CPU 参考合成；同文档同参数导出确定。
+
+## 8. 作者元数据、可见署名与追踪 ID
+
+- 导出元数据（PNG/APNG/精灵表文本块、GIF 注释）由作者档案与导出设置生成，不写文档像素/哈希；平台重编码可能剥离。
+- 可见署名在导出缓冲上合成（签名图优先，保留文字兜底），只进导出图；不写工程/哈希。
+- 追踪 ID：16 位 hex + `Export-ID` 元数据 + 本机台账；透明区 RGB LSB（alpha=0 时 RGB 不可见）与半透明像素 alpha LSB 重复嵌入 `PXW1`+ID 载荷（160 bit 重复；需足够透明槽位）。仅透明背景 PNG/APNG/精灵表；GIF/文档背景拒绝；缩放/重压缩/裁剪/调色板量化可破坏可读性。
+- 台账只存本机 localStorage，可导出 JSON/清空；接收方信息不写进图片像素。
+
+## 9. 文档哈希与确定性
+
+`Document::hash` 为 SHA-256，固定编码顺序：name、canvas、colorMode、backgroundColor、layers（id/name/visible/locked/opacity/color/blend/isGroup/group）、frames（id/durationMs）、tags（id/name/from/to/color/direction）、按 `(layer, frame)` 排序的 cels（id/offset/linkGroup/图像宽高与像素）、palette 颜色与存在的 name/columns、未知 ZIP 资源（按路径排序）。
+
+不包含：revision、UI 状态、路径、`projectId`、`author`、未识别 JSON extras。相同命令序列回放两次哈希一致；显示/主题/背景图/选区/视图不进哈希。
+
+## 10. 验证要求
+
+- 保存→打开、导出→导入→再画→再导出→再导入：结构与像素哈希一致。
+- 未知字段/未知 ZIP 资源/链接组/组块顺序/清空可选字段不复活。
+- 畸形样本：截断 ZIP、超限条目/总量、路径穿越/绝对路径/重复 id、JSON 重复键、超大/截断 PNG、新版本拒绝、旧版本迁移。
+- 导出格式逐格式解码检查尺寸/帧数/时长/循环/alpha/元数据与追踪 ID 提取。

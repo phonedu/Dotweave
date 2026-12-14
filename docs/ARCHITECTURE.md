@@ -1,0 +1,132 @@
+# 架构一览
+
+Dotweave = **Rust 核心（WASM） + 原生 ES module Web/PWA 壳**。核心与 UI 分离：UI 只发命令、读快照/事件；所有编辑经命令总线进入唯一文档模型。
+
+```text
+外壳层（Web/PWA；CLI）
+  只发命令、订阅事件、读合成帧
+命令层（pixel-core Editor）
+  注册表 · 校验 · 事务 · 撤销 · revision/冲突 · 预览
+领域层（pixel-core）
+  Document · Layer · Frame · Cel · Tag · Palette · SelectionMask · Image · History
+渲染层（pixel-ops / pixel-tools / pixel-render）
+  CPU 参考合成 · 区域合成 · 混合/组缓冲 · 工具算法 · 导出编码
+IO/存储层（pixel-io + Web storage/sync）
+  .pxproj(ZIP) · PNG/GIF/APNG/精灵表 · 原子写盘 · IndexedDB/Gitee 同步
+```
+
+依赖只向下：上层依赖下层，下层不知道上层存在。
+
+## Rust crates（`src/crates`）
+
+| crate | 职责 |
+|---|---|
+| `pixel-core` | 文档/图层/帧/Cel/标签/调色板/SelectionMask/Image；`Edit` 命令与 `Editor`/History；文档哈希与不变量 |
+| `pixel-ops` | 区域/像素合成（混合模式、组缓冲、预算） |
+| `pixel-tools` | 画笔扩张、选区 mask、填充/Lasso 等算法 |
+| `pixel-render` | CPU 合成、区域合成、洋葱预览、PNG/GIF/APNG/精灵表编码 |
+| `pixel-io` | `.pxproj` manifest/容器/迁移/上限、PNG 解码、作者元数据、可见署名与追踪 ID |
+| `pixel-wasm` | `Session` 门面：渲染、编辑、导出、查询 API（浏览器调用） |
+| `pixel-cli` | CLI 工具/测试入口（与 core 同源） |
+
+## Web 壳模块（`src/web`）
+
+无打包器：浏览器原生 ES module；`app.js` 是唯一装配点；新增模块必须加入 `sw.js` 的 `ASSETS` 并通过 `check:web`。
+
+| 模块 | 职责 |
+|---|---|
+| `state.js` | 常量、`ui`、可变 `state`（session/docs/视图/手势/保存状态）、`layerIndex()` |
+| `dom.js` | 共享 DOM 句柄（stage/viewCanvas/offCanvas/ctx/toast） |
+| `color.js` / `layout.js` / `prefs.js` | 颜色转换；桌面/窄屏与左右手布局；本地偏好统一入口 |
+| `render.js` | 视图数学、棋盘/网格/选区/光标 overlay、脏区刷新、rAF 合并、HUD/统计 |
+| `theme.js` / `themes.js` / `workspace-bg.js` | 四主题与自定义主题、对比度门槛、背景资源与首屏缓存 |
+| `chrome.js` / `timeline.js` / `layer-tree.js` / `bridge.js` / `glyphs.js` | 面板/图层/颜色/状态；时间轴矩阵/帧/标签/播放/洋葱；图层树；事件桥；图标 |
+| `selection.js` | 选区建立/变换/移动/同步与 transform box |
+| `input.js` | 指针/滚轮/键盘手势、平移缩放、笔/触控仲裁、快捷键 |
+| `persistence.js` / `storage.js` / `docs.js` / `zip.js` | 自动保存/导入导出/快照恢复/草稿；IndexedDB；多标签文档；ZIP |
+| `author.js` | 作者档案、可见署名、导出元数据与追踪 ID/台账 |
+| `commands.js` | 壳层命令注册表、快捷键绑定、命令面板 |
+| `modal.js` | 对话框焦点/Esc 管理 |
+| `sw.js` | Service Worker：预缓存壳资产、network-first、版本清理 |
+
+## 数据模型与不变量
+
+```text
+Document
+├─ name, canvas{width,height}, color_mode(rgba8), background_color
+├─ layers: Layer[]         # 扁平数组，自下而上；组节点内联
+├─ frames: Frame[]         # id, durationMs
+├─ tags: Tag[]             # id, name, from/to FrameId, color, direction
+├─ cels: Cel[]             # (layer, frame) → image/offset/linkGroup
+├─ palette: Palette        # colors + 可选 name/columns
+├─ project_id / author     # 可选身份与元数据（不参与 hash/撤销）
+├─ unknown_assets          # 未知 ZIP 资源（保留并参与 hash）
+└─ revision                # 内容版本（不写文件/哈希）
+
+Layer: id, name, group(Option), isGroup, visible, locked, opacity, color(0..7), blend
+Frame: id, durationMs
+Cel: id, layer, frame, offset(x,y), image, linkGroup(Option)
+```
+
+- 显式顺序：图层/帧顺序是数据；图层组子树在数组中连续、组行在块顶部；父链最多 8 层无环。
+- 稀疏：无 Cel 即透明；链接 Cel 同组共享一份图像，成员 offset 独立。
+- 坐标：编辑坐标为画布像素；Cel offset 绝对值 ≤1,000,000；帧时长 1–60000ms。
+- 未知字段保留：同版本读取时未知 manifest/palette 字段与未知 ZIP 资源原样回写；已知可选字段清空后不从旧 extras 复活。
+- 背景色是文档元数据：随工程保存/导出合成，改值增加内容版本但不进撤销。
+- 选区、剪贴板、视图缩放/平移、当前层/帧、工具/笔刷、播放 FPS、洋葱皮、主题与偏好不是工程内容。
+
+## 命令总线与撤销
+
+- UI/CLI 只通过 `Editor::dispatch`（wasm `dispatch_json`）修改文档；壳层直接改像素/图层会被 `check:commands` 拦截。
+- 命令是 `Edit` 枚举，序列化 id 为 `domain.action`（如 `cel.paint_pixels`、`cel.stroke`、`layer.add`、`layer.ungroup`、`frame.reorder_after`、`tag.add`、`canvas.crop_to_selection`），带逐命令版本表 `COMMAND_VERSIONS` 与 `Edit::IDS` 清单。
+- 信封：`{"version":<命令版本>,"id":"cel.paint_pixels","params":{…}}`，可选 `expected_revision`。未知信封/参数键忽略；缺参/错类型/未知命令/版本不符返回结构化错误 `{ok:false,error:{code,message}}`（`invalid / unknown_command / unsupported_version / conflict / not_found`）。
+- 事务：单命令或 `begin/commit/rollback_transaction`；一个事务=一步撤销；批量操作（链接、时长、粘贴、形状、合并等）在同一事务内。
+- 预览：笔/形状/移动预览是会话状态，不写文档/历史；`Session::render` 只合成受影响区域。
+- 撤销/重做：默认 100 事务 / 64 MB；失败原子（在副本上执行，成功才换回）；链接 Cel 使用共享图像 copy-on-write；历史不持久化。
+- 选区进命令：`cel.stroke`/`cel.move_selection`/`cel.paste_pixels`/`cel.paint_pixels_masked` 可携带 `SelectionMask`（画布坐标）；core 负责裁剪。
+- 笔画参数：`cel.stroke` 携带 `BrushSpec`（size 1–64、square/circle、opacity、erase）；`cel.flood_fill` 支持 tolerance/连续/全图；合成取样填充由 wasm 用 CPU 合成图算区域后回写当前层。
+- 回放：命令序列可由调用方保存并用 `dispatch_json` 重放；格式规范见 [FORMAT.md](FORMAT.md)。
+
+## 渲染管线
+
+两条路径：
+
+| 路径 | 用途 | 要求 |
+|---|---|---|
+| CPU 参考合成 | 导出、测试、CLI、取样、缩略图 | 确定性、无 GPU、唯一导出标准 |
+| 显示合成 | 交互画布、缩放/平移/预览 | 低延迟，不参与导出 |
+
+合成顺序：自下而上解析层序 → 取当前帧 Cel（缺失=透明）→ 图层 opacity/blend 合成；组先合成到缓冲再套组属性 → 洋葱皮/网格/参考图/选区/光标仅 UI 叠加 → 背景色在显示与导出统一合成。
+
+像素纪律：只允许最近邻；棋盘格/网格/参考图/辅助线/选区不进导出/撤销/哈希；边界检查禁止越界写；sRGB 8-bit 非预乘 alpha；混合模式 normal/multiply/screen/overlay/darken/lighten 共用公式；同文档同参数导出确定。
+
+显示链路：
+
+- wasm `Session::render_region(frame)` 返回脏矩形 `[x,y,w,h]` + 区域 RGBA；缓存干净返回空，首次/结构变化返回整帧；`Session::render` 复用同一逻辑。
+- Web 把区域写入常驻 `ImageData` 并局部 `putImageData(x,y,w,h)`；指针输入经 rAF 合并为每帧一次 render+draw；笔画预览只合成新增点，预览范围不随笔画长度增长。
+- 当前帧缩略图在显示缓存干净时复用并逐像素合成背景，否则整帧合成；帧/图层缩略图更新按 120ms 合并。
+- 性能预算与平台实测见 [TESTING.md](TESTING.md)。
+
+## 存储、恢复与同步
+
+- `.pxproj` 是 ZIP（`manifest.json` + `palette.json` + Cel PNG + 未知资源）；解析/写入在 `pixel-io`；临时文件 + 原子替换 + 失败回滚。
+- Web IndexedDB `pixeltool`（DB v5）：`projects`（工程字节）、`projectMeta`（首页元数据/缩略图投影，未知字段保留）、`snapshots`（3 槽恢复快照）、`themes`（自定义主题）、`themeAssets`（背景 Blob）。
+- 本地偏好走 `prefs.js`/localStorage；同步凭据/状态、追踪台账、作者档案只存本机；`pixeltool` 前缀是保持旧数据兼容的内部标识。
+- 自动保存约 1s 节流、保存队列串行、保存代际守卫防止旧写覆盖；页面隐藏/关闭写草稿；切换/关闭标签前保存。
+- 多标签最多 6 个 Session；同记录并发保存由 revision 检测并另存冲突副本。
+- 同步 provider 在 `src/web/sync/`：Gitee Contents API（`projects/<projectId>.pxproj`，单工程 2 MiB，自动推送/拉取、云端列表/导入、冲突副本、竞态取消）；详见 [DATA-AND-SYNC.md](DATA-AND-SYNC.md)。
+
+## Web 壳交互架构
+
+- 布局单一来源：`layout.js` 输出 `data-layout=desktop|narrow`、`data-rail=left|right`、`data-hand=right|left`；CSS 只负责落样式；切换派发 `layoutchange`。
+- 浮层定位统一 `placeBeside`（左右翻转、topbar/视口 clamp）；左手模式翻转工具/颜色/更多浮层，不镜像文字与语义图标。
+- 主题：`tokens.css` 是令牌值唯一来源；`themechange` 失效画布缓存（棋盘/颜色）并重绘；首屏内联脚本读缓存防闪；主题/背景不改工程/不进撤销/不影响导出。
+- 输入：`input.js` 管理指针捕获、笔优先/手掌忽略、双指捏合/平移、长按取色、失焦复位；抬笔提交单独事务。
+- UI 分层：token → primitive → component → screen，依赖单向；`check:ui-doc`/`check:ui-raw` 守门。详见 [UI-SYSTEM.md](UI-SYSTEM.md)。
+
+## 架构禁区
+
+- UI 直接改文档、出现两处事实源。
+- 每步存整图做撤销、保存时拍平组/断链/丢未知字段。
+- 显示路径参与导出；导出依赖非确定性渲染。
+- 壳层绕过命令总线；新增功能不更新格式/测试/文档。

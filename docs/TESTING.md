@@ -1,0 +1,56 @@
+# 测试与性能
+
+## 门禁分层
+
+`npm run check`（静态与单元门禁）：
+
+- `check:docs`：公开文档存在性、相对链接与基本结构。
+- `check:privacy`：扫描 git 追踪文件路径/内容与提交历史中的个人路径、设备/密钥等敏感模式；精确私密词表通过环境变量 `DOTWEAVE_PRIVACY_EXTRA` 注入（JSON 数组 `[{re, why}]`）；无自豁免。
+- `check:public-face`：禁止内部流程词、内部编号、私有文档路径、旧品牌/设备型号与代码注释中的过程日期。
+- `check:web`：JS/CSS 语法、manifest/图标/主题色、Service Worker 资产清单、HTML 引用与新增模块登记。
+- `check:ui-doc`：`src/web/tokens.css` 的 `:root` 令牌与 `docs/UI-SYSTEM.md` 令牌清单一致，文档中出现的令牌都存在。
+- `check:ui-raw`：组件/屏幕 CSS 不得直接写颜色/圆角字面量，只能引用 token（允许 `0`/`50%`）。
+- `test:sync`：同步 provider 单元测试。
+- `check:commands`：web/wasm/cli 壳层不得绕过命令总线直接调用低层变更 API。
+- `check:rust`：`cargo fmt --all -- --check`、`cargo clippy --workspace --all-targets -- -D warnings`、`cargo build -p pixel-cli`、`cargo test --workspace`、`cargo check -p pixel-wasm --target wasm32-unknown-unknown`。
+
+`npm run test:e2e`：先 `build:web`（wasm-pack → `src/web/pkg`），再用 Playwright 浏览器加载 `src/web` 做端到端验收。当前包含 96 项检查（以脚本输出为准）。
+
+`npm run check:full` = `check` + `test:e2e`。门禁红即停；未执行的门禁不得写成通过。
+
+## 测试类型
+
+| 层级 | 内容 | 位置 |
+|---|---|---|
+| 单元测试 | 文档模型、命令、撤销、选区、格式迁移/上限、渲染、工具、同步 | `src/crates/*`、`scripts/*.test.mjs` |
+| 回放测试 | 命令序列→文档哈希一致、撤销/重做一致性 | `pixel-core/tests/replay.rs` |
+| 图像/Golden | 合成、混合模式、缩放、PNG/动画导出、缩略图与局部脏区一致性 | `pixel-render`/`pixel-io`/`pixel-wasm` 测试 |
+| 格式往返/畸形 | `.pxproj`/PNG 往返、未知字段/资源、截断/炸弹/路径穿越/超限拒绝 | `pixel-io`、`pixel-wasm`、e2e |
+| 端到端 | 打开→画→保存→重开→导出→导入、双标签冲突、离线、主题/背景、导出、时间轴/图层/选区/画布/性能 | `scripts/e2e.mjs` |
+| 性能 | 1024²×64 处理延迟/帧率/字节/内存 | e2e 性能步骤、`cargo test --release --test performance` |
+
+- 新功能/修复应附对应测试或 e2e 断言；改行为/格式/UI 同步文档。
+- 写入协议、文件路径/格式、数据安全改动交付前让另一个 AI 或维护者只读复核（blocking / important / nit，最多两轮）。
+
+## 1024²×64 性能预算
+
+| 指标 | 预算 | 开发机实测范围 |
+|---|---|---|
+| 笔画每帧处理 p95（render_region + putImageData + draw） | ≤16 ms | Windows 2.7–3.7 ms；中端 Android Edge 6.4–6.5 ms；WSL Linux 2.9–4.4 ms |
+| 滚轮/平移缩放每帧 p95 | ≤16 ms | Windows 0.6–0.7 ms；Android 4.7–5.3 ms；WSL Linux 1.6–1.8 ms |
+| 连续交互帧率（rAF） | ≈60 fps | Windows 59.6–59.8；Android 60.4–60.8；Linux headless 59.9；WSLg GUI 软件合成约 33 fps（环境限制） |
+| 单帧脏区传输 | ≤256 KiB | 80 B/帧 |
+| 交互期渲染链路额外内存 | ≤8 MiB | Windows RSS +4 MB、JS heap +0.1 MB（不含工程像素本身） |
+| 全帧合成（记录，不承诺 60 fps） | — | 0.4–1.1 s（仅首次/结构变化/切帧） |
+
+测试文档为 1024×1024、64 层满画布填充；测量对象为 Web 显示链路：wasm 脏区回传 + 局部 `putImageData` + rAF 合并 + 全视图 draw。跨平台缺口见 [LIMITS.md](LIMITS.md)。
+
+## 本地验证
+
+```bash
+npm run check
+npm run test:e2e
+cd src && cargo test -p pixel-core -p pixel-render --release --test performance -- --nocapture
+```
+
+性能数字随机器波动，文档按区间记录；e2e 阈值保持 p95 ≤16 ms 与传输/局部更新行为断言。

@@ -1,0 +1,14 @@
+[package]
+name = "pixel-render"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+apng = { version = "0.3", features = ["png"] }
+gif = "0.14"
+pixel-core = { path = "../pixel-core" }
+pixel-ops = { path = "../pixel-ops" }
+png = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }

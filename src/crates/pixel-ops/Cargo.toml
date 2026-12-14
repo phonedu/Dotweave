@@ -1,0 +1,8 @@
+[package]
+name = "pixel-ops"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+pixel-core = { path = "../pixel-core" }

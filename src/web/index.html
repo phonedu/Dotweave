@@ -1,0 +1,1319 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#1c1c1e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+<link rel="icon" href="./icon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="./icon-180.png">
+<script>
+// Apply the saved theme before CSS paints to avoid a flash .
+// Custom themes keep a derived inline-variable cache so a cold load never
+// shows the base theme first; IndexedDB remains the source of truth.
+try {
+  const saved = localStorage.getItem('pixeltool:theme') || 'dark';
+  const known = ['system', 'dark', 'light', 'hc'];
+  const custom = saved.startsWith('custom:') && saved.length > 7;
+  const mode = known.includes(saved) || custom ? saved : 'dark';
+  let theme = mode;
+  let vars = null;
+  let meta = null;
+  let id = null;
+  // v must match CACHE_VERSION in theme.js.
+  if (mode === 'system') {
+    theme = matchMedia('(prefers-contrast: more)').matches ? 'hc'
+      : matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+  } else if (custom) {
+    id = mode.slice(7);
+    let cache = null;
+    try { cache = JSON.parse(localStorage.getItem('pixeltool:themeCache') || 'null'); } catch { /* ignore */ }
+    if (cache && cache.v === 1 && cache.id === id && cache.vars && typeof cache.vars === 'object') {
+      theme = cache.base === 'light' || cache.base === 'hc' ? cache.base : 'dark';
+      vars = cache.vars;
+      meta = cache.meta;
+    } else {
+      theme = 'dark';
+    }
+  } else {
+    theme = mode;
+  }
+  const root = document.documentElement;
+  root.dataset.theme = theme;
+  root.dataset.themeMode = mode;
+  if (id) root.dataset.themeId = id;
+  if (vars) {
+    for (const [name, value] of Object.entries(vars)) {
+      if (name.startsWith('--') && typeof value === 'string') root.style.setProperty(name, value);
+    }
+    window.__themeAppliedVars = vars;
+  } else if (!custom) {
+    localStorage.removeItem('pixeltool:themeCache');
+  }
+  const colors = { dark: '#1C1C1E', light: '#F2F2F7', hc: '#16130F' };
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', meta || colors[theme] || colors.dark);
+} catch { /* storage can be blocked; dark is the fallback */ }
+</script>
+<link rel="stylesheet" href="./tokens.css">
+<link rel="stylesheet" href="./base.css">
+<link rel="stylesheet" href="./components.css">
+<link rel="stylesheet" href="./screens.css">
+<!-- Icons: Lucide (https://lucide.dev), ISC License. Paths are inlined. -->
+<title>Dotweave</title>
+</head>
+<body>
+<div id="app">
+
+  <header id="topbar">
+    <div class="tb-left">
+      <button id="btn-home" type="button" class="icon" title="返回工程库" aria-label="返回工程库">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect width="7" height="7" x="3" y="3" rx="1.5"/><rect width="7" height="7" x="14" y="3" rx="1.5"/><rect width="7" height="7" x="3" y="14" rx="1.5"/><rect width="7" height="7" x="14" y="14" rx="1.5"/></svg>
+      </button>
+      <nav id="doc-tabs" aria-label="打开的文档">
+        <div id="doc-tab-list" role="tablist"></div>
+        <button id="doc-new-tab" type="button" title="新建标签页" aria-label="新建标签页">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+        </button>
+      </nav>
+    </div>
+    <input id="doc-name" class="sr-only" value="Untitled" maxlength="60" spellcheck="false" tabindex="-1" aria-hidden="true">
+    <span id="dirty-dot" class="sr-only" title="有未保存的改动">●</span>
+    <div class="tb-right">
+      <button id="btn-menu" class="icon" title="图层面板" aria-label="显示或隐藏图层面板"
+              aria-controls="panels" aria-expanded="true">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 12.18-9.17 4.16a2 2 0 0 1-1.66 0L2 12.18"/><path d="m22 17.18-9.17 4.16a2 2 0 0 1-1.66 0L2 17.18"/></svg>
+      </button>
+      <span id="topbar-save-state" class="save-state" title="保存状态">自动保存已开启</span>
+      <button id="btn-palette-top" class="icon" title="命令面板 (Ctrl+Shift+P)" aria-label="命令面板">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3"/></svg>
+      </button>
+      <button id="btn-more" class="icon" title="更多" aria-label="更多操作"
+              aria-haspopup="menu" aria-expanded="false" aria-controls="more-menu">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/></svg>
+      </button>
+      <button id="btn-save" class="primary" title="保存 (Ctrl+S)" aria-label="保存">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8"/><path d="M7 3v5h8"/></svg>
+        <span class="label">保存</span>
+      </button>
+    </div>
+  </header>
+
+  <div id="more-menu" role="menu" aria-label="更多操作" hidden>
+    <div class="menu-label" role="presentation">文件</div>
+    <button id="btn-new" role="menuitem">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M9 15h6"/><path d="M12 18v-6"/></svg>
+      <span>新建</span>
+    </button>
+    <button id="btn-import-layer" role="menuitem" title="把 PNG 作为新图层叠加到当前帧，不替换画布">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/><path d="M12 8v6"/><path d="M9 11h6"/></svg>
+      <span>导入 PNG 为图层…</span>
+    </button>
+    <button id="btn-export-project" role="menuitem" title="导出 .pxproj 工程文件，可再导入编辑">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>
+      <span>导出工程</span>
+      <span class="menu-hint">.pxproj</span>
+    </button>
+    <button id="btn-export" role="menuitem" title="导出 PNG/GIF/APNG/精灵表，选择倍率、帧范围与背景">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
+      <span>导出…</span>
+      <span class="menu-hint">PNG/GIF/APNG</span>
+    </button>
+    <button id="btn-duplicate" role="menuitem" title="复制当前工程为独立副本">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="14" height="14" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+      <span>复制工程</span>
+    </button>
+    <div class="menu-sep" role="separator"></div>
+    <div class="menu-label" role="presentation">编辑</div>
+    <button id="btn-copy" role="menuitem" title="复制选区 (Ctrl+C)" disabled>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="14" height="14" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+      <span>复制选区</span>
+    </button>
+    <button id="btn-cut" role="menuitem" title="剪切选区 (Ctrl+X)" disabled>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="6" r="3"/><path d="M8.12 8.12 12 12"/><path d="M20 4 8.12 15.88"/><circle cx="6" cy="18" r="3"/><path d="M14.8 14.8 20 20"/></svg>
+      <span>剪切选区</span>
+    </button>
+    <button id="btn-paste" role="menuitem" title="粘贴 (Ctrl+V)" disabled>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 2H9a1 1 0 0 0-1 1v2c0 .6.4 1 1 1h6c.6 0 1-.4 1-1V3c0-.6-.4-1-1-1Z"/><path d="M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2"/></svg>
+      <span>粘贴</span>
+    </button>
+    <button id="btn-delete-selection" role="menuitem" title="删除选区内容 (Delete)" disabled>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+      <span>删除选区</span>
+    </button>
+    <div class="menu-sep" role="separator"></div>
+    <div class="menu-label" role="presentation">画布与视图</div>
+    <button id="btn-canvas" role="menuitem" title="尺寸、背景、缩放、裁透明边、翻转/旋转">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/></svg>
+      <span>画布调整</span>
+    </button>
+    <button id="btn-timeline-toggle" role="menuitem" title="显示或隐藏时间轴">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+      <span>显示时间轴</span>
+    </button>
+    <div class="menu-sep" role="separator"></div>
+    <button id="btn-delete-project" class="menu-danger" role="menuitem" title="删除当前工程的本地记录与快照">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+      <span>删除工程…</span>
+    </button>
+  </div>
+
+  <main id="stage">
+    <canvas id="view" role="img" aria-label="像素画布"></canvas>
+  </main>
+
+  <div id="brush-hud" class="brush-hud" hidden aria-hidden="true">1 px</div>
+
+  <aside id="tools" aria-label="工具">
+    <button data-tool="pencil" class="tool active" title="铅笔 (B)" aria-label="铅笔">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg>
+    </button>
+    <button data-tool="eraser" class="tool" title="橡皮 (E)" aria-label="橡皮">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg>
+    </button>
+    <button data-tool="fill" class="tool" title="填充 (G)" aria-label="填充">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m19 11-8-8-8.6 8.6a2 2 0 0 0 0 2.8l5.2 5.2c.8.8 2 .8 2.8 0L19 11Z"/><path d="m5 2 5 5"/><path d="M2 13h15"/><path d="M22 20a2 2 0 1 1-4 0c0-1.6 1.7-2.4 2-4 .3 1.6 2 2.4 2 4Z"/></svg>
+    </button>
+    <button data-tool="eyedropper" class="tool" title="取色 (I)" aria-label="取色">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 22 1-1h3l9-9"/><path d="M3 21v-3l9-9"/><path d="m15 6 3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3l.4.4Z"/></svg>
+    </button>
+    <button data-tool="select" class="tool" title="矩形选区 (R)" aria-label="矩形选区">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/></svg>
+    </button>
+    <button data-tool="select-ellipse" class="tool" title="椭圆选区 (Shift+R)" aria-label="椭圆选区">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="12" rx="9" ry="7" stroke-dasharray="2 2"/></svg>
+    </button>
+    <button data-tool="select-lasso" class="tool" title="套索选区 (Q)" aria-label="套索选区">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 22a5 5 0 0 1-2-4"/><path d="M3.3 14A6.8 6.8 0 0 1 2 10c0-4.4 4.5-8 10-8s10 3.6 10 8-4.5 8-10 8a12 12 0 0 1-5-1"/><path d="M5 18a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"/></svg>
+    </button>
+    <button data-tool="select-wand" class="tool" title="魔棒 (W)" aria-label="魔棒">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 4 5 5"/><path d="m3 21 12-12"/><path d="m14 3 1 3 3 1-3 1-1 3-1-3-3-1 3-1z"/></svg>
+    </button>
+    <button data-tool="move" class="tool" title="移动 (V)" aria-label="移动">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20"/><path d="m15 19-3 3-3-3"/><path d="m19 9 3 3-3 3"/><path d="M2 12h20"/><path d="m5 9-3 3 3 3"/><path d="m9 5 3-3 3 3"/></svg>
+    </button>
+    <button data-tool="hand" class="tool" title="抓手 (H)" aria-label="抓手">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 11V6a2 2 0 0 0-4 0v5"/><path d="M14 10V4a2 2 0 0 0-4 0v6"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>
+    </button>
+    <button data-tool="line" class="tool" title="直线 (L)" aria-label="直线">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5"/><circle cx="5" cy="19" r="1.5"/><circle cx="19" cy="5" r="1.5"/></svg>
+    </button>
+    <button data-tool="rect" class="tool" title="矩形 (U)" aria-label="矩形">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="1"/></svg>
+    </button>
+    <button data-tool="ellipse" class="tool" title="椭圆 (O)" aria-label="椭圆">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="12" rx="9" ry="7"/></svg>
+    </button>
+    <button id="tools-more" class="tool tools-more" type="button" title="更多工具" aria-label="更多工具" aria-haspopup="dialog" aria-controls="tools-more-pop" aria-expanded="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+    </button>
+    <div class="tool-sep"></div>
+    <button id="btn-undo" class="tool" title="撤销 (Ctrl+Z)" aria-label="撤销">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>
+    </button>
+    <button id="btn-redo" class="tool" title="重做 (Ctrl+Shift+Z)" aria-label="重做">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg>
+    </button>
+    <button id="color-pin" type="button" title="颜色" aria-label="打开颜色浮窗" aria-expanded="false" aria-controls="color-popover">
+      <span class="pin-fg" aria-hidden="true"></span>
+      <span class="pin-bg" aria-hidden="true"></span>
+    </button>
+  </aside>
+
+  <div id="tools-more-pop" class="tools-more-pop" role="dialog" aria-label="更多工具" hidden>
+    <div class="tools-more-head">
+      <span id="tools-more-title">更多工具</span>
+      <button id="tools-more-edit" class="tools-more-action" type="button" title="编辑常驻工具" aria-label="编辑常驻工具">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+      </button>
+    </div>
+    <div id="tools-more-list" class="tools-more-list"></div>
+  </div>
+
+  <aside id="panels">
+    <section class="panel">
+      <h2>图层
+        <span class="layer-actions">
+          <button id="layer-group-add" class="mini text" title="新建组" aria-label="新建组">组</button>
+          <button id="layer-add" class="mini" title="新增图层" aria-label="新增图层">+</button>
+          <button id="panels-close" class="mini" title="关闭图层面板" aria-label="关闭图层面板">×</button>
+        </span>
+      </h2>
+      <ul id="layer-list"></ul>
+      <div class="layer-inspector">
+        <label class="layer-opacity">
+          <span>不透明度</span>
+          <input id="layer-opacity" type="range" min="0" max="255" step="1" value="255" aria-label="图层不透明度">
+          <span id="layer-opacity-value">255</span>
+        </label>
+        <label class="layer-parent">
+          <span>父组</span>
+          <select id="layer-parent" aria-label="父组"></select>
+        </label>
+        <label class="layer-blend">
+          <span>混合</span>
+          <select id="layer-blend" aria-label="图层混合模式"></select>
+        </label>
+      </div>
+    </section>
+  </aside>
+  <div id="panel-scrim" class="panel-scrim" hidden></div>
+
+  <div id="tool-popover" class="tool-popover tool-options-popover" hidden role="dialog" aria-label="工具选项" tabindex="-1">
+    <h2 id="tool-popover-title">铅笔</h2>
+    <div id="brush-controls" class="context-group">
+      <div class="context-row">
+        <div class="context-row-head"><span>大小</span><output id="brush-size-value">1</output></div>
+        <input id="brush-size" type="range" min="1" max="64" step="1" value="1">
+      </div>
+      <div class="context-row">
+        <div class="context-row-head"><span>笔尖</span></div>
+        <div class="context-seg" role="group" aria-label="笔尖形状">
+          <button type="button" data-shape="square" class="active" title="方形笔尖" aria-pressed="true">方形</button>
+          <button type="button" data-shape="circle" title="圆形笔尖" aria-pressed="false">圆形</button>
+        </div>
+      </div>
+      <div id="brush-opacity-field" class="context-row" title="">
+        <div class="context-row-head"><span>不透明度</span><output id="brush-opacity-value">255</output></div>
+        <input id="brush-opacity" type="range" min="1" max="255" step="1" value="255">
+      </div>
+      <label id="brush-pixel-perfect-field" class="context-toggle" title="剔除斜线拐角的 L 形像素">
+        <span>像素完美</span>
+        <input id="brush-pixel-perfect" type="checkbox" checked>
+      </label>
+    </div>
+    <div id="fill-controls" class="context-group" hidden>
+      <div class="context-row">
+        <div class="context-row-head"><span>容差</span><output id="fill-tolerance-value">0</output></div>
+        <input id="fill-tolerance" type="range" min="0" max="255" step="1" value="0">
+      </div>
+      <div class="context-row">
+        <div class="context-row-head"><span>范围</span></div>
+        <div class="context-seg" role="group" aria-label="填充范围">
+          <button type="button" data-fill-mode="contiguous" class="active" aria-pressed="true">连续</button>
+          <button type="button" data-fill-mode="global" aria-pressed="false" title="全图范围（仍受选区限制）">全图替换</button>
+        </div>
+      </div>
+      <div class="context-row">
+        <div class="context-row-head"><span>取样</span></div>
+        <div class="context-seg" role="group" aria-label="填充取样">
+          <button type="button" data-fill-sample="composite" class="active" aria-pressed="true" title="按所有可见层合成后的颜色判断边界">合成</button>
+          <button type="button" data-fill-sample="layer" aria-pressed="false" title="只看当前图层">当前层</button>
+        </div>
+      </div>
+    </div>
+    <div id="symmetry-controls" class="context-group context-section" hidden>
+      <div class="context-row wide">
+        <div class="context-row-head"><span>对称</span></div>
+        <div class="context-seg" role="group" aria-label="对称轴">
+          <button type="button" data-symmetry="none" class="active" aria-pressed="true" title="关闭对称">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="m7 7 10 10"/></svg>关
+          </button>
+          <button type="button" data-symmetry="vertical" aria-pressed="false" title="以画布中心竖轴对称">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18" stroke-dasharray="2 2"/><path d="m8 7-4 5 4 5"/><path d="m16 7 4 5-4 5"/></svg>竖
+          </button>
+          <button type="button" data-symmetry="horizontal" aria-pressed="false" title="以画布中心横轴对称">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18" stroke-dasharray="2 2"/><path d="m7 8 5-4 5 4"/><path d="m7 16 5 4 5-4"/></svg>横
+          </button>
+          <button type="button" data-symmetry="both" aria-pressed="false" title="同时使用竖轴与横轴">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18" stroke-dasharray="2 2"/><path d="M3 12h18" stroke-dasharray="2 2"/><circle cx="12" cy="12" r="2.5"/></svg>双
+          </button>
+        </div>
+      </div>
+    </div>
+    <div id="sample-controls" class="context-group" hidden>
+      <div class="context-row">
+        <div class="context-row-head"><span>取样</span></div>
+        <div class="context-seg" role="group" aria-label="取色来源">
+          <button type="button" data-sample="composite" class="active" aria-pressed="true">合成</button>
+          <button type="button" data-sample="layer" aria-pressed="false">当前层</button>
+        </div>
+      </div>
+    </div>
+    <div id="select-controls" class="context-group" hidden>
+      <div class="context-row wide">
+        <div class="context-row-head"><span>选区模式</span></div>
+        <div class="context-seg" role="group" aria-label="选区模式">
+          <button type="button" data-select-mode="new" class="active" aria-pressed="true" title="新建选区">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2" stroke-dasharray="3 3"/></svg>新建
+          </button>
+          <button type="button" data-select-mode="add" aria-pressed="false" title="加选（Shift）">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M12 8v8"/><path d="M8 12h8"/></svg>加选
+          </button>
+          <button type="button" data-select-mode="subtract" aria-pressed="false" title="减选（Alt）">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 12h8"/></svg>减选
+          </button>
+          <button type="button" data-select-mode="intersect" aria-pressed="false" title="交集（Shift+Alt）">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="11" height="11" rx="1.5"/><rect x="9" y="9" width="11" height="11" rx="1.5"/></svg>交集
+          </button>
+        </div>
+      </div>
+      <div id="select-wand-controls" class="context-group" hidden>
+        <div class="context-row">
+          <div class="context-row-head"><span>容差</span><output id="select-tolerance-value">0</output></div>
+          <input id="select-tolerance" type="range" min="0" max="255" step="1" value="0">
+        </div>
+        <div class="context-row">
+          <div class="context-row-head"><span>取样</span></div>
+          <div class="context-seg" role="group" aria-label="魔棒取样">
+            <button type="button" data-select-sample="composite" class="active" aria-pressed="true" title="按所有可见层合成后的颜色判断边界">合成</button>
+            <button type="button" data-select-sample="layer" aria-pressed="false" title="只看当前图层">当前层</button>
+          </div>
+        </div>
+      </div>
+      <div class="context-row wide">
+        <button id="select-clear" type="button" class="context-action" title="取消选区 (Esc / Ctrl+D)" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14"/><path d="M19 5 5 19"/></svg>
+          取消选区
+          <kbd>Esc</kbd>
+        </button>
+      </div>
+      <div class="context-divider" role="separator"></div>
+      <div id="transform-controls" class="context-group">
+        <p class="context-section-title">变换与缩放</p>
+        <div class="icon-actions" role="group" aria-label="变换与缩放">
+          <button type="button" class="icon-action" data-transform="flip-h" title="水平翻转选中内容" aria-label="水平翻转">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v14c0 1.1.9 2 2 2h3"/><path d="M16 3h3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-3"/><path d="M12 20v2"/><path d="M12 14v2"/><path d="M12 8v2"/><path d="M12 2v2"/></svg>
+            <span>水平翻转</span>
+          </button>
+          <button type="button" class="icon-action" data-transform="flip-v" title="垂直翻转选中内容" aria-label="垂直翻转">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v3"/><path d="M21 16v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-3"/><path d="M4 12H2"/><path d="M10 12H8"/><path d="M16 12h-2"/><path d="M22 12h-2"/></svg>
+            <span>垂直翻转</span>
+          </button>
+          <button type="button" class="icon-action" data-transform="rotate-180" title="旋转 180°" aria-label="旋转 180°">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>
+            <span>180°</span>
+          </button>
+          <button type="button" class="icon-action" data-transform="rotate-cw" title="顺时针旋转 90°" aria-label="顺时针旋转 90°">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+            <span>顺时针 90°</span>
+          </button>
+          <button type="button" class="icon-action" data-transform="rotate-ccw" title="逆时针旋转 90°" aria-label="逆时针旋转 90°">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+            <span>逆时针 90°</span>
+          </button>
+          <button type="button" class="icon-action" data-transform="scale" title="缩放手柄 (T)" aria-label="缩放手柄">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/></svg>
+            <span>缩放</span>
+          </button>
+          <button type="button" class="icon-action" data-transform="crop" title="裁剪到选区" aria-label="裁剪到选区">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/></svg>
+            <span>裁剪</span>
+          </button>
+          <button type="button" class="icon-action" data-transform="commit" title="提交缩放 (Enter)" aria-label="提交缩放">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+            <span>提交</span>
+          </button>
+          <button type="button" class="icon-action" data-transform="cancel" title="取消缩放 (Esc)" aria-label="取消缩放">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+            <span>取消</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="color-popover" class="tool-popover color-popover" hidden role="dialog" aria-label="颜色" tabindex="-1">
+    <div class="color-head">
+      <h2>颜色</h2>
+      <button id="color-more" type="button" class="color-more" title="导入/导出调色板" aria-label="更多颜色操作" aria-haspopup="menu" aria-controls="color-more-menu" aria-expanded="false">更多…</button>
+    </div>
+    <div id="color-more-menu" class="color-more-menu" role="menu" hidden>
+      <button id="palette-import" type="button" role="menuitem" title="导入 GIMP 调色板 (.gpl)">导入 .gpl…</button>
+      <button id="palette-export" type="button" role="menuitem" title="导出当前调色板为 GIMP .gpl">导出 .gpl</button>
+    </div>
+      <div class="fg-bg">
+        <button type="button" id="fg-chip" class="color-chip active" aria-pressed="true" title="编辑前景色">
+          <span id="fg-chip-color" class="chip-color"></span><span>前景</span>
+        </button>
+        <button type="button" id="bg-chip" class="color-chip" aria-pressed="false" title="编辑背景色">
+          <span id="bg-chip-color" class="chip-color"></span><span>背景</span>
+        </button>
+        <div class="color-tools">
+          <button type="button" id="color-swap" class="mini text" title="交换前景/背景 (X)">⇄</button>
+          <button type="button" id="color-reset" class="mini text" title="重置为黑/白 (D)">重置</button>
+        </div>
+      </div>
+      <input type="color" id="fg-color" value="#000000" hidden>
+      <input type="color" id="bg-color" value="#ffffff" hidden>
+      <div class="color-editor">
+        <canvas id="color-sv" class="color-sv" width="240" height="120" tabindex="0" role="application" aria-label="饱和度与明度，方向键调整"></canvas>
+        <label class="sr-only">饱和度<input id="color-s-range" type="range" min="0" max="100" step="1" value="0"></label>
+        <label class="sr-only">明度<input id="color-v-range" type="range" min="0" max="100" step="1" value="100"></label>
+        <label class="color-slider"><span>H</span><input id="color-h" type="range" min="0" max="360" step="1"><output id="color-h-value">0</output></label>
+        <div class="color-fields">
+          <label>R<input id="color-r" type="number" min="0" max="255" step="1"></label>
+          <label>G<input id="color-g" type="number" min="0" max="255" step="1"></label>
+          <label>B<input id="color-b" type="number" min="0" max="255" step="1"></label>
+          <label class="color-hex">HEX<input id="color-hex" type="text" maxlength="7" spellcheck="false"></label>
+        </div>
+        <label class="color-slider"><span>A</span><input id="color-a" type="range" min="0" max="255" step="1"><output id="color-a-value">255</output></label>
+      </div>
+      <div class="recent-colors"><span>最近</span><div id="recent-colors"></div></div>
+      <div id="swatches"></div>
+      <div class="palette-actions">
+        <select id="palette-preset" class="mini text" aria-label="色板预设" title="用预设替换当前色板（可撤销）">
+          <option value="">自定义</option>
+          <option value="db16">DB16</option>
+          <option value="pico8">PICO-8</option>
+          <option value="endesga16">Endesga 16</option>
+          <option value="endesga32">Endesga 32</option>
+        </select>
+        <button id="palette-add" class="mini text" type="button" title="把当前前景色加到末尾" aria-label="添加当前前景色">添加</button>
+        <button id="palette-remove" class="mini text" type="button" title="删除选中的色板颜色" aria-label="删除选中颜色">删除</button>
+        <button id="palette-left" class="mini text" type="button" title="选中颜色左移" aria-label="左移选中颜色">←</button>
+        <button id="palette-right" class="mini text" type="button" title="选中颜色右移" aria-label="右移选中颜色">→</button>
+      </div>
+      <input type="file" id="gpl-input" accept=".gpl,text/plain" hidden>
+  </div>
+
+  <div id="onion-popover" class="tool-popover onion-popover" hidden role="dialog" aria-label="洋葱皮设置" tabindex="-1">
+    <h2>洋葱皮</h2>
+    <label class="context-field">
+      <span>前</span>
+      <input id="onion-before" type="range" min="0" max="3" step="1" value="1">
+      <output id="onion-before-value">1</output>
+    </label>
+    <label class="context-field">
+      <span>后</span>
+      <input id="onion-after" type="range" min="0" max="3" step="1" value="1">
+      <output id="onion-after-value">1</output>
+    </label>
+    <label class="context-field">
+      <span>不透明度</span>
+      <input id="onion-alpha" type="range" min="0" max="255" step="1" value="96">
+      <output id="onion-alpha-value">96</output>
+    </label>
+    <div class="onion-colors">
+      <label>前色<input id="onion-prev" type="color" value="#ff5050"></label>
+      <label>后色<input id="onion-next" type="color" value="#50a0ff"></label>
+    </div>
+    <label class="context-field"><span>仅当前层</span><input id="onion-current-layer" type="checkbox"></label>
+    <label class="context-field"><span>首尾循环</span><input id="onion-wrap" type="checkbox"></label>
+  </div>
+
+  <section id="timeline" aria-label="时间轴">
+    <button id="timeline-toggle" class="timeline-toggle" aria-expanded="false"
+            aria-controls="timeline-body" title="展开或收起帧列表">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M7 3v18"/><path d="M3 7.5h4"/><path d="M3 12h18"/><path d="M3 16.5h4"/><path d="M17 3v18"/><path d="M17 7.5h4"/><path d="M17 16.5h4"/></svg>
+      <span id="frame-counter">帧 1/1</span>
+    </button>
+    <div id="timeline-resize" class="timeline-resize" role="separator" aria-orientation="horizontal"
+         aria-label="调整时间轴高度" aria-valuemin="220" aria-valuemax="600" aria-valuenow="220" title="拖动调整高度（双击重置）" tabindex="0"></div>
+    <div id="timeline-body" class="timeline-body">
+      <div class="timeline-toolbar timeline-actions">
+        <div class="tl-group">
+          <button id="frame-prev" class="tbtn" title="上一帧（,）" aria-label="上一帧">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+          </button>
+          <button id="btn-play" class="tbtn" title="播放（按预览 FPS）" aria-label="播放">
+            <svg class="icon-play" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 3 14 9-14 9V3z"/></svg>
+            <svg class="icon-pause" viewBox="0 0 24 24" aria-hidden="true"><rect width="4" height="16" x="6" y="4" rx="1"/><rect width="4" height="16" x="14" y="4" rx="1"/></svg>
+          </button>
+          <button id="frame-next" class="tbtn" title="下一帧（.）" aria-label="下一帧">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+          </button>
+          <span id="timeline-counter" class="timeline-counter">1 / 1</span>
+        </div>
+        <label class="tctl tl-duration" title="当前帧导出时长（毫秒，不影响预览）">
+          <input id="frame-duration" type="number" min="1" max="60000" step="10" inputmode="numeric" aria-label="当前帧导出时长（毫秒）"><span>ms</span>
+        </label>
+        <span class="timeline-sep"></span>
+        <div class="tl-group">
+          <button id="frame-add" class="tbtn tbtn-labeled" title="在当前帧后新增空帧" aria-label="新增空帧">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg><span>帧</span>
+          </button>
+          <button id="frame-dup" class="tbtn" title="复制当前帧" aria-label="复制当前帧">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+          </button>
+          <button id="frame-del" class="tbtn" title="删除当前帧" aria-label="删除当前帧">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+          </button>
+          <button id="frame-link" class="tbtn" title="链接到上一帧（共享像素）" aria-label="链接或断链当前帧" aria-pressed="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+          </button>
+          <button id="timeline-more-btn" class="tbtn tbtn-labeled" title="更多帧 / Cel 操作" aria-label="更多帧或 Cel 操作"
+                  aria-haspopup="menu" aria-expanded="false" aria-controls="timeline-more">
+            <span>更多</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+            <svg class="tl-more-dots" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>
+          </button>
+        </div>
+        <div id="tl-now" class="tl-now">图层 1 · 第 1 帧</div>
+        <div class="tl-group tl-right">
+          <div class="tl-split">
+            <button id="btn-onion" class="tbtn tbtn-labeled" aria-pressed="false" title="洋葱皮（前一帧红、后一帧蓝）" aria-label="洋葱皮">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="9" r="7"/><circle cx="15" cy="15" r="7"/></svg><span>洋葱</span>
+            </button>
+            <button id="btn-onion-settings" class="tbtn tl-caret" title="洋葱皮设置" aria-label="洋葱皮设置"
+                    aria-haspopup="dialog" aria-controls="onion-popover" aria-expanded="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+          </div>
+          <button id="btn-play-settings" class="tbtn tl-summary" title="播放模式、FPS 与范围"
+                  aria-haspopup="dialog" aria-controls="playback-popover" aria-expanded="false">
+            <span id="tl-play-summary">循环 · 10 FPS · 全部</span>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+        </div>
+      </div>
+      <button id="timeline-close" class="tbtn timeline-close" title="收起时间轴" aria-label="收起时间轴">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+      </button>
+      <div id="tag-strip" class="tag-strip" role="list" aria-label="动画标签"></div>
+      <div class="timeline-main">
+        <div id="timeline-grid-wrap" class="timeline-grid-wrap">
+          <div id="timeline-grid" class="timeline-grid" role="grid" aria-multiselectable="true" aria-label="图层与帧"></div>
+        </div>
+        <aside id="timeline-inspector" class="tl-inspector" aria-label="当前 Cell">
+          <div id="tl-ins-title" class="tl-ins-title">当前 Cell</div>
+          <div class="tl-ins-head">
+            <span id="tl-ins-dot" class="tl-ins-dot" aria-hidden="true"></span>
+            <span id="tl-ins-layer">图层 1</span>
+          </div>
+          <div id="tl-ins-meta" class="tl-ins-meta">第 1 帧 · 100 ms</div>
+        </aside>
+      </div>
+      <div class="tl-foot">
+        <b id="tl-foot-count" aria-live="polite">1 帧 · 1 层</b>
+        <span class="tl-foot-spacer"></span>
+        <span class="tl-foot-hint">← → 切帧 · 点击 Cell 选层与帧</span>
+      </div>
+    </div>
+    <div id="timeline-more" class="tl-more" role="menu" aria-label="更多时间轴操作" hidden>
+      <div class="tl-more-label">帧</div>
+      <button type="button" role="menuitem" data-tl-action="dup">复制当前帧</button>
+      <button type="button" role="menuitem" data-tl-action="del">删除当前帧</button>
+      <button type="button" role="menuitem" data-tl-action="left">左移当前帧</button>
+      <button type="button" role="menuitem" data-tl-action="right">右移当前帧</button>
+      <div class="tl-more-label">Cel / 标签</div>
+      <button type="button" role="menuitem" data-tl-action="link">链接或断链当前 Cel</button>
+      <button type="button" role="menuitem" data-tl-action="tag">新建标签…</button>
+      <div class="tl-more-label">多选</div>
+      <button type="button" role="menuitem" id="tl-multi-mode" data-tl-action="multi-mode">多选模式：关</button>
+      <button type="button" role="menuitem" data-tl-action="batch-link">链接所选 Cel</button>
+      <button type="button" role="menuitem" data-tl-action="batch-unlink">断开所选链接</button>
+      <button type="button" role="menuitem" data-tl-action="batch-duration">当前时长应用到所选帧</button>
+    </div>
+    <div id="playback-popover" class="playback-popover" hidden role="dialog" aria-label="播放设置" tabindex="-1">
+      <h3>播放</h3>
+      <div class="tl-pop-row">
+        <span>模式</span>
+        <div class="tl-seg" role="group" aria-label="播放模式">
+          <button type="button" data-play-mode="once" aria-pressed="false">一次</button>
+          <button type="button" id="btn-loop" data-play-mode="loop" class="active" aria-pressed="true">循环</button>
+        </div>
+      </div>
+      <label class="tl-pop-row">
+        <span>FPS</span>
+        <input id="fps-input" type="number" min="2" max="24" step="1" value="10" inputmode="numeric" aria-label="预览 FPS">
+        <output>fps</output>
+      </label>
+      <label class="tl-pop-row">
+        <span>范围</span>
+        <select id="play-range" aria-label="播放范围"></select>
+      </label>
+      <p class="tl-pop-hint">FPS 只影响预览；逐帧时长用于导出。</p>
+    </div>
+
+  </section>
+
+  <footer id="statusbar">
+    <span id="status-hint">—</span>
+    <span class="spacer"></span>
+    <button id="status-selection" class="status-selection" hidden title="取消选区">清除选区</button>
+    <button id="status-save" class="status-save" title="保存状态（点击立即保存）" aria-live="polite">—</button>
+    <span id="status-pos">—</span>
+    <button id="status-zoom" class="status-zoom" type="button" title="缩放（点击选择档位）" aria-haspopup="menu" aria-controls="zoom-menu" aria-expanded="false">—</button>
+  </footer>
+
+  <div id="zoom-menu" class="zoom-menu" hidden role="menu" aria-label="缩放档位">
+    <button type="button" role="menuitem" data-zoom="fit">适合窗口</button>
+    <button type="button" role="menuitem" data-zoom="0.25">25%</button>
+    <button type="button" role="menuitem" data-zoom="0.5">50%</button>
+    <button type="button" role="menuitem" data-zoom="1">100%</button>
+    <button type="button" role="menuitem" data-zoom="2">200%</button>
+    <button type="button" role="menuitem" data-zoom="4">400%</button>
+    <button type="button" role="menuitem" data-zoom="8">800%</button>
+  </div>
+
+</div>
+
+<input type="file" id="file-input" accept="*/*" hidden>
+<input type="file" id="layer-file-input" accept="image/png" hidden>
+<input type="file" id="theme-file-input" accept=".json,application/json" hidden>
+<input type="file" id="theme-bg-input" accept="image/png,image/jpeg,image/webp" hidden>
+
+<div id="command-palette" hidden role="dialog" aria-modal="true" aria-label="命令面板">
+  <div class="cmd-panel">
+    <input id="command-input" type="text" placeholder="输入命令名…" autocomplete="off"
+           spellcheck="false" aria-label="搜索命令" aria-controls="command-list">
+    <ul id="command-list" role="listbox" aria-label="命令列表"></ul>
+    <p class="cmd-hint"><span id="command-conflicts"></span>↑↓ 选择 · Enter 执行 · Esc 关闭</p>
+  </div>
+</div>
+
+<div id="new-dialog" hidden role="dialog" aria-modal="true" aria-labelledby="new-title">
+  <div class="dialog new-shell">
+    <header class="new-head">
+      <h2 id="new-title">新建工程</h2>
+      <p>选择画布尺寸；创建后会成为一个新的本地工程。</p>
+    </header>
+    <div class="new-body">
+      <div class="new-preview" aria-hidden="true">
+        <div id="new-preview-box" class="new-preview-box"></div>
+        <span id="new-preview-size" class="new-preview-size">64 × 64</span>
+      </div>
+      <div class="new-fields">
+        <p class="new-section">常用尺寸</p>
+        <div class="preset-grid" role="group" aria-label="画布预设">
+          <button type="button" data-new-size="16"><b>16</b><small>小图标</small></button>
+          <button type="button" data-new-size="32"><b>32</b><small>图标</small></button>
+          <button type="button" data-new-size="64"><b>64</b><small>角色</small></button>
+          <button type="button" data-new-size="128"><b>128</b><small>场景</small></button>
+          <button type="button" data-new-size="256"><b>256</b><small>插画</small></button>
+          <button type="button" data-new-size="512"><b>512</b><small>大图</small></button>
+          <button type="button" data-new-size="1024"><b>1024</b><small>超大</small></button>
+        </div>
+        <p class="new-section">自定义</p>
+        <div class="new-size-row">
+          <label><span>宽</span><input id="new-width" type="number" min="1" max="1024" step="1" inputmode="numeric"></label>
+          <button id="new-swap" type="button" class="new-swap" title="交换宽高" aria-label="交换宽高">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 16H3m0 0 4-4m-4 4 4 4"/><path d="M17 8h4m0 0-4-4m4 4-4 4"/></svg>
+          </button>
+          <label><span>高</span><input id="new-height" type="number" min="1" max="1024" step="1" inputmode="numeric"></label>
+        </div>
+        <label class="new-name-row"><span>名称</span><input id="new-name" type="text" maxlength="60" value="Untitled"></label>
+      </div>
+    </div>
+    <p class="dialog-hint">默认使用上次尺寸；预设为正方形。</p>
+    <div class="dialog-actions">
+      <button id="new-cancel" type="button">取消</button>
+      <button id="new-create" type="button" class="primary">创建</button>
+    </div>
+  </div>
+</div>
+
+<div id="canvas-dialog" hidden role="dialog" aria-modal="true" aria-labelledby="canvas-title">
+  <div class="dialog canvas-shell">
+    <header class="canvas-head">
+      <h2 id="canvas-title">画布调整</h2>
+      <button id="canvas-cancel" type="button" class="icon" title="关闭" aria-label="关闭画布调整">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+      </button>
+    </header>
+    <section class="canvas-section">
+      <h3>尺寸</h3>
+      <div class="canvas-size-row">
+        <label>宽 <input id="canvas-width" type="number" min="1" max="1024" step="1"></label>
+        <label>高 <input id="canvas-height" type="number" min="1" max="1024" step="1"></label>
+      </div>
+      <div class="anchor-grid" role="group" aria-label="改尺寸锚点">
+        <button type="button" data-anchor="nw" aria-pressed="false" title="左上">NW</button>
+        <button type="button" data-anchor="n" aria-pressed="false" title="上">N</button>
+        <button type="button" data-anchor="ne" aria-pressed="false" title="右上">NE</button>
+        <button type="button" data-anchor="w" aria-pressed="false" title="左">W</button>
+        <button type="button" data-anchor="c" class="active" aria-pressed="true" title="居中">C</button>
+        <button type="button" data-anchor="e" aria-pressed="false" title="右">E</button>
+        <button type="button" data-anchor="sw" aria-pressed="false" title="左下">SW</button>
+        <button type="button" data-anchor="s" aria-pressed="false" title="下">S</button>
+        <button type="button" data-anchor="se" aria-pressed="false" title="右下">SE</button>
+      </div>
+      <p id="canvas-resize-hint" class="dialog-hint"></p>
+      <div class="canvas-action-row">
+        <button id="canvas-resize" type="button" class="primary">应用尺寸</button>
+      </div>
+    </section>
+    <section class="canvas-section">
+      <h3>背景</h3>
+      <div class="canvas-bg-row">
+        <label>背景色 <input id="canvas-bg-color" type="color" value="#ffffff"></label>
+        <label class="canvas-alpha">透明度
+          <input id="canvas-bg-alpha" type="range" min="0" max="255" step="1" value="255">
+          <output id="canvas-bg-alpha-value">255</output>
+        </label>
+      </div>
+      <div class="canvas-action-row">
+        <button id="canvas-bg-transparent" type="button">透明</button>
+        <button id="canvas-bg-apply" type="button">应用背景</button>
+      </div>
+      <label class="canvas-check"><input id="canvas-grid" type="checkbox" checked> 显示像素网格（≥400%）</label>
+    </section>
+    <section class="canvas-section">
+      <h3>变换</h3>
+      <div class="canvas-scale-row">
+        <label>缩放
+          <select id="canvas-scale-factor">
+            <option value="1/2">0.5×</option>
+            <option value="2/1">2×</option>
+            <option value="3/1">3×</option>
+            <option value="4/1">4×</option>
+          </select>
+        </label>
+        <button id="canvas-scale" type="button">应用缩放</button>
+      </div>
+      <div class="canvas-transform-grid">
+        <button id="canvas-trim" type="button">裁透明边</button>
+        <button id="canvas-flip-h" type="button">水平翻转</button>
+        <button id="canvas-flip-v" type="button">垂直翻转</button>
+        <button id="canvas-rotate-cw" type="button">顺时针 90°</button>
+        <button id="canvas-rotate-ccw" type="button">逆时针 90°</button>
+        <button id="canvas-rotate-180" type="button">180°</button>
+      </div>
+    </section>
+    <details class="canvas-reference">
+      <summary>参考图</summary>
+      <div class="canvas-reference-body">
+        <div class="canvas-action-row">
+          <button id="reference-choose" type="button">选择图片</button>
+          <button id="reference-remove" type="button">移除</button>
+          <input id="reference-file" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+        </div>
+        <div class="canvas-bg-row">
+          <label class="canvas-alpha">不透明度
+            <input id="reference-opacity" type="range" min="0" max="100" step="1" value="100">
+            <output id="reference-opacity-value">100</output>
+          </label>
+          <label class="canvas-check"><input id="reference-visible" type="checkbox" checked> 显示</label>
+        </div>
+        <p id="reference-hint" class="dialog-hint">参考图仅显示，不入画布/导出；本次会话有效。</p>
+      </div>
+    </details>
+  </div>
+</div>
+
+<div id="export-dialog" hidden role="dialog" aria-modal="true" aria-labelledby="export-title">
+  <div class="dialog">
+    <h2 id="export-title">导出</h2>
+    <div class="dialog-row">
+      <label>格式
+        <select id="export-format">
+          <option value="png">PNG</option>
+          <option value="gif">GIF</option>
+          <option value="apng">APNG</option>
+          <option value="sheet">精灵表</option>
+        </select>
+      </label>
+      <label>倍率
+        <select id="export-scale">
+          <option value="1">1×</option>
+          <option value="2">2×</option>
+          <option value="4">4×</option>
+          <option value="8">8×</option>
+        </select>
+      </label>
+    </div>
+    <div class="dialog-row" id="export-range-row">
+      <label>范围
+        <select id="export-range">
+          <option value="current">当前帧</option>
+          <option value="all">全部帧</option>
+          <option value="tag">标签</option>
+        </select>
+      </label>
+      <label id="export-tag-field" hidden>标签
+        <select id="export-tag"></select>
+      </label>
+    </div>
+    <div class="dialog-row">
+      <label>背景
+        <select id="export-background">
+          <option value="document">文档背景</option>
+          <option value="transparent">透明</option>
+        </select>
+      </label>
+      <label id="export-loop-field"><input id="export-loop" type="checkbox" checked> 循环</label>
+    </div>
+    <div class="dialog-row" id="export-sheet-row" hidden>
+      <label>列数 <input id="export-columns" type="number" min="1" max="64" step="1" value="4"></label>
+      <label>间距 <input id="export-spacing" type="number" min="0" max="64" step="1" value="0"></label>
+      <label>边距 <input id="export-margin" type="number" min="0" max="64" step="1" value="0"></label>
+    </div>
+    <details class="export-credit" open>
+      <summary>署名与溯源</summary>
+      <div class="dialog-row">
+        <label>预设
+          <select id="export-preset">
+            <option value="publish">发布</option>
+            <option value="deliver">交付</option>
+            <option value="trace">追踪</option>
+            <option value="archive">归档</option>
+          </select>
+        </label>
+        <label><input id="export-metadata" type="checkbox" checked> 写作者元数据</label>
+      </div>
+      <div class="dialog-row">
+        <label><input id="export-watermark" type="checkbox" checked> 可见署名</label>
+        <label>形式
+          <select id="export-watermark-kind">
+            <option value="auto">自动</option>
+            <option value="stamp">签名图</option>
+            <option value="text">文字</option>
+          </select>
+        </label>
+      </div>
+      <div class="dialog-row">
+        <label><input id="export-trace" type="checkbox"> 嵌入追踪 ID</label>
+        <code id="export-trace-id" class="export-trace-id"></code>
+        <button id="export-trace-regen" type="button" class="mini text">换一个</button>
+      </div>
+      <div class="dialog-row" id="export-trace-recipient-row" hidden>
+        <label>接收方 / 备注 <input id="export-trace-recipient" type="text" maxlength="80" placeholder="只写入本机台账"></label>
+      </div>
+      <p id="export-trace-hint" class="dialog-hint" hidden>追踪 ID 需要 PNG/APNG/精灵表 + 透明背景；缩放/重编码后可能失效。</p>
+      <div class="dialog-row">
+        <label>位置
+          <select id="export-watermark-pos">
+            <option value="br">右下</option>
+            <option value="bl">左下</option>
+            <option value="tr">右上</option>
+            <option value="tl">左上</option>
+          </select>
+        </label>
+        <label>不透明度
+          <input id="export-watermark-opacity" type="range" min="10" max="100" step="1" value="70">
+          <output id="export-watermark-opacity-value">70%</output>
+        </label>
+      </div>
+      <p id="export-watermark-hint" class="dialog-hint">在设置 → 作者填写显示名或签名图。</p>
+    </details>
+    <div class="dialog-row">
+      <label>文件名 <input id="export-name" type="text" maxlength="120"></label>
+    </div>
+    <p id="export-info" class="dialog-hint"></p>
+    <div class="dialog-actions">
+      <button id="export-cancel" type="button">取消</button>
+      <button id="export-run" type="button" class="primary">导出</button>
+    </div>
+  </div>
+</div>
+
+<div id="projects-dialog" hidden role="dialog" aria-modal="true" aria-labelledby="projects-title">
+  <div class="dialog gallery home-shell">
+    <h2 id="projects-title" class="sr-only">工程库</h2>
+    <header class="home-head">
+      <div class="home-brand">
+        <img class="home-logo" src="./icon.svg" alt="">
+        <span class="home-brand-text">
+          <span class="home-name">Dotweave</span>
+          <span class="home-sub">跨设备像素编辑器 · 本地优先</span>
+        </span>
+      </div>
+      <div class="home-actions">
+        <button id="home-sync" class="home-sync" type="button" title="同步设置" aria-label="同步设置">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.5 19a4.5 4.5 0 0 0 .6-8.96A6 6 0 0 0 6.4 9.5 4.5 4.5 0 0 0 7 19Z"/><path d="m9 13 2 2 4-4"/></svg>
+          <span class="home-sync-label">同步</span>
+        </button>
+        <button id="projects-new" class="home-new" type="button">新建</button>
+        <button id="gallery-settings" class="home-settings" type="button">设置</button>
+      </div>
+    </header>
+    <section class="home-hero" id="home-hero" hidden>
+      <div class="home-hero-art" aria-hidden="true">
+        <img id="home-hero-img" src="./icon.svg" alt="">
+      </div>
+      <div class="home-hero-copy">
+        <div id="home-hero-kicker" class="home-kicker">继续上次</div>
+        <h3 id="home-hero-name">—</h3>
+        <p id="home-hero-meta" class="home-hero-meta">—</p>
+        <button id="projects-continue" class="primary" type="button">继续绘制</button>
+      </div>
+    </section>
+    <div class="home-section-head">
+      <h2>最近工程</h2><span id="projects-count" class="home-count"></span>
+    </div>
+    <ul id="projects-list" class="gallery-grid home-grid"></ul>
+    <div class="home-more"><button id="projects-more" type="button" hidden>展开全部工程</button></div>
+    <div class="home-foot"><span>本地优先 · Apache-2.0</span><span>数据只存本机</span></div>
+    <div class="dialog-actions home-close-row"><button id="projects-cancel">关闭</button></div>
+  </div>
+</div>
+
+<div id="project-action-dialog" hidden role="dialog" aria-modal="true" aria-labelledby="project-action-title">
+  <div class="dialog">
+    <h2 id="project-action-title">工程</h2>
+    <p id="project-action-message" class="dialog-hint"></p>
+    <div class="dialog-row" id="project-action-name-row">
+      <label>名称 <input id="project-action-name" type="text" maxlength="60"></label>
+    </div>
+    <div class="dialog-actions">
+      <button id="project-action-cancel" type="button">取消</button>
+      <button id="project-action-ok" type="button" class="primary">确定</button>
+    </div>
+  </div>
+</div>
+
+<div id="loss-dialog" hidden role="dialog" aria-modal="true" aria-labelledby="loss-title">
+  <div class="dialog">
+    <h2 id="loss-title"></h2>
+    <ul id="loss-list"></ul>
+    <label id="loss-scale-row" class="dialog-row">导出倍数
+      <select id="loss-scale">
+        <option value="1">1×</option>
+        <option value="2">2×</option>
+        <option value="4">4×</option>
+      </select>
+    </label>
+    <label id="loss-skip-row" class="dialog-row" hidden>
+      <input type="checkbox" id="loss-skip"> 不再提示
+    </label>
+    <div class="dialog-actions">
+      <button id="loss-cancel">取消</button>
+      <button id="loss-ok" class="primary">继续</button>
+    </div>
+  </div>
+</div>
+
+<div id="about-dialog" hidden role="dialog" aria-modal="true" aria-labelledby="about-title">
+  <div class="dialog">
+    <h2 id="about-title">关于 点织 Dotweave</h2>
+    <p class="about-line">版本 <span id="about-build">—</span></p>
+    <p class="about-line">Copyright © 2026 phonedu</p>
+    <p class="about-line">Apache License 2.0</p>
+    <p class="about-note">LICENSE 与 NOTICE 随源码分发；贡献采用 DCO，不要求 CLA。</p>
+    <div class="dialog-actions">
+      <button id="about-close" class="primary">关闭</button>
+    </div>
+  </div>
+</div>
+
+<div id="settings-dialog" hidden role="dialog" aria-modal="true" aria-labelledby="settings-title">
+  <div class="dialog settings-shell" id="settings-shell" tabindex="-1">
+    <header class="settings-head">
+      <button id="settings-back" class="settings-back" type="button" aria-label="返回设置类别" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+      </button>
+      <h2 id="settings-title">设置</h2>
+      <button id="settings-close" class="icon-btn" type="button" aria-label="关闭设置">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+      </button>
+    </header>
+    <div class="settings-layout">
+      <nav class="settings-nav" aria-label="设置类别">
+        <label class="settings-search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input id="settings-search" type="search" placeholder="搜索设置" autocomplete="off" spellcheck="false" aria-label="搜索设置">
+        </label>
+        <div id="settings-nav-list" class="settings-nav-list">
+          <button type="button" data-settings-cat="appearance" class="on">
+            <svg class="settings-nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h16"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></svg>
+            <span>外观</span><span class="settings-chev">›</span>
+          </button>
+          <button type="button" data-settings-cat="sync">
+            <svg class="settings-nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.5-4.5"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.5 4.5"/><path d="M20 20v-4h-4"/></svg>
+            <span>同步 · Gitee</span><span class="settings-chev">›</span>
+          </button>
+          <button type="button" data-settings-cat="storage">
+            <svg class="settings-nav-icon" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg>
+            <span>导入与存储</span><span class="settings-chev">›</span>
+          </button>
+          <button type="button" data-settings-cat="editor">
+            <svg class="settings-nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+            <span>编辑</span><span class="settings-chev">›</span>
+          </button>
+          <button type="button" data-settings-cat="author">
+            <svg class="settings-nav-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+            <span>作者</span><span class="settings-chev">›</span>
+          </button>
+          <button type="button" data-settings-cat="about">
+            <svg class="settings-nav-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><path d="M12 7h.01"/></svg>
+            <span>关于</span><span class="settings-chev">›</span>
+          </button>
+        </div>
+        <div id="settings-search-results" class="settings-search-results" hidden></div>
+      </nav>
+      <div class="settings-content">
+        <section class="settings-panel on" data-settings-panel="appearance">
+          <p class="settings-section">主题</p>
+          <div class="settings-theme" role="radiogroup" aria-label="主题">
+            <button type="button" role="radio" data-theme-choice="system" aria-checked="false">
+              <span class="theme-preview system" aria-hidden="true" style="background:linear-gradient(90deg,#17171A 50%,#E5E5EA 50%)"></span>
+              <span class="theme-copy"><b>跟随系统</b><small>浅色 / 深色 / 系统高对比</small></span>
+              <svg class="theme-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+            </button>
+            <button type="button" role="radio" data-theme-choice="dark" aria-checked="true" class="on">
+              <span class="theme-preview dark" aria-hidden="true"><i style="background:#17171A"></i><i style="background:#2C2C2E"></i><i style="background:#0A84FF"></i></span>
+              <span class="theme-copy"><b>深色</b><small>默认 · 当前视觉</small></span>
+              <svg class="theme-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+            </button>
+            <button type="button" role="radio" data-theme-choice="light" aria-checked="false">
+              <span class="theme-preview light" aria-hidden="true"><i style="background:#E5E5EA"></i><i style="background:#FBFBFD"></i><i style="background:#0071E3"></i></span>
+              <span class="theme-copy"><b>浅色</b><small>强光环境</small></span>
+              <svg class="theme-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+            </button>
+            <button type="button" role="radio" data-theme-choice="hc" aria-checked="false">
+              <span class="theme-preview hc" aria-hidden="true"><i style="background:#0E0D0B"></i><i style="background:#F4EBDD"></i><i style="background:#E4572E"></i></span>
+              <span class="theme-copy"><b>高对比</b><small>复古印刷 · 正文 ≥7:1</small></span>
+              <svg class="theme-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+            </button>
+          </div>
+          <p class="settings-section">自定义主题</p>
+          <div class="settings-group custom-theme-group">
+            <div id="custom-theme-list" class="custom-theme-list" role="group" aria-label="自定义主题"></div>
+            <div class="settings-row custom-theme-add">
+              <span>复制当前主题，或导入 JSON</span>
+              <span class="custom-theme-add-actions">
+                <button id="theme-new" type="button">新建</button>
+                <button id="theme-import" type="button">导入…</button>
+              </span>
+            </div>
+          </div>
+          <p class="settings-note">内置主题只读；新建会复制当前主题。组件级覆盖随 JSON 保存但不应用；背景图在编辑器的「背景」页设置。</p>
+          <p class="settings-section">界面</p>
+          <div class="settings-group">
+            <div class="settings-row inline"><span>界面方向</span>
+              <div class="settings-seg" role="group" aria-label="界面方向">
+                <button type="button" data-hand="right" class="on" aria-pressed="true">右手</button>
+                <button type="button" data-hand="left" aria-pressed="false">左手</button>
+              </div>
+            </div>
+          </div>
+          <p class="settings-note">主题只影响界面与画布辅助色，不写工程、不进导出；左手会把工具轨移到右侧、图层面板移到左侧，工具/颜色浮窗随之翻转。</p>
+        </section>
+
+        <section class="settings-panel" data-settings-panel="theme-editor">
+          <div id="theme-editor" class="theme-editor" tabindex="-1" role="region" aria-labelledby="settings-title">
+            <div class="te-head">
+              <label class="te-name"><span>名称</span>
+                <input id="te-name" maxlength="60" spellcheck="false" autocomplete="off">
+              </label>
+              <div class="te-modes" role="group" aria-label="编辑模式">
+                <button type="button" data-te-mode="simple" class="on" aria-pressed="true">简单</button>
+                <button type="button" data-te-mode="advanced" aria-pressed="false">高级</button>
+                <button type="button" data-te-mode="background" aria-pressed="false">背景</button>
+              </div>
+            </div>
+            <div class="te-preview-wrap">
+              <div id="te-preview" class="te-preview" role="img" aria-label="主题预览"></div>
+              <div id="te-contrast" class="te-contrast"></div>
+            </div>
+            <div id="te-simple" class="te-sections"></div>
+            <div id="te-advanced" class="te-sections" hidden></div>
+            <div id="te-background" class="te-sections" hidden>
+              <div class="te-group">
+                <h3 id="te-bg-title">工作区背景</h3>
+                <div class="te-bg-targets" role="group" aria-label="背景应用位置">
+                  <button type="button" data-bg-target="workspace" class="on" aria-pressed="true">工作区</button>
+                  <button type="button" data-bg-target="home" aria-pressed="false">首页</button>
+                </div>
+                <div id="te-bg-empty" class="te-bg-empty">
+                  <p id="te-bg-empty-copy">给画布外的工作区放一张图；面板、时间轴与文字保持实色。</p>
+                  <button id="te-bg-choose" type="button">选择图片…</button>
+                </div>
+                <div id="te-bg-missing" class="te-bg-missing" hidden>
+                  <p>背景图不在本机（可能来自另一台设备的主题）。重新选择或移除后再保存。</p>
+                  <div class="te-bg-missing-actions">
+                    <button id="te-bg-repick" type="button">重新选择…</button>
+                    <button id="te-bg-clear" type="button" class="danger">移除背景</button>
+                  </div>
+                </div>
+                <div id="te-bg-edit" hidden>
+                  <div class="te-bg-thumb-wrap"><img id="te-bg-thumb" alt="工作区背景缩略图"></div>
+                  <div class="te-row">
+                    <span class="te-label"><b>图片</b><small id="te-bg-meta">PNG</small></span>
+                    <span class="te-control">
+                      <button id="te-bg-replace" type="button" class="te-small">更换</button>
+                      <button id="te-bg-remove" type="button" class="te-small danger">移除</button>
+                    </span>
+                  </div>
+                  <div class="te-row">
+                    <span class="te-label"><b>适应</b><small>fit</small></span>
+                    <span class="te-control">
+                      <span class="settings-seg te-seg" role="group" aria-label="背景适应">
+                        <button type="button" data-bg-fit="cover" class="on" aria-pressed="true">填充</button>
+                        <button type="button" data-bg-fit="contain" aria-pressed="false">完整</button>
+                        <button type="button" data-bg-fit="tile" aria-pressed="false">平铺</button>
+                      </span>
+                    </span>
+                  </div>
+                  <div class="te-row">
+                    <span class="te-label"><b>不透明度</b><small>opacity</small></span>
+                    <span class="te-control"><input id="te-bg-opacity" class="te-range" type="range" min="0" max="100" step="1" aria-label="背景不透明度"><span id="te-bg-opacity-value" class="te-value"></span></span>
+                  </div>
+                  <div class="te-row">
+                    <span class="te-label"><b>模糊</b><small>blur</small></span>
+                    <span class="te-control"><input id="te-bg-blur" class="te-range" type="range" min="0" max="40" step="1" aria-label="背景模糊"><span id="te-bg-blur-value" class="te-value"></span></span>
+                  </div>
+                  <div class="te-row">
+                    <span class="te-label"><b>压暗</b><small>dim</small></span>
+                    <span class="te-control"><input id="te-bg-dim" class="te-range" type="range" min="0" max="100" step="1" aria-label="背景压暗"><span id="te-bg-dim-value" class="te-value"></span></span>
+                  </div>
+                </div>
+              </div>
+              <p class="settings-note">图片只存本机，不进工程、导出或文档哈希；主题 JSON 只带引用，换设备会忽略缺失图片。</p>
+            </div>
+            <p id="te-error" class="te-error" role="alert" hidden></p>
+            <div class="te-actions">
+              <button id="te-delete" type="button" class="danger" hidden>删除</button>
+              <button id="te-copy" type="button" title="另存为副本" hidden>另存</button>
+              <button id="te-export" type="button" title="导出为 JSON">导出</button>
+              <span class="te-spacer"></span>
+              <button id="te-cancel" type="button">取消</button>
+              <button id="te-save" type="button" class="primary">保存</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="settings-panel" data-settings-panel="sync">
+          <p class="settings-section">同步 · Gitee 私有仓库</p>
+          <div class="settings-group">
+            <label class="settings-row field"><span>仓库</span>
+              <input id="sync-repo" placeholder="owner/name" spellcheck="false" autocomplete="off">
+            </label>
+            <label class="settings-row field"><span>访问令牌</span>
+              <input id="sync-token" type="password" placeholder="personal access token" autocomplete="off">
+            </label>
+          </div>
+          <div id="sync-status-card" class="settings-status-card" data-state="off">
+            <p id="sync-status" class="settings-status" aria-live="polite">未配置</p>
+            <p class="settings-note">填写仓库与访问令牌后点「保存并启用」。凭据只保存在本机；同步只读写仓库的 projects/ 目录。</p>
+          </div>
+          <p class="settings-section">云端工程 · projects/</p>
+          <div class="cloud-tools">
+            <button id="cloud-refresh" class="mini text" type="button">刷新列表</button>
+            <span class="settings-note">列表显示工程 id 与大小；名称在导入后显示。</span>
+          </div>
+          <div id="cloud-list" class="cloud-list">未配置时不可用</div>
+          <div class="settings-actions">
+            <button id="sync-clear" type="button">清除</button>
+            <button id="sync-now" type="button">立即同步</button>
+            <button id="sync-save" class="primary" type="button">保存并启用</button>
+          </div>
+        </section>
+
+        <section class="settings-panel" data-settings-panel="storage">
+          <p class="settings-section">导入与存储</p>
+          <div class="settings-group">
+            <div class="settings-row"><span>从文件导入工程 / PNG</span><button id="settings-import" type="button">选择文件…</button></div>
+            <div class="settings-row"><span>全部工程备份</span><button id="settings-backup" type="button">导出 .zip</button></div>
+          </div>
+          <p class="settings-note">本地工程与快照只存本机；导入工程会新建副本，导入 PNG 会替换当前画布。</p>
+        </section>
+
+        <section class="settings-panel" data-settings-panel="editor">
+          <p class="settings-section">画布</p>
+          <div class="settings-group">
+            <div class="settings-row"><span>像素网格</span>
+              <label class="settings-switch"><input id="settings-grid" type="checkbox"> 默认显示（≥400%）</label>
+            </div>
+            <div class="settings-row"><span>画布底色</span>
+              <span class="settings-seg" role="group" aria-label="画布底色">
+                <button type="button" data-new-bg="white" class="on" aria-pressed="true">白底</button>
+                <button type="button" data-new-bg="transparent" aria-pressed="false">透明</button>
+              </span>
+            </div>
+          </div>
+          <p class="settings-note">切换会立即应用到当前画布，并作为新建文档的默认。透明底会显示棋盘格；PNG 导入默认也是透明。</p>
+
+          <p class="settings-section">时间轴与工具</p>
+          <div class="settings-group">
+            <div class="settings-row"><span>时间轴</span>
+              <label class="settings-switch"><input id="settings-timeline" type="checkbox"> 打开工程时显示</label>
+            </div>
+            <div class="settings-row"><span>工具轨</span><span class="settings-value">底部「更多」可勾选</span></div>
+            <div class="settings-row"><span>颜色面板</span><span class="settings-value">左下角图钉打开</span></div>
+          </div>
+          <p class="settings-note">这些是显示偏好，只存本机，不写进 .pxproj，也不影响导出。</p>
+        </section>
+
+        <section class="settings-panel" data-settings-panel="author">
+          <p class="settings-section">作者档案</p>
+          <div class="settings-group">
+            <label class="settings-row field"><span>显示名</span>
+              <input id="author-name" maxlength="80" placeholder="署名用的名字" autocomplete="name">
+            </label>
+            <label class="settings-row field"><span>账号 / 主页</span>
+              <input id="author-handle" maxlength="80" placeholder="@handle" spellcheck="false">
+            </label>
+            <label class="settings-row field"><span>主页</span>
+              <input id="author-homepage" maxlength="200" placeholder="https://…" spellcheck="false">
+            </label>
+            <label class="settings-row field"><span>许可证</span>
+              <input id="author-license" maxlength="80" placeholder="CC-BY-4.0 / All-Rights-Reserved" spellcheck="false">
+            </label>
+            <label class="settings-row field"><span>版权行</span>
+              <input id="author-copyright" maxlength="200" placeholder="© 2026 Name">
+            </label>
+          </div>
+          <p class="settings-section">签名图</p>
+          <div class="settings-group">
+            <div class="settings-row"><span>PNG / WebP / JPEG，≤64 KiB</span><button id="author-signature-choose" type="button">选择图片…</button></div>
+            <div id="author-signature-preview" class="author-signature-preview" hidden><img alt="签名图预览"></div>
+            <div class="settings-row"><span>当前签名</span><button id="author-signature-remove" type="button">移除</button></div>
+          </div>
+          <p class="settings-section">追踪台账</p>
+          <div class="settings-group">
+            <div class="settings-row"><span>本机记录</span><span id="author-trace-count" class="settings-value">0 条</span></div>
+            <div class="settings-row"><span>导出 / 清理</span>
+              <span class="author-ledger-actions">
+                <button id="author-trace-export" type="button">导出 JSON</button>
+                <button id="author-trace-clear" type="button">清空</button>
+              </span>
+            </div>
+          </div>
+          <p class="settings-note">台账只存本机，用于“导出 ID → 接收方/文件”对账；不写进图片像素，也不随工程同步。</p>
+          <p class="settings-note">签名图优先于文字署名；没有签名图时用显示名生成文字水印。署名只进导出，不写进工程像素。</p>
+          <div class="settings-actions">
+            <button id="author-save" class="primary" type="button">保存作者档案</button>
+          </div>
+          <input id="author-signature-file" type="file" accept="image/png,image/webp,image/jpeg" hidden>
+        </section>
+
+        <section class="settings-panel" data-settings-panel="about">
+          <p class="settings-section">关于</p>
+          <p class="settings-note">Dotweave <span id="settings-build">—</span> · Apache-2.0<br>数据只存本机；同步凭据只存 localStorage。</p>
+          <div class="settings-group">
+            <div class="settings-row"><span>版本与许可</span><button id="settings-about" type="button">打开关于对话框</button></div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="recovery" role="alert" hidden>
+  <span id="recovery-text"></span>
+  <button id="recovery-restore">恢复快照</button>
+  <button id="recovery-discard">丢弃</button>
+</div>
+
+<div id="save-notice" role="alert" hidden>
+  <span id="save-notice-text"></span>
+  <button id="save-notice-ok">知道了</button>
+</div>
+
+<div id="tag-dialog" hidden role="dialog" aria-modal="true" aria-label="动画标签">
+  <div class="dialog">
+    <h2 id="tag-dialog-title">标签</h2>
+    <label class="settings-row">名称
+      <input id="tag-name" maxlength="200" spellcheck="false" placeholder="例如 Walk">
+    </label>
+    <div class="dialog-row">
+      <label>起始帧 <select id="tag-from"></select></label>
+      <label>结束帧 <select id="tag-to"></select></label>
+    </div>
+    <div class="dialog-row">
+      <label>颜色 <input id="tag-color" type="color" value="#FFD60A"></label>
+      <label>方向
+        <select id="tag-direction">
+          <option value="forward">正向</option>
+          <option value="reverse">反向</option>
+          <option value="ping_pong">乒乓</option>
+          <option value="ping_pong_reverse">反乒乓</option>
+        </select>
+      </label>
+    </div>
+    <div class="dialog-actions">
+      <button id="tag-delete" type="button" class="danger">删除</button>
+      <button id="tag-cancel" type="button">取消</button>
+      <button id="tag-save" type="button" class="primary">保存</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" role="status" aria-live="polite" hidden></div>
+
+<script type="module" src="./app.js"></script>
+</body>
+</html>

@@ -1,0 +1,23 @@
+[package]
+name = "pixel-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "pixel-cli"
+path = "src/main.rs"
+
+[dependencies]
+pixel-core = { path = "../pixel-core" }
+pixel-io = { path = "../pixel-io" }
+pixel-render = { path = "../pixel-render" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+clap = { workspace = true }
+
+[dev-dependencies]
+pixel-core = { path = "../pixel-core" }
+pixel-io = { path = "../pixel-io" }
+serde_json = { workspace = true }
+sha2 = { workspace = true }

@@ -1,0 +1,397 @@
+/*  screens: responsive layout and the left-hand hook. */
+
+@media (min-width: 481px) and (max-width: 820px) {
+  #topbar { grid-template-columns: 1fr auto 1fr; }
+  #topbar .tb-title { grid-column: 2; justify-content: center; }
+  #topbar .tb-right { grid-column: 3; }
+  #doc-name { text-align: center; }
+}
+
+/* ---------- landscape / short viewports ---------- */
+
+@media (max-height: 620px) and (min-width: 821px) {
+  #tools {
+    display: grid;
+    grid-template-columns: repeat(2, 40px);
+    justify-content: center;
+    width: auto;
+    gap: 4px;
+    padding: 6px;
+  }
+  .tool-sep, .brush { display: none; }
+  .brush-cycle {
+    display: inline-flex;
+    grid-column: 1 / -1;
+    width: auto;
+    height: var(--control-32);
+    border-radius: var(--radius-tool);
+    background: var(--state-hover);
+    color: var(--text-secondary);
+    font-size: 12px;
+  }
+  .brush-cycle:hover { background: var(--state-active); color: var(--text-primary); }
+  /* The dock is two 40px columns here, wider than the single-column default;
+     the timeline must start past it (2×40 + gap 4 + padding 12 + border 1). */
+  #timeline {
+    inset-inline-start: calc(16px + 2 * 40px + 4px + 2 * 6px + 1px + 16px);
+  }
+  #panels {
+    top: calc(var(--topbar-h) + 8px);
+    bottom: auto;
+    /* Keep 12px above the status bar even with many layers. */
+    max-height: calc(100% - var(--topbar-h) - var(--status-h) - 32px);
+  }
+}
+
+/* ---------- phone / tablet ---------- */
+
+@media (max-width: 820px) {
+  #topbar {
+    height: calc(var(--topbar-h-mobile) + env(safe-area-inset-top));
+    padding: env(safe-area-inset-top) 8px 0;
+    gap: 4px;
+  }
+  #topbar .tb-right { gap: 4px; }
+  #btn-menu, #btn-more, #btn-home { width: var(--control-40); height: var(--control-40); }
+  #btn-save.primary { display: none; }
+  #topbar-save-state, #btn-palette-top { display: none; }
+
+  #more-menu {
+    top: calc(var(--topbar-h-mobile) + env(safe-area-inset-top) + 6px);
+    inset-inline-end: 8px;
+  }
+
+  #stage { top: calc(var(--topbar-h-mobile) + env(safe-area-inset-top)); }
+
+  
+  .context-field span { display: none; }
+  /* Brush flyout keeps its labels: two unlabeled sliders plus a checkbox are
+     not guessable on a phone. */
+  #brush-controls .context-field span { display: inline; }
+  #brush-controls .context-field { gap: 4px; }
+  #fill-controls .context-field span { display: inline; }
+  #fill-controls .context-field { gap: 4px; }
+  #onion-popover .context-field span { display: inline; }
+  .context-field input[type="range"] { width: 56px; }
+  .context-field output { min-width: 20px; }
+
+  #tools {
+    inset-inline-start: 8px;
+    top: calc(var(--topbar-h-mobile) + env(safe-area-inset-top) + 8px);
+    bottom: auto;
+    margin: 0;
+    height: auto;
+    transform: none;
+    width: 52px;
+    max-height: calc(100% - var(--topbar-h-mobile) - env(safe-area-inset-top) - 16px);
+    flex-direction: column;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    gap: 2px;
+    padding: 4px;
+    overflow-y: auto;
+    border-radius: var(--radius-12);
+  }
+  #tools .tool { width: var(--control-40); height: var(--control-44); flex: none; }
+  .tool-sep, .brush { display: none; }
+  .brush-cycle {
+    display: inline-flex;
+    position: static;
+    width: var(--control-40);
+    height: var(--control-32);
+    margin-top: 2px;
+    border-radius: var(--radius-8);
+    background: var(--state-hover);
+    box-shadow: none;
+    color: var(--text-secondary);
+    font-size: 11px;
+  }
+  .brush-cycle:hover { background: var(--state-active); color: var(--text-primary); }
+
+  #color-pin {
+    position: sticky;
+    display: inline-flex;
+    bottom: 0;
+    flex: none;
+    width: var(--control-44);
+    height: var(--control-44);
+    margin-top: 2px;
+    padding: 0;
+    border-radius: var(--radius-12);
+    background: var(--surface-panel-alpha);
+    -webkit-backdrop-filter: var(--material-blur);
+    backdrop-filter: var(--material-blur);
+    border: .5px solid var(--line-hairline);
+    box-shadow: var(--shadow-float);
+    z-index: 1;
+  }
+  #color-pin .pin-fg,
+  #color-pin .pin-bg {
+    position: absolute;
+    width: 20px;
+    height: 20px;
+    border-radius: var(--radius-6);
+    border: .5px solid var(--line-hairline);
+  }
+  #color-pin .pin-fg { inset-inline-start: 8px; top: 8px; z-index: 1; }
+  #color-pin .pin-bg { inset-inline-end: 8px; bottom: 8px; }
+
+  #timeline {
+    inset-inline-start: calc(8px + 52px + 12px);
+    inset-inline-end: 12px;
+    bottom: calc(20px + var(--status-h) + env(safe-area-inset-bottom));
+    width: auto;
+    max-width: none;
+    padding: 0;
+    background: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    border: none;
+    box-shadow: none;
+  }
+  .timeline-toggle {
+    display: inline-flex;
+    align-self: flex-start;
+    height: var(--control-40);
+    padding: 0 12px;
+    gap: 6px;
+    border-radius: var(--radius-pill);
+    background: var(--surface-panel-alpha);
+    -webkit-backdrop-filter: var(--material-blur);
+    backdrop-filter: var(--material-blur);
+    border: .5px solid var(--line-hairline);
+    box-shadow: var(--shadow-float);
+    color: var(--text-secondary);
+    font-size: 13px;
+  }
+  .timeline-toggle svg { width: 16px; height: 16px; }
+  #timeline.open .timeline-toggle { color: var(--brand-text); background: var(--state-selected); }
+  .timeline-body {
+    display: none;
+    padding: 6px;
+    background: var(--surface-panel-alpha);
+    -webkit-backdrop-filter: var(--material-blur);
+    backdrop-filter: var(--material-blur);
+    border: .5px solid var(--line-hairline);
+    border-radius: var(--radius-12);
+    box-shadow: var(--shadow-float);
+  }
+  #timeline.open .timeline-body { display: flex; }
+  .timeline-body { flex-wrap: wrap; }
+  #timeline:not(.open) #tag-strip { display: none; }
+  #frame-strip { flex: 1 1 100%; order: 1; }
+  .timeline-actions { flex: 1 1 100%; order: 2; justify-content: space-between; }
+  .tctl { font-size: 11px; gap: 1px; }
+  #fps-input { width: var(--control-32); }
+  #frame-duration { width: 48px; }
+  .frame-block { width: 56px; height: 56px; }
+  .frame-thumb { inset-inline-start: 10px; }
+  .frame-no,
+  .frame-dur { top: 40px; }
+
+  #panels {
+    top: calc(var(--topbar-h-mobile) + env(safe-area-inset-top) + 8px);
+    inset-inline-end: 8px;
+    bottom: auto;
+    max-height: calc(100% - var(--topbar-h-mobile) - env(safe-area-inset-top) - 92px - env(safe-area-inset-bottom));
+    width: min(300px, 86vw);
+    transform: translateX(calc(100% + 24px));
+    opacity: 0;
+    pointer-events: none;
+  }
+  #panels.open {
+    transform: none;
+    opacity: 1;
+    pointer-events: auto;
+  }
+  #panels-close { display: inline-flex; align-items: center; justify-content: center; }
+  #panels.collapsed { transform: translateX(calc(100% + 24px)); }
+  html[data-hand="left"] #tools {
+    inset-inline-start: auto; inset-inline-end: 8px;
+  }
+  html[data-hand="left"] #panels {
+    inset-inline-start: 8px; inset-inline-end: auto;
+    transform: translateX(calc(-100% - 24px));
+  }
+  html[data-hand="left"] #panels.open {
+    transform: none; opacity: 1; pointer-events: auto;
+  }
+  html[data-hand="left"] #panels.collapsed {
+    transform: translateX(calc(-100% - 24px));
+  }
+  html[data-hand="left"] #statusbar {
+    inset-inline-start: 12px;
+    inset-inline-end: calc(8px + var(--tools-w) + 12px);
+  }
+
+  #statusbar {
+    inset-inline-start: calc(8px + var(--tools-w) + 12px);
+    inset-inline-end: 12px;
+    top: calc(var(--topbar-h-mobile) + env(safe-area-inset-top) + 8px);
+    bottom: auto;
+    transform: none;
+    max-width: none;
+    gap: 6px;
+    height: auto;
+    padding: 0;
+    background: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    border: none;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    z-index: 33;
+  }
+  /* Keep save/zoom on the first row; a long selection chip wraps below instead
+     of sliding left over the tool rail. */
+  #statusbar #status-selection { order: 1; }
+  #statusbar #status-hint,
+  #statusbar #status-pos,
+  #statusbar .spacer { display: none; }
+  #statusbar .status-save,
+  #statusbar .status-selection,
+  #statusbar #status-zoom {
+    padding: 4px 12px;
+    background: var(--mobile-save-bg);
+    -webkit-backdrop-filter: var(--material-blur);
+    backdrop-filter: var(--material-blur);
+    border: .5px solid var(--line-hairline);
+    border-radius: var(--radius-pill);
+    font-size: 13px;
+  }
+
+  #save-notice { top: calc(var(--topbar-h-mobile) + env(safe-area-inset-top) + 8px); }
+  #toast { bottom: calc(80px + env(safe-area-inset-bottom)); }
+  #recovery {
+    bottom: calc(78px + env(safe-area-inset-bottom));
+    width: calc(100% - 24px);
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+
+  #statusbar .status-save.idle { display: none; }
+  #statusbar .status-save { color: var(--text-secondary); }
+  #statusbar .status-save:hover { color: var(--text-primary); }
+  #statusbar .status-selection { color: var(--brand-text); }
+}
+
+/* Phones: the drawer leaves more canvas visible than the tablet width. */
+@media (max-width: 599px) {
+  #panels { width: min(264px, 82vw); }
+}
+
+/* The open timeline sheet is a bottom layer; keep the tool rail above it. */
+@media (max-width: 820px) {
+  html.timeline-open #tools {
+    max-height: calc(100% - var(--topbar-h-mobile) - env(safe-area-inset-top) - var(--timeline-sheet-h, 320px) - 12px);
+    gap: 1px;
+  }
+  /* Sheet open: keep every tool reachable; the hit area stays 44px tall. */
+  html.timeline-open #tools .tool { height: var(--control-40); }
+  html.timeline-open #tools .tool::before {
+    content: "";
+    position: absolute;
+    inset: -2px 0;
+  }
+}
+
+/* Coarse pointers: keep the visual size but expand the hit area to 40x44. */
+@media (pointer: coarse) {
+  .tbtn::before,
+  .mini::before,
+  .doc-tab-close::before,
+  #doc-new-tab::before,
+  .settings-back::before,
+  .settings-head .icon-btn::before,
+  .tl-eye::before,
+  .tl-lock::before,
+  #btn-save::before {
+    content: "";
+    position: absolute;
+    inset: -6px -4px;
+  }
+  .tbtn, .mini, .doc-tab-close, #doc-new-tab, .settings-back,
+  .settings-head .icon-btn, .tl-eye, .tl-lock, #btn-save,
+  #status-zoom { position: relative; }
+  .timeline-close { position: absolute; }
+  #status-zoom::before {
+    content: "";
+    position: absolute;
+    inset: -8px -4px;
+  }
+  .tool { height: var(--control-44); }
+  /* The timeline toolbar clips vertically, so its buttons own the 44px row. */
+  .timeline-toolbar { min-height: var(--control-44); }
+  .tbtn { height: var(--control-44); }
+  .tbtn::before { inset: 0 -4px; }
+  .layer-row .eye::after,
+  .layer-row .lock::after,
+  .layer-row .more::after { inset: -6px -4px; }
+}
+
+/* Very small phones: wrap the tool bar instead of clipping it. */
+@media (max-width: 350px) {
+  #tools {
+    display: grid;
+    grid-template-columns: repeat(4, 40px);
+    gap: 2px;
+  }
+  #tools .tool { width: 40px; height: 44px; }
+}
+
+/* Tablet portrait (e.g. iPad 768): centered document title, actions right. */
+@media (min-width: 481px) and (max-width: 820px) {
+  #topbar { grid-template-columns: 1fr auto 1fr; }
+  #topbar .tb-title { grid-column: 2; justify-content: center; }
+  #topbar .tb-right { grid-column: 3; }
+  #doc-name { text-align: center; }
+}
+
+/* ---------- platform fallbacks ---------- */
+
+/* Linux WebKitGTK and older WebViews may not support backdrop-filter.
+   Opaque surfaces keep the hierarchy readable without the blur. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  #tools,
+  #panels,
+  #timeline,
+  #save-notice,
+  #recovery,
+  .layer-menu,
+  .tool-popover,
+  #color-pin,
+  .timeline-toggle,
+  .timeline-body,
+  #statusbar .status-save,
+  #statusbar .status-selection { background: var(--surface-panel); }
+  #statusbar { background: var(--surface-chrome); }
+  #toast { background: var(--surface-menu); }
+  #command-palette { background: var(--scrim); }
+  #projects-dialog,
+  #loss-dialog,
+  #about-dialog,
+  #settings-dialog { background: var(--scrim); }
+}
+
+/* Windows High Contrast / forced colours: keep borders and focus visible
+   and let the system own the palette. */
+@media (forced-colors: active) {
+  #tools,
+  #panels,
+  #timeline,
+  #statusbar,
+  #color-pin,
+  .layer-menu,
+  .tool-popover,
+  .cmd-panel,
+  .dialog,
+  .timeline-toggle,
+  .timeline-body { border: 1px solid CanvasText; }
+  button,
+  input,
+  select,
+  .swatch,
+  .thumb { forced-color-adjust: auto; }
+  .swatch.active,
+  .tool.active { outline: 2px solid Highlight; }
+}

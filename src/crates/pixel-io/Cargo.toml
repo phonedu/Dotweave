@@ -1,0 +1,15 @@
+[package]
+name = "pixel-io"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+pixel-core = { path = "../pixel-core" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+crc32fast = { workspace = true }
+png = { workspace = true }
+zip = { workspace = true }
+thiserror = { workspace = true }

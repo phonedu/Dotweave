@@ -1,0 +1,21 @@
+# Rust build artifacts
+/target/
+/src/target/
+
+# Generated WASM package (rebuild with npm run build:web)
+/src/web/pkg/
+
+# Local scratch / temp
+/gitee-sync/
+/tmp/
+/.scratch/
+node_modules/
+*.log
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Coverage / local release artifacts
+coverage/
+/release-assets/
