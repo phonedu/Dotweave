@@ -1615,15 +1615,25 @@ html[data-hand="left"] #panels.collapsed {
 #canvas-dialog #canvas-bg-alpha { width: 90px; }
 #canvas-dialog #reference-opacity { width: 100px; }
 #canvas-bg-alpha-value, #reference-opacity-value { min-width: 24px; font-variant-numeric: tabular-nums; }
-#new-dialog .dialog-row input, #canvas-dialog .dialog-row input,
+#new-dialog .dialog-row input:not([type="checkbox"]), #canvas-dialog .dialog-row input:not([type="checkbox"]),
 #canvas-dialog .dialog-row select,
-#export-dialog .dialog-row input,
+#export-dialog .dialog-row input:not([type="checkbox"]),
 #export-dialog .dialog-row select {
   background: var(--state-hover); color: var(--text-primary); border: .5px solid var(--line-hairline);
   border-radius: var(--radius-8); padding: 5px 6px; font: inherit; width: 76px;
 }
 #canvas-dialog .dialog-row input[type="checkbox"],
-#export-dialog .dialog-row input[type="checkbox"] { width: auto; padding: 0; }
+#export-dialog .dialog-row input[type="checkbox"] {
+  width: var(--icon-16);
+  height: var(--icon-16);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-4);
+  background: transparent;
+  accent-color: var(--brand);
+  flex: none;
+}
 #export-dialog .dialog-row label { display: flex; align-items: center; gap: 6px; }
 #export-dialog [hidden] { display: none !important; }
 #export-dialog #export-name { flex: 1; width: auto; min-width: 120px; }
