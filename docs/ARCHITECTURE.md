@@ -1,9 +1,9 @@
 # 架构一览
 
-Dotweave = **Rust 核心（WASM） + 原生 ES module Web/PWA 壳**。核心与 UI 分离：UI 只发命令、读快照/事件；所有编辑经命令总线进入唯一文档模型。
+Dotweave = **Rust 核心（WASM） + 原生 ES module Web 壳**，同一 Web 壳交付为 Web/PWA、Tauri v2 桌面壳（Windows/Linux）与 Android APK。核心与 UI 分离：UI 只发命令、读快照/事件；所有编辑经命令总线进入唯一文档模型。
 
 ```text
-外壳层（Web/PWA；CLI）
+外壳层（Web/PWA；Tauri 桌面/Android 壳；CLI）
   只发命令、订阅事件、读合成帧
 命令层（pixel-core Editor）
   注册表 · 校验 · 事务 · 撤销 · revision/冲突 · 预览
@@ -26,7 +26,8 @@ IO/存储层（pixel-io + Web storage/sync）
 | `pixel-tools` | 画笔扩张、选区 mask、填充/Lasso 等算法 |
 | `pixel-render` | CPU 合成、区域合成、洋葱预览、PNG/GIF/APNG/精灵表编码 |
 | `pixel-io` | `.pxproj` manifest/容器/版本校验/上限、PNG 解码、作者元数据、可见署名与追踪 ID |
-| `pixel-wasm` | `Session` 门面：渲染、编辑、导出、查询 API（浏览器调用） |
+| `pixel-desktop` | Tauri v2 桌面/Android 壳：加载 `src/web`、原生文件对话框与原子保存、Android SAF content URI JNI 桥、CSP/capability 最小化；独立 `check:desktop` |
+| `pixel-wasm` | `Session` 门面：渲染、编辑、导出、查询 API（浏览器与桌面/Android WebView 共用） |
 | `pixel-cli` | CLI 工具/测试入口（与 core 同源） |
 
 ## Web 壳模块（`src/web`）
@@ -45,9 +46,10 @@ IO/存储层（pixel-io + Web storage/sync）
 | `input.js` | 指针/滚轮/键盘手势、平移缩放、笔/触控仲裁、快捷键 |
 | `persistence.js` / `storage.js` / `docs.js` / `zip.js` | 自动保存/导入导出/快照恢复/草稿；IndexedDB；多标签文档；ZIP |
 | `author.js` | 作者档案、可见署名、导出元数据与追踪 ID/台账 |
+| `desktop.js` | Tauri 壳桥接：拦截文件选择、原生打开/保存命令、Android base64 JSON 保存回退、窗口标题同步；浏览器保持下载 fallback |
 | `commands.js` | 壳层命令注册表、快捷键绑定、命令面板 |
 | `modal.js` | 对话框焦点/Esc 管理 |
-| `sw.js` | Service Worker：预缓存壳资产、network-first、版本清理 |
+| `sw.js` | Service Worker（仅浏览器/PWA）：预缓存壳资产、network-first、版本清理；桌面/Android 不注册 |
 
 ## 数据模型与不变量
 
@@ -110,8 +112,8 @@ Cel: id, layer, frame, offset(x,y), image, linkGroup(Option)
 ## 存储、恢复与同步
 
 - `.pxproj` 是 ZIP（`manifest.json` + `palette.json` + Cel PNG + 未知资源）；解析/写入在 `pixel-io`；临时文件 + 原子替换 + 失败回滚。
-- Web IndexedDB `pixeltool`（DB v5）：`projects`（工程字节）、`projectMeta`（首页元数据/缩略图投影，未知字段保留）、`snapshots`（3 槽恢复快照）、`themes`（自定义主题）、`themeAssets`（背景 Blob）。
-- 本地偏好走 `prefs.js`/localStorage；同步凭据/状态、追踪台账、作者档案只存本机；`pixeltool` 前缀是保持旧数据兼容的内部标识。
+- 每个浏览器 origin 或桌面/Android 壳 WebView 数据目录各自拥有 IndexedDB `pixeltool`（DB v5）：`projects`（工程字节）、`projectMeta`（首页元数据/缩略图投影，未知字段保留）、`snapshots`（3 槽恢复快照）、`themes`（自定义主题）、`themeAssets`（背景 Blob）；壳/浏览器/设备之间不共享。
+- 本地偏好走 `prefs.js`/localStorage（每个壳/origin 独立）；同步凭据/状态、追踪台账、作者档案只存当前壳/浏览器本机；`pixeltool` 前缀是保持旧数据兼容的内部标识。
 - 自动保存约 1s 节流、保存队列串行、保存代际守卫防止旧写覆盖；页面隐藏/关闭写草稿；切换/关闭标签前保存。
 - 多标签最多 6 个 Session；同记录并发保存由 revision 检测并另存冲突副本。
 - 同步 provider 在 `src/web/sync/`：Gitee Contents API（`projects/<projectId>.pxproj`，单工程 2 MiB，自动推送/拉取、云端列表/导入、冲突副本、竞态取消）；详见 [DATA-AND-SYNC.md](DATA-AND-SYNC.md)。
@@ -120,9 +122,17 @@ Cel: id, layer, frame, offset(x,y), image, linkGroup(Option)
 
 - 布局单一来源：`layout.js` 输出 `data-layout=desktop|narrow`、`data-rail=left|right`、`data-hand=right|left`；CSS 只负责落样式；切换派发 `layoutchange`。
 - 浮层定位统一 `placeBeside`（左右翻转、topbar/视口 clamp）；左手模式翻转工具/颜色/更多浮层，不镜像文字与语义图标。
-- 主题：`tokens.css` 是令牌值唯一来源；`themechange` 失效画布缓存（棋盘/颜色）并重绘；首屏内联脚本读缓存防闪；主题/背景不改工程/不进撤销/不影响导出。
+- 主题：`tokens.css` 是令牌值唯一来源；`themechange` 失效画布缓存（棋盘/颜色）并重绘；首屏 `theme-boot.js` 读缓存防闪；主题/背景不改工程/不进撤销/不影响导出。
 - 输入：`input.js` 管理指针捕获、笔优先/手掌忽略、双指捏合/平移、长按取色、失焦复位；抬笔提交单独事务。
 - UI 分层：token → primitive → component → screen，依赖单向；`check:ui-doc`/`check:ui-raw` 守门。详见 [UI-SYSTEM.md](UI-SYSTEM.md)。
+
+## 桌面壳（Tauri v2）
+
+- `pixel-desktop` 以 `frontendDist` 加载 `src/web`，仍通过 WASM 运行 core；不开放 `fs` 插件或任意路径能力，只暴露两个自定义命令：`desktop_open_file(kind)`（原生打开，`[u32 文件名长度][UTF-8 文件名][字节]` 原始帧，空响应=取消，读取上限 288 MiB 且仅普通文件）与 `desktop_save_file`（原始二进制 body + URL 编码 `x-filename` 头，原生保存对话框 + `pixel_io::write_atomic` 原子写盘，Rust 侧清洗文件名/补扩展名/防静默覆盖）。
+- `src/web/desktop.js` 仅在 `window.__TAURI__` 存在时启用：拦截 `<input type=file>` 点击并用 `DataTransfer` 回填 `File`，所有保存/导出走 `saveBytes`；浏览器 fallback 保持下载。桌面不注册 Service Worker，`document.title` 经 `core:window:allow-set-title` 同步到原生标题（含 `BUILD`）。
+- CSP：`script-src 'self' 'wasm-unsafe-eval'`（首屏主题脚本外置 `theme-boot.js`，无 `unsafe-inline`）、`object-src 'none'`、`connect-src` 允许 `ipc: http://ipc.localhost` 与 Gitee；capability 只含 `core:default` + 标题权限。桌面 origin 与浏览器不同源，工程库/偏好/同步凭据不共享，迁移用 `.pxproj`。
+- Android 走同一 crate：dialog 插件返回 `content://` URI，由 `src/android.rs` 通过 JNI 在独立线程用 Android ContentResolver 读写（16 KiB 分块、288 MiB 上限、清理 JNI 异常、传播 close/flush 错误）；Android IPC 无原始请求 body，`desktop_save_file` 兼容 `{ filename, data: base64 }` JSON，打开响应仍走原始帧并由 JS 兼容 ArrayBuffer/数组；content URI 仍只来自系统文件选择器。
+- `check:desktop:static` 在默认 `check` 中校验配置/CSP/权限/桥接；`check:desktop` 另跑桌面 crate clippy 与单测（`check:rust` 排除 `pixel-desktop`，普通机器无需 WebKit/GTK 开发库）。`build:desktop` 产出桌面安装包，`build:android` 产物经 `package-android.mjs` 归入同一 release bundle；`release.yml` 用 secrets 中的 keystore 签名 Android APK。
 
 ## 架构禁区
 

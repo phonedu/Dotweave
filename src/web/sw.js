@@ -3,11 +3,13 @@
 // Network-first: a rebuild always reaches an online client, and the cache is
 // only used when the network fails. Cache-first was tried and it left open tabs
 // running stale code after every deploy. Bump CACHE when shipping changes.
-const CACHE = 'pixeltool-v81';
+const CACHE = 'pixeltool-v82';
 
 const ASSETS = [
   './',
   './index.html',
+  './theme-boot.js',
+  './desktop.js',
   './tokens.css',
   './base.css',
   './components.css',

@@ -13,8 +13,10 @@ use crate::error::PxprojError;
 
 /// Current manifest schema version written by this build.
 ///
-/// The public baseline is schema version 10. Older development schemas are
-/// rejected explicitly; this build never migrates or guesses them.
+/// The public baseline is schema version 10, frozen for the 0.1.0 release.
+/// Older development schemas (v1–v9) and future versions are rejected
+/// explicitly; any future schema bump requires a real migration plus old-file
+/// tests.
 pub const SCHEMA_VERSION: u32 = 10;
 /// Canonical color-mode string (only supports `rgba8`).
 pub const COLOR_MODE_RGBA8: &str = "rgba8";

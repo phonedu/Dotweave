@@ -16,6 +16,7 @@ import {
 import { $ } from './dom.js';
 import * as store from './storage.js';
 import { storeZip } from './zip.js';
+import { saveBytes } from './desktop.js';
 import {
   activeDoc,
   activateDoc,
@@ -761,15 +762,7 @@ export async function openBytes(
 }
 
 function download(bytes, filename, type) {
-  const blob = new Blob([bytes], { type });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1500);
+  return saveBytes(bytes, filename, type);
 }
 
 function isPngBytes(bytes) {
@@ -1500,7 +1493,7 @@ function showLossDialog(kind, { withScale = false, allowSkip = false } = {}) {
   });
 }
 
-export function exportProject() {
+export async function exportProject() {
   if (!state.session) return;
   // Android's document picker will not hand back an unknown ".pxproj" MIME
   // (tapping the file returns nothing), but it does return ".zip". Export the
@@ -1508,8 +1501,12 @@ export function exportProject() {
   // suffix and restores the project name.
   const android = /Android/i.test(navigator.userAgent);
   const name = android ? `${currentName()}.pxproj.zip` : `${currentName()}.pxproj`;
-  download(state.session.to_bytes(), name, 'application/octet-stream');
-  toast(android ? '已导出工程（.pxproj.zip）' : '已导出 .pxproj');
+  try {
+    if (!(await download(state.session.to_bytes(), name, 'application/octet-stream'))) return;
+    toast(android ? '已导出工程（.pxproj.zip）' : '已导出 .pxproj');
+  } catch (e) {
+    toast(`导出失败：${e.message || e}`);
+  }
 }
 
 const EXPORT_PREFS_KEY = PREF_KEYS.exportPrefs;
@@ -1803,7 +1800,7 @@ export async function runExport() {
     if (format === 'png') {
       const bytes = state.session.export_png_ex(ui.frame, scale, background);
       exportedFile = `${base}@${scale}x.png`;
-      download(bytes, exportedFile, 'image/png');
+      if (!(await download(bytes, exportedFile, 'image/png'))) return;
       toast(`已导出 PNG（${scale}×）`);
     } else if (format === 'gif' || format === 'apng') {
       const options = {
@@ -1817,7 +1814,7 @@ export async function runExport() {
         : state.session.export_animation_apng(JSON.stringify(options));
       const ext = format === 'gif' ? 'gif' : 'apng';
       exportedFile = `${base}.${ext}`;
-      download(bytes, exportedFile, format === 'gif' ? 'image/gif' : 'image/apng');
+      if (!(await download(bytes, exportedFile, format === 'gif' ? 'image/gif' : 'image/apng'))) return;
       toast(format === 'gif'
         ? '已导出 GIF（半透明/超过 256 色可能降级）'
         : '已导出 APNG');
@@ -1833,9 +1830,17 @@ export async function runExport() {
       const png = state.session.export_sprite_sheet_png(JSON.stringify(options));
       const json = state.session.export_sprite_sheet_json(JSON.stringify(options));
       exportedFile = `${base}.png`;
-      download(png, exportedFile, 'image/png');
-      download(json, `${base}.json`, 'application/json');
-      toast('已导出精灵表 PNG + JSON');
+      if (!(await download(png, exportedFile, 'image/png'))) return;
+      let jsonSaved = false;
+      let jsonError = null;
+      try {
+        jsonSaved = await download(json, `${base}.json`, 'application/json');
+      } catch (e) {
+        jsonError = e;
+      }
+      if (jsonSaved) toast('已导出精灵表 PNG + JSON');
+      else if (jsonError) toast(`PNG 已导出，JSON 保存失败：${jsonError.message || jsonError}`);
+      else toast('已导出精灵表 PNG；未保存 JSON');
     }
     if (traceOn) {
       appendTraceEntry({
@@ -1903,8 +1908,12 @@ export async function backupAllProjects() {
     }, null, 2)),
   });
   const stamp = new Date().toISOString().slice(0, 10);
-  download(storeZip(entries), `pixelapp-backup-${stamp}.zip`, 'application/zip');
-  toast(`已备份 ${manifest.length} 个工程`);
+  try {
+    if (!(await download(storeZip(entries), `pixelapp-backup-${stamp}.zip`, 'application/zip'))) return;
+    toast(`已备份 ${manifest.length} 个工程`);
+  } catch (e) {
+    toast(`备份失败：${e.message || e}`);
+  }
 }
 
 /** Import a PNG as a new layer above the selected row. */

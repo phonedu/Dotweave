@@ -18,6 +18,15 @@ npm run build:web     # wasm-pack → src/web/pkg（gitignored）
 npm run check         # 文档/隐私/公开面/UI/命令/同步/Rust 全部门禁
 npm run test:e2e      # 会先 build:web，再跑无头浏览器验收
 npm run check:full
+
+# 桌面壳与安装包（Windows 需 WebView2，Linux 需 webkit2gtk/GTK 开发库）
+npm run check:desktop
+npm run build:desktop
+# Android 需 ANDROID_KEYSTORE_PATH/ANDROID_KEY_PASSWORD/ANDROID_KEY_ALIAS 与 Android SDK/NDK
+npm run build:android
+npm run release:collect
+npm run release:notes
+npm run release:verify
 ```
 
 `src/web/pkg` 由 wasm-pack 生成，不入库；静态托管即可运行，无服务端逻辑。
@@ -27,9 +36,10 @@ npm run check:full
 1. `npm run check:full` 全绿。
 2. 改过壳文件 → `BUILD` 与 `CACHE` 同时递增；`npm run check:web` 确认 manifest/图标/SW 资产一致。
 3. 人工视口：1280×800、844×390、390×844；离线冷启动；保存→刷新恢复；导出→导入往返。
-4. 改过格式 → 用当前版本文件做一次往返，确认旧开发版明确拒绝；并更新 `docs/FORMAT.md`。
+4. 改过格式 → 用当前版本文件做一次往返，确认确定性字节与旧开发版明确拒绝；并更新 `docs/FORMAT.md`。
 5. 公开面检查：无个人路径/设备型号/令牌/内部流程词；`gitleaks` 或等价工具扫历史；依赖许可更新 `THIRD_PARTY.md`。
-6. 更新 `CHANGELOG.md` 与版本/发布说明；提交与 tag 仅在维护者决定发布时创建。
+6. 更新 `CHANGELOG.md` 与 `docs/release-notes/v<version>.md`（三段）；提交与 tag 仅在维护者决定发布时创建。
+7. 发布构建：`npm run build:desktop` → `npm run release:collect` → `npm run release:notes` → `npm run release:verify`，确认安装/卸载与校验和。
 
 ## 托管要求
 
@@ -49,7 +59,9 @@ npm run check:full
 
 ## 格式兼容与回滚
 
-- 工程格式带 `schemaVersion`；当前公开基线为 v10，读取只接受 v10，旧开发版 v1–v9 明确拒绝。格式冻结前旧开发版不做兼容；当前版本内导出→导入无损。
-- 升级前先导出 `.pxproj`；回滚代码不会回滚浏览器数据，必要时用导出备份重建。
+- 工程格式带 `schemaVersion`；当前公开基线 v10 已随 0.1.0 冻结，读取只接受 v10，旧开发版 v1–v9 永久拒绝。当前版本内导出→导入无损且字节确定；未来升版必须提供迁移与 v10 旧工程打开测试。
+- 升级前先导出 `.pxproj`；回滚代码不会回滚本机应用数据（浏览器/桌面/Android 各自数据目录），必要时用导出备份重建。
 - 回滚发布：部署上一构建并递增 `CACHE`；跨 schema 回滚可能被旧构建拒绝新文件。
-- 桌面壳/安装包目前未交付；未来打包需单独增加签名、产物与检查单，不改变本仓库的 Apache-2.0 许可与 DCO 约定。
+- 桌面壳与安装包：Tauri v2 `pixel-desktop` 加载现有 Web 与 WASM core；Windows 出未签名 NSIS 安装包（currentUser，内嵌 WebView2 bootstrapper），Linux x64 出 `.deb` 与 `.AppImage`（需 WebKitGTK 4.1/GTK3，AppImage 需 `chmod +x`），Android 出 arm64 自签 APK（keystore/口令只放仓外与 CI secrets，不上架、无自动更新）；未做代码签名、应用商店、自动更新、文件关联/托盘/多窗口与 iOS 安装包。
+- Android 签名：本地设置 `ANDROID_KEYSTORE_PATH`、`ANDROID_KEY_PASSWORD`、`ANDROID_KEY_ALIAS`（或 `gen/android/keystore.properties`，已 gitignore）；CI 使用 secrets `ANDROID_KEY_BASE64`、`ANDROID_KEY_PASSWORD`（secret 解码到 `$RUNNER_TEMP`）。丢失 keystore 将无法覆盖升级已安装应用。
+- 发布流水线：`.github/workflows/release.yml` 在 `v*` tag 构建 Windows/Linux/Android 产物，`release-artifacts.mjs` 生成/校验 `SHA256SUMS`，`release-notes.mjs` 校验并输出 `docs/release-notes/v<version>.md`（固定三段：变更 / 安装 / 已知限制），随后用 `gh release create/upload` 发布。

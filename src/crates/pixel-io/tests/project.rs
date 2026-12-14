@@ -693,6 +693,35 @@ fn cel_image_path_traversal_is_rejected() {
 }
 
 #[test]
+fn non_canonical_palette_entry_is_rejected() {
+    let m = valid_manifest().replace(
+        r#""palette":"palette.json""#,
+        r#""palette":"meta/palette.json""#,
+    );
+    let data = zip_with(&m, Some(PALETTE_OK), None);
+    assert_invalid_argument_with(&data, "non-canonical palette", "must be palette.json");
+}
+
+#[test]
+fn non_canonical_cel_image_path_is_rejected() {
+    let cel = r#"{"id":"C0","layer":"L1","frame":"F0","offset":[0,0],"image":"cels/other.png"}"#;
+    let m = manifest_json(
+        pixel_io::manifest::SCHEMA_VERSION,
+        "rgba8",
+        CANVAS_4,
+        LAYER_L1,
+        FRAME_F0,
+        cel,
+    );
+    let data = zip_with(
+        &m,
+        Some(PALETTE_OK),
+        Some(("cels/other.png", &valid_cel_png())),
+    );
+    assert_invalid_argument_with(&data, "non-canonical cel path", "must be cels/L1_0.png");
+}
+
+#[test]
 fn palette_entry_path_traversal_is_rejected() {
     let m = valid_manifest().replace(
         r#""palette":"palette.json""#,
@@ -1505,11 +1534,11 @@ fn cels_without_optional_fields_load_with_defaults() {
 #[test]
 fn linked_cels_share_one_zip_entry() {
     // The JSON uses one image path for both cels; the ZIP has that entry once.
-    let m = linked_manifest("cels/link_K1.png", "cels/link_K1.png", LAYER_L1);
+    let m = linked_manifest("cels/links/K1.png", "cels/links/K1.png", LAYER_L1);
     let data = zip_with(
         &m,
         Some(PALETTE_OK),
-        Some(("cels/link_K1.png", &valid_cel_png())),
+        Some(("cels/links/K1.png", &valid_cel_png())),
     );
     let doc = from_bytes(&data).unwrap();
     assert!(doc.cel("L1", "F0").unwrap().link_group().is_some());
@@ -1538,15 +1567,15 @@ fn linked_cels_share_one_zip_entry() {
 
 #[test]
 fn link_group_with_mismatched_or_missing_images_is_rejected() {
-    let mismatched = linked_manifest("cels/link_K1.png", "cels/other.png", LAYER_L1);
+    let mismatched = linked_manifest("cels/links/K1.png", "cels/links/K2.png", LAYER_L1);
     let data = zip_with(
         &mismatched,
         Some(PALETTE_OK),
-        Some(("cels/link_K1.png", &valid_cel_png())),
+        Some(("cels/links/K1.png", &valid_cel_png())),
     );
-    assert_invalid_argument_with(&data, "mismatched links", "one image entry");
+    assert_invalid_argument_with(&data, "mismatched links", "must be cels/links/K1.png");
 
-    let missing = linked_manifest("cels/link_K1.png", "cels/link_K1.png", LAYER_L1);
+    let missing = linked_manifest("cels/links/K1.png", "cels/links/K1.png", LAYER_L1);
     let data = zip_with(&missing, Some(PALETTE_OK), None);
     assert!(matches!(from_bytes(&data), Err(PxprojError::IO(_))));
 }
@@ -1555,14 +1584,14 @@ fn link_group_with_mismatched_or_missing_images_is_rejected() {
 fn link_group_across_layers_is_rejected() {
     let l2 = r#"{"id":"L2","name":"Other","visible":true,"locked":false,"opacity":255}"#;
     let layers = format!("{LAYER_L1},{l2}");
-    let cels = r#"{"id":"C0","layer":"L1","frame":"F0","offset":[0,0],"image":"cels/link_K1.png","linkGroup":"K1"},{"id":"C1","layer":"L2","frame":"F1","offset":[0,0],"image":"cels/link_K1.png","linkGroup":"K1"}"#;
+    let cels = r#"{"id":"C0","layer":"L1","frame":"F0","offset":[0,0],"image":"cels/links/K1.png","linkGroup":"K1"},{"id":"C1","layer":"L2","frame":"F1","offset":[0,0],"image":"cels/links/K1.png","linkGroup":"K1"}"#;
     let m = format!(
         r#"{{"schemaVersion":10,"name":"hero","canvas":{CANVAS_4},"colorMode":"rgba8","layers":[{layers}],"frames":[{FRAME_F0},{FRAME_F1}],"cels":[{cels}],"palette":"palette.json"}}"#
     );
     let data = zip_with(
         &m,
         Some(PALETTE_OK),
-        Some(("cels/link_K1.png", &valid_cel_png())),
+        Some(("cels/links/K1.png", &valid_cel_png())),
     );
     assert_invalid_argument_with(&data, "cross-layer link", "share one layer");
 }

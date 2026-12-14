@@ -6,6 +6,7 @@
 
 import init from './pkg/pixel_wasm.js';
 import { initModalFocus } from './modal.js';
+import { initDesktop, isDesktop, saveBytes } from './desktop.js';
 import { handSide, initLayout, layoutMode, placeBeside, setHand } from './layout.js';
 import { applyTheme, customIdOf, initTheme, isCustomMode, previewTheme, resolvedTheme, themeMode } from './theme.js';
 import { PREF_KEYS, getJSON, setJSON } from './prefs.js';
@@ -1728,21 +1729,13 @@ function exportThemeDraft() {
     if (asset) strippedDraft = true;
     else strippedMissing = true;
   }
-  const blob = new Blob([serializeTheme(theme)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = themeFileName(theme.name);
-  link.rel = 'noopener';
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
   const notes = [];
   if (storedBackground) notes.push('背景图只带本机引用，换设备需重新选择');
   if (strippedDraft) notes.push('未保存的背景图不会写入主题 JSON');
   if (strippedMissing) notes.push('背景图不在本机，导出已省略');
-  if (notes.length) toast(notes.join('；'));
+  void saveBytes(serializeTheme(theme), themeFileName(theme.name), 'application/json')
+    .then((saved) => { if (saved && notes.length) toast(notes.join('；')); })
+    .catch((e) => toast(`导出失败：${e.message || e}`));
 }
 
 async function importThemeFile(file) {
@@ -1856,19 +1849,10 @@ function exportTraceLedgerFile() {
     toast('追踪台账是空的');
     return;
   }
-  const blob = new Blob([JSON.stringify({ version: 1, exportedAt: Date.now(), entries }, null, 2)], {
-    type: 'application/json',
-  });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = `pixelapp-trace-ledger-${new Date().toISOString().slice(0, 10)}.json`;
-  link.rel = 'noopener';
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-  toast(`已导出 ${entries.length} 条追踪记录`);
+  const body = JSON.stringify({ version: 1, exportedAt: Date.now(), entries }, null, 2);
+  void saveBytes(body, `pixelapp-trace-ledger-${new Date().toISOString().slice(0, 10)}.json`, 'application/json')
+    .then((saved) => { if (saved) toast(`已导出 ${entries.length} 条追踪记录`); })
+    .catch((e) => toast(`导出失败：${e.message || e}`));
 }
 
 function clearTraceLedgerFlow(button) {
@@ -2770,12 +2754,8 @@ function wire() {
         : `${String(r).padStart(3)} ${String(g).padStart(3)} ${String(b).padStart(3)}`;
       lines.push(`${channels}	${colors[index].slice(0, 7)}`);
     }
-    const blob = new Blob([`${lines.join('\n')}\n`], { type: 'text/plain' });
-    const link = document.createElement('a');
-    link.href = URL.createObjectURL(blob);
-    link.download = 'pixeltool.gpl';
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    void saveBytes(`${lines.join('\n')}\n`, 'pixeltool.gpl', 'text/plain')
+      .catch((e) => toast(`导出失败：${e.message || e}`));
   }
 
   $('#palette-add').addEventListener('click', addSwatch);
@@ -3809,6 +3789,7 @@ if (DEBUG) {
 }
 
 async function boot() {
+  initDesktop();
   await init();
   initSync();
   setStatusListener(updateSyncSettings);
@@ -3898,7 +3879,7 @@ async function boot() {
     }
   }
 
-  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  if (!isDesktop() && 'serviceWorker' in navigator && location.protocol.startsWith('http')) {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
   }
   if (navigator.storage && navigator.storage.persist) {

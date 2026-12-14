@@ -1,0 +1,111 @@
+#!/usr/bin/env node
+// Static checks for the Tauri desktop shell wiring.
+//
+// This static half runs inside `npm run check`: it needs only Node and guards
+// the configuration, capability, CSP and web bridge invariants on every
+// platform. The cargo compile/clippy/test half needs WebView2 on Windows or
+// webkit2gtk/GTK dev packages on Linux and lives in `npm run check:desktop`.
+import { readFileSync, existsSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const errors = [];
+const read = (rel) => readFileSync(path.join(root, rel), "utf8");
+
+const required = [
+  "src/crates/pixel-desktop/Cargo.toml",
+  "src/crates/pixel-desktop/build.rs",
+  "src/crates/pixel-desktop/tauri.conf.json",
+  "src/crates/pixel-desktop/capabilities/default.json",
+  "src/crates/pixel-desktop/src/main.rs",
+  "src/crates/pixel-desktop/src/lib.rs",
+  "src/web/desktop.js",
+  "src/web/theme-boot.js",
+];
+for (const rel of required) {
+  if (!existsSync(path.join(root, rel))) errors.push(`missing ${rel}`);
+}
+
+if (!errors.length) {
+  const conf = JSON.parse(read("src/crates/pixel-desktop/tauri.conf.json"));
+  const cratePath = path.join(root, "src/crates/pixel-desktop");
+  const dist = path.resolve(cratePath, conf.build?.frontendDist ?? "");
+  if (dist !== path.join(root, "src/web")) {
+    errors.push(`frontendDist must resolve to src/web (got ${conf.build?.frontendDist})`);
+  }
+  if (conf.app?.withGlobalTauri !== true) errors.push("withGlobalTauri must be true");
+  const csp = conf.app?.security?.csp ?? "";
+  if (!csp.includes("'wasm-unsafe-eval'")) errors.push("CSP must allow 'wasm-unsafe-eval'");
+  if (/script-src[^;]*'unsafe-inline'/.test(csp)) errors.push("CSP script-src must not allow 'unsafe-inline'");
+  if (!/script-src[^;]*'self'/.test(csp)) errors.push("CSP script-src must allow 'self'");
+  if (!/object-src 'none'/.test(csp)) errors.push("CSP must set object-src 'none'");
+  if (!/connect-src[^;]*ipc:/.test(csp) || !/connect-src[^;]*http:\/\/ipc\.localhost/.test(csp)) {
+    errors.push("CSP connect-src must allow Tauri IPC (ipc: http://ipc.localhost)");
+  }
+  if (conf.bundle?.active !== true) errors.push("bundle.active must be true");
+
+  const caps = JSON.parse(read("src/crates/pixel-desktop/capabilities/default.json"));
+  const perms = caps.permissions ?? [];
+  for (const perm of perms) {
+    if (typeof perm !== "string") continue;
+    if (/^(fs|dialog):/.test(perm) || perm.includes("fs:")) {
+      errors.push(`capability must not expose filesystem/dialog plugin paths: ${perm}`);
+    }
+  }
+  if (!perms.includes("core:default")) errors.push("capability must include core:default");
+  if (!perms.includes("core:window:allow-set-title")) errors.push("capability must allow title sync");
+  const label = conf.app?.windows?.[0]?.label;
+  if (!label || !(caps.windows ?? []).includes(label)) {
+    errors.push(`capability windows must include the configured window label (${label})`);
+  }
+
+  const cargo = read("src/crates/pixel-desktop/Cargo.toml");
+  if (/tauri-plugin-fs/.test(cargo)) errors.push("desktop shell must not depend on tauri-plugin-fs");
+  if (!/tauri-plugin-dialog/.test(cargo)) errors.push("desktop shell must use the native dialog plugin");
+
+  const lib = read("src/crates/pixel-desktop/src/lib.rs");
+  const commands = [...lib.matchAll(/#\[tauri::command\][\s\S]*?fn\s+(\w+)/g)].map((m) => m[1]);
+  const expected = ["desktop_open_file", "desktop_save_file"];
+  if (commands.join(",") !== expected.join(",")) {
+    errors.push(`custom commands must be exactly ${expected.join(", ")} (got ${commands.join(", ") || "none"})`);
+  }
+  if (!lib.includes("pixel_io::write_atomic")) errors.push("desktop save command must use pixel_io::write_atomic");
+  if (!lib.includes("MAX_ARCHIVE_BYTES")) errors.push("desktop open command must enforce the project size cap");
+
+  const bridge = read("src/web/desktop.js");
+  const invokes = [...new Set([...bridge.matchAll(/invoke\('([^']+)'/g)].map((m) => m[1]))].sort();
+  if (invokes.join(",") !== "desktop_open_file,desktop_save_file") {
+    errors.push(`web bridge must invoke only the two desktop commands (got ${invokes.join(", ") || "none"})`);
+  }
+  for (const cmd of expected) {
+    if (!bridge.includes(`'${cmd}'`)) errors.push(`web bridge missing ${cmd}`);
+  }
+
+  const app = read("src/web/app.js");
+  if (!app.includes("initDesktop()")) errors.push("app.js must call initDesktop()");
+  if (!app.includes("!isDesktop() && 'serviceWorker' in navigator")) {
+    errors.push("app.js must skip Service Worker registration in the desktop shell");
+  }
+  const index = read("src/web/index.html");
+  if (!index.includes('<script src="./theme-boot.js"></script>')) {
+    errors.push("index.html must load the external theme boot script");
+  }
+  if (/<script(?![^>]*\bsrc=)[^>]*>[\s\S]*?<\/script>/.test(index)) {
+    errors.push("index.html must not contain inline scripts under the desktop CSP");
+  }
+  const sw = read("src/web/sw.js");
+  for (const asset of ["./desktop.js", "./theme-boot.js"]) {
+    if (!sw.includes(`'${asset}'`)) errors.push(`sw.js ASSETS missing ${asset}`);
+  }
+  const state = read("src/web/state.js");
+  const build = /export const BUILD = '([^']+)'/.exec(state)?.[1];
+  const title = conf.app?.windows?.[0]?.title ?? "";
+  if (!build || !title.includes(build)) errors.push(`window title must include BUILD ${build} (got ${title})`);
+}
+
+if (errors.length) {
+  for (const error of errors) console.error(`desktop: ${error}`);
+  process.exit(1);
+}
+console.log("desktop static checks ok");

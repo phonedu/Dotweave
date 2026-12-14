@@ -138,6 +138,20 @@ fn bytes_round_trip_is_lossless_twice() {
 }
 
 #[test]
+fn frozen_v10_bytes_are_deterministic_across_reopen() {
+    let original = rich_document();
+    let first = to_bytes(&original).unwrap();
+    let second = to_bytes(&original).unwrap();
+    assert_eq!(
+        first, second,
+        "same document must serialize to identical bytes"
+    );
+    let reopened = from_bytes(&first).unwrap();
+    let resaved = to_bytes(&reopened).unwrap();
+    assert_eq!(first, resaved, "reopen/resave must be byte-stable");
+}
+
+#[test]
 fn file_round_trip_is_lossless() {
     let dir = temp_dir();
     let path = dir.join("hero.pxproj");

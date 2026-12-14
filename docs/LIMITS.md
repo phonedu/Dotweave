@@ -4,10 +4,13 @@
 
 ## 平台与交付
 
-- 当前交付形态是静态托管的 **Web/PWA**；没有桌面安装包、应用商店包或自动更新。
-- 离线/PWA 安装需要 HTTPS 或 localhost；局域网 `http://` 可用于开发但不支持离线壳。
-- Android/iPad 的下载目录与文件选择器由系统决定；Android 导出工程为 `.pxproj.zip` 兜底。
-- iPad 性能未单独实测；实体 Linux 桌面未单独验收。已实测平台为 Windows Chromium、中端 Android 真机与 WSL Ubuntu Chrome（软件合成/headless）。
+- 交付形态：静态托管 **Web/PWA** + Windows x64 未签名 NSIS 安装包 + Linux x64 deb/AppImage（未签名）+ Android arm64 自签 APK；无应用商店包、自动安装更新、文件关联、托盘或多窗口；iOS 仅 PWA。
+- Windows SmartScreen 可能警告、Windows 11 Smart App Control 可能拦截未签名安装包；Linux 需 `libwebkit2gtk-4.1-0`/GTK3，AppImage 需 `chmod +x`。
+- 桌面壳/Android 壳与浏览器 PWA 使用各自 origin/数据目录：本地工程库、主题/偏好和同步凭据互不共享，首次使用需用 `.pxproj` 迁移。
+- Android APK 仅 arm64（aarch64），自签 keystore 签名（APK Signature Scheme v2，minSdk 24/Android 7.0+）：必须用同一 keystore 才能覆盖升级，不上架、无自动更新；卸载或清除应用数据会丢本机工程。
+- 浏览器/PWA 离线安装需要 HTTPS 或 localhost；局域网 `http://` 可用于开发但不支持离线壳。桌面/Android 壳资源随安装包内置，不使用 Service Worker。
+- Android/iPad 的下载目录与文件选择器由系统决定；Android 导出工程为 `.pxproj.zip` 兜底；桌面壳自动补扩展名时若候选已存在会拒绝覆盖。
+- iPad 性能未单独实测；实体 Linux 桌面未单独验收；Linux 桌面壳仅在 WSL Ubuntu Xfce 做过启动/窗口检查，WSLg 软件合成不作为帧率依据。已实测平台为 Windows Chromium、中端 Android 真机与 WSL Ubuntu Chrome/Xfce。
 
 ## 文档与资源上限
 
@@ -29,12 +32,12 @@
 
 ## 存储与同步
 
-- 本机数据在浏览器 IndexedDB；清站点数据/换设备会丢，唯一完整备份是 `.pxproj`。
+- 本机数据在当前浏览器或桌面/Android 壳的 IndexedDB，三者互不共享；清站点数据、清除应用数据、卸载或换设备会丢，唯一完整备份是 `.pxproj`。
 - 恢复快照最近 3 槽、>8 MiB 不存；自动保存约 1s 窗口，硬杀/断电可能丢最后一次手势。
 - 最多同时打开 6 个文档标签，每标签常驻 Session/撤销栈；后台标签不自动保存/同步。
 - 历史撤销默认 100 步 / 64 MB；超限丢弃最旧。部分大范围操作（全画布、多帧整平/画布变换）的逆操作可能占较多历史内存。
 - Gitee 同步只覆盖当前工程、单工程 ≤2 MiB、仅应用打开时运行；凭据存 localStorage 无加密；冲突不自动合并。
-- 旧工程格式在 1.0/公开格式冻结前可能被明确拒绝，不保证跨开发版本兼容；当前版本内 `.pxproj` 导出→导入无损。
+- `.pxproj` 公开格式冻结在 v10（0.1.0 基线）：读取只接受 v10，旧开发版 v1–v9 明确拒绝；未来升版必须提供迁移与旧工程打开测试。当前版本内导出→导入无损且字节确定。
 
 ## 导出与溯源
 

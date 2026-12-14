@@ -45,11 +45,11 @@ cargo fmt --all -- --check
 
 ## 目录与职责
 
-- `src/crates/`：Rust core、渲染、格式、工具与 wasm 门面。详见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。
+- `src/crates/`：Rust core、渲染、格式、工具、wasm 门面与 `pixel-desktop`（Tauri v2 桌面壳）。详见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。
 - `src/web/`：原生 ES module Web/PWA 壳。新增模块要加入 `sw.js` 的 `ASSETS`，并通过 `check:web`。
 - `docs/`：公开用户与开发文档。行为/格式/UI/门禁变化时同一提交更新对应文档（见 [docs/README.md](docs/README.md)）。
 - `scripts/`：门禁、验收与本地服务。不要引入依赖真实作品数据的 fixture。
-- 生成物 `src/web/pkg/`、`target/`、`node_modules/` 不入库。
+- 生成物 `src/web/pkg/`、`target/`、`node_modules/`、`dist/` 不入库。
 
 ## 如何继续开发
 
@@ -73,6 +73,7 @@ cargo fmt --all -- --check
 2. 修复类改动尽量附测试或浏览器验收步骤；新增行为补 `scripts/e2e.mjs` 断言或 Rust 测试。
 3. 提交信息写清“改了什么、为什么”；每个提交使用 DCO 签名：`git commit -s`（`Signed-off-by: Name <email>`）。
 4. 不要求 CLA；提交贡献即表示按仓库 Apache-2.0 许可授权。
+5. 桌面壳/Android 打包改动跑 `npm run check:desktop`；Android 需要 `ANDROID_KEYSTORE_PATH`/`ANDROID_KEY_PASSWORD`/`ANDROID_KEY_ALIAS` 本地签名环境（keystore 不入库）；发布前按 [docs/RELEASING.md](docs/RELEASING.md) 生成并校验 `SHA256SUMS` 与三段发布说明。
 5. 开 PR 前在本地跑 `npm run check:full`；评审会关注数据安全、格式兼容、UI 令牌边界与测试覆盖。
 
 ## 安全与问题报告

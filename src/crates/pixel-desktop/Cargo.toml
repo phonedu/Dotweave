@@ -1,0 +1,26 @@
+[package]
+name = "pixel-desktop"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Desktop shell for Dotweave (Tauri v2)"
+
+[lib]
+name = "pixel_desktop_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+serde = { workspace = true }
+base64 = "0.22"
+pixel-io = { path = "../pixel-io" }
+
+[target.'cfg(target_os = "android")'.dependencies]
+jni = "0.21"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"

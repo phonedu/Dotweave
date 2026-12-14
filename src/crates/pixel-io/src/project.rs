@@ -300,6 +300,12 @@ fn from_bytes_with_budget(data: &[u8], decoded_limit: u64) -> Result<Document> {
     let manifest_extras = capture_unknown_fields(&captured_value, &manifest_typed)?;
 
     validate_entry_name(&manifest.palette)?;
+    if manifest.palette != PALETTE_ENTRY {
+        return Err(PxprojError::invalid_argument(format!(
+            "manifest palette entry must be {PALETTE_ENTRY}, got {}",
+            manifest.palette
+        )));
+    }
     let palette_bytes = budget.read(&mut archive, &manifest.palette, MAX_PALETTE_BYTES, || {
         PxprojError::invalid_argument(format!("palette entry {} missing", manifest.palette))
     })?;
@@ -438,6 +444,33 @@ fn from_bytes_with_budget(data: &[u8], decoded_limit: u64) -> Result<Document> {
         )
         .map_err(map_core_error)?;
         document.add_tag(tag).map_err(map_core_error)?;
+    }
+
+    // Frozen v10 canonical entry names: manifest.palette and every cel image
+    // path must match the documented container layout. This keeps writer output
+    // deterministic and prevents an alternate path from being preserved as an
+    // unrelated unknown asset on the next save.
+    let frame_positions: BTreeMap<&str, usize> = manifest
+        .frames
+        .iter()
+        .enumerate()
+        .map(|(index, frame)| (frame.id.as_str(), index))
+        .collect();
+    for cel in &manifest.cels {
+        validate_entry_name(&cel.image)?;
+        let expected = match &cel.link_group {
+            Some(group) => link_entry_name(group),
+            None => match frame_positions.get(cel.frame.as_str()) {
+                Some(index) => cel_entry_name(&cel.layer, *index),
+                None => continue,
+            },
+        };
+        if cel.image != expected {
+            return Err(PxprojError::invalid_argument(format!(
+                "cel {} image path {} must be {}",
+                cel.id, cel.image, expected
+            )));
+        }
     }
 
     // Linked cels share one image entry. Validate the group paths first, then
@@ -1074,7 +1107,7 @@ impl DecodedBudget {
 ///   process exits after writing that prefix of the temp file, so the kill
 ///   test can hit the mid-write window deterministically. Release and wasm
 ///   builds compile it out.
-fn write_atomic(path: &Path, bytes: &[u8]) -> Result<()> {
+pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<()> {
     let parent = match path.parent() {
         Some(p) if !p.as_os_str().is_empty() => p.to_path_buf(),
         _ => PathBuf::from("."),

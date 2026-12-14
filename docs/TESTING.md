@@ -8,11 +8,15 @@
 - `check:privacy`：扫描 git 追踪文件路径/内容与提交历史中的个人路径、设备/密钥等敏感模式；精确私密词表通过环境变量 `DOTWEAVE_PRIVACY_EXTRA` 注入（JSON 数组 `[{re, why}]`）；无自豁免。
 - `check:public-face`：禁止内部流程词、内部编号、私有文档路径、旧品牌/设备型号与代码注释中的过程日期。
 - `check:web`：JS/CSS 语法、manifest/图标/主题色、Service Worker 资产清单、HTML 引用与新增模块登记。
+- `check:desktop:static`：桌面壳配置/CSP/capability/两命令桥接/窗口标题静态检查（无编译）。
+- `check:release`：打包目标（NSIS/deb/AppImage/APK）、许可/图标、`release.yml` 触发/权限/产物路径与 Android secrets、三段发布说明校验。
 - `check:ui-doc`：`src/web/tokens.css` 的 `:root` 令牌与 `docs/UI-SYSTEM.md` 令牌清单一致，文档中出现的令牌都存在。
 - `check:ui-raw`：组件/屏幕 CSS 不得直接写颜色/圆角字面量，只能引用 token（允许 `0`/`50%`）。
 - `test:sync`：同步 provider 单元测试。
 - `check:commands`：web/wasm/cli 壳层不得绕过命令总线直接调用低层变更 API。
-- `check:rust`：`cargo fmt --all -- --check`、`cargo clippy --workspace --all-targets -- -D warnings`、`cargo build -p pixel-cli`、`cargo test --workspace`、`cargo check -p pixel-wasm --target wasm32-unknown-unknown`。
+- `check:rust`：`cargo fmt --all -- --check`、`cargo clippy --workspace --exclude pixel-desktop --all-targets -- -D warnings`、`cargo build -p pixel-cli`、`cargo test --workspace --exclude pixel-desktop`、`cargo check -p pixel-wasm --target wasm32-unknown-unknown`。
+
+`npm run check:desktop`（完整桌面门禁）：在静态检查之外运行 `cargo clippy -p pixel-desktop --all-targets -- -D warnings` 与 `cargo test -p pixel-desktop --lib`；需要 Windows WebView2 或 Linux webkit2gtk/GTK 开发库。
 
 `npm run test:e2e`：先 `build:web`（wasm-pack → `src/web/pkg`），再用 Playwright 浏览器加载 `src/web` 做端到端验收。当前包含 96 项检查（以脚本输出为准）。
 
@@ -28,6 +32,7 @@
 | 格式往返/畸形 | `.pxproj`/PNG 往返、未知字段/资源、截断/炸弹/路径穿越/超限拒绝 | `pixel-io`、`pixel-wasm`、e2e |
 | 端到端 | 打开→画→保存→重开→导出→导入、双标签冲突、离线、主题/背景、导出、时间轴/图层/选区/画布/性能 | `scripts/e2e.mjs` |
 | 性能 | 1024²×64 处理延迟/帧率/字节/内存 | e2e 性能步骤、`cargo test --release --test performance` |
+| 发布产物 | NSIS/deb/AppImage/APK 打包、安装/卸载/启动、包元数据、签名与 SHA256SUMS、三段发布说明 | `npm run build:desktop`、`build:android`、`release:collect`、`release:notes`、`release:verify`、`check:release` |
 
 - 新功能/修复应附对应测试或 e2e 断言；改行为/格式/UI 同步文档。
 - 写入协议、文件路径/格式、数据安全改动交付前让另一个 AI 或维护者只读复核（blocking / important / nit，最多两轮）。

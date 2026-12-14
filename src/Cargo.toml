@@ -8,6 +8,7 @@ members = [
   "crates/pixel-tools",
   "crates/pixel-wasm",
   "crates/pixel-cli",
+  "crates/pixel-desktop",
 ]
 [workspace.package]
 version = "0.1.0"

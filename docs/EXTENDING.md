@@ -33,10 +33,10 @@
 
 ## 4. 升级 `.pxproj` schema
 
-1. 在 `pixel-io/src/manifest.rs` 定义新字段/默认值；当前公开基线只接受 `SCHEMA_VERSION = 10`，非当前版本明确拒绝。
-2. 公开格式冻结后，升版必须在 `pixel-io/src/manifest.rs` 补 vN→vN+1 纯函数迁移；迁移前捕获未知字段、迁移后捕获 extras，确保清空可选字段不复活。
+1. 当前公开基线 `SCHEMA_VERSION = 10` 已随 0.1.0 冻结，只接受 v10；v1–v9 保持永久拒绝。任何升版先在 `pixel-io/src/manifest.rs` 定义新字段/默认值并递增版本。
+2. 升版必须在 `pixel-io/src/manifest.rs` 补 vN→vN+1 纯函数迁移；迁移前捕获未知字段、迁移后捕获 extras，确保清空可选字段不复活，并补 v10 旧工程打开测试与规范条目路径兼容。
 3. 更新 `pixel-io/src/project.rs` 的读写、预算与未知资源保留逻辑。
-4. 测试：最新版本往返、非当前版本明确拒绝（冻结后补逐级迁移与旧工程打开）、未知字段/未知 ZIP 资源、畸形输入与上限拒绝；`pixel-wasm` 若暴露 API 同步更新。
+4. 测试：最新版本往返、确定性字节（重复保存/重开再保存）、旧版本拒绝或逐级迁移与旧工程打开、非规范条目路径拒绝、未知字段/未知 ZIP 资源、畸形输入与上限拒绝；`pixel-wasm` 若暴露 API 同步更新。
 5. 更新 [FORMAT.md](FORMAT.md)（字段、示例、版本策略），并保留旧文件拒绝或迁移测试。
 6. 同步递增 `src/web/sw.js` 的 `CACHE` 与 `BUILD`，避免设备继续跑旧壳。
 
@@ -71,6 +71,7 @@
 npm run build:web   # 改了 Rust/WASM 或 web 壳后
 npm run check
 npm run test:e2e
+npm run check:desktop   # 改了桌面/Android 壳、Tauri 配置或文件桥接后
 ```
 
 不要提交：真实作品、令牌、`.scratch/`、`src/web/pkg/`、`target/`。若改了协议/文件格式/数据安全/插件接口，提交前做一次只读复核。

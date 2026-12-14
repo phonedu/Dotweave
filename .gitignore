@@ -5,11 +5,25 @@
 # Generated WASM package (rebuild with npm run build:web)
 /src/web/pkg/
 
+# Tauri generated schemas / build products
+/src/crates/pixel-desktop/gen/schemas/
+/src/crates/pixel-desktop/gen/android/.gradle/
+/src/crates/pixel-desktop/gen/android/build/
+/src/crates/pixel-desktop/gen/android/app/build/
+/src/crates/pixel-desktop/gen/android/app/src/main/jniLibs/
+/src/crates/pixel-desktop/gen/android/keystore.properties
+
+# Local release artifacts
+/dist/
+
 # Local scratch / temp
 /gitee-sync/
 /tmp/
 /.scratch/
 node_modules/
+*.keystore
+*.jks
+*.p12
 *.log
 
 # OS

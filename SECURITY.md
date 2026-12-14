@@ -3,27 +3,29 @@
 ## 报告问题
 
 - **安全漏洞/隐私问题**：请使用本仓库的 GitHub Security Advisories 私密报告；不要在公开 Issue 中粘贴利用细节、真实作品或令牌。
-- 普通 bug：开 GitHub Issue，附版本（`BUILD`）、浏览器/系统、复现步骤与错误信息。
+- 普通 bug：开 GitHub Issue，附版本（`BUILD`）、浏览器/壳/系统、复现步骤与错误信息。
 - 不要用真实作品做复现材料；尽量用临时构造的样本。
 
 ## 威胁模型与边界
 
-Dotweave 是**本地优先**应用：无账号、无后端、无遥测；工程默认只存在当前浏览器 IndexedDB。跨设备通过手动导出 `.pxproj` 或用户主动配置自己的 Gitee 私有仓库完成。
+Dotweave 是**本地优先**应用：无账号、无后端、无遥测；工程默认只存在当前浏览器或桌面/Android 壳 WebView 的 IndexedDB，三者数据目录互不共享。跨设备/跨壳通过手动导出 `.pxproj` 或用户主动配置自己的 Gitee 私有仓库完成。
 
 ### 数据在哪里
 
 | 数据 | 位置 | 说明 |
 |---|---|---|
-| 工程记录/元数据投影 | IndexedDB `pixeltool` → `projects` / `projectMeta` | 本机；首页只读元数据投影 |
+| 工程记录/元数据投影 | 当前浏览器或桌面/Android 壳各自 IndexedDB `pixeltool` → `projects` / `projectMeta` | 仅本机本壳；首页只读元数据投影；壳/浏览器间不共享 |
 | 恢复快照 | IndexedDB `snapshots` | 最近 3 槽；>8 MiB 不存 |
 | 退出草稿 | localStorage `pixeltool:draft` | 页面隐藏/关闭写入，≤1 MiB |
 | 自定义主题/背景资源 | IndexedDB `themes` / `themeAssets` | 不进工程、不同步 |
 | 偏好/作者档案/追踪台账 | localStorage | 只存本机；作者签名图只用于导出 |
-| 同步凭据 | localStorage `pixeltool:sync:cred` | Gitee 仓库与私人令牌；**无加密**，只对目标仓库授权，可随时撤销/清除 |
+| 同步凭据 | localStorage `pixeltool:sync:cred` | Gitee 仓库与私人令牌；**无加密**，只对目标仓库授权，可随时撤销/清除；浏览器/桌面/Android 各自独立 |
 | 同步远端 | 用户的 Gitee 私有仓库 `projects/<projectId>.pxproj` | 默认关闭；单工程 ≤2 MiB |
-| 导出文件 | 浏览器下载目录 | `.pxproj` / `.pxproj.zip` / PNG/GIF/APNG/精灵表/ZIP |
+| 导出文件 | 浏览器下载目录；桌面为用户在原生保存对话框选定的路径；Android 为用户在系统文件选择器选定的文档 | 桌面经 `desktop_save_file` + 原子写盘；打开仅经原生对话框读普通文件（≤288 MiB）；Android 通过 content URI 读写用户选定文档 |
+| Android 签名密钥 | 维护者仓库外离线 keystore + CI secrets | keystore 与口令不入库；APK 自签 v2 签名，仅 arm64 侧载 |
+| 离线壳/桌面 IPC | 浏览器 Cache Storage；桌面/Android 内嵌资源 | 桌面/Android 不注册 Service Worker；只暴露 `desktop_open_file` / `desktop_save_file` 两个命令，无 `fs` 插件/任意路径能力，Rust 侧清洗文件名并拒绝静默覆盖候选；Android content URI 只来自系统选择器 |
 
-清除站点数据会丢失本机工程、快照、主题与同步凭据；唯一完整的跨设备备份是导出的 `.pxproj`。
+浏览器清除站点数据，或桌面/Android 清除应用数据/卸载，会丢失该壳本机工程、快照、主题与同步凭据；唯一完整的跨设备/跨壳备份是导出的 `.pxproj`。
 
 ### 已有缓解
 
@@ -33,7 +35,9 @@ Dotweave 是**本地优先**应用：无账号、无后端、无遥测；工程�
 - **名称/文本**：工程名、图层名、标签名等通过 `textContent` 进入 DOM，不拼 `innerHTML`。
 - **多标签/同步竞态**：后写方另存冲突副本，不静默覆盖；拉取遇绘制/保存/未保存改动会取消并提示。
 - **无遥测、无崩溃上报、无第三方分析脚本**；Gitee 同步仅在用户配置后发生。
-- **离线壳**：Service Worker 使用 network-first 与版本号；陈旧缓存排查见 [docs/RECOVERY.md](docs/RECOVERY.md)。
+- **离线壳**：浏览器 Service Worker 使用 network-first 与版本号；桌面/Android 壳不注册 Service Worker，内嵌资源离线可用。
+- **桌面壳/Android 加固**：CSP `script-src 'self' 'wasm-unsafe-eval'`（无 `unsafe-inline`，首屏脚本外置）、`object-src 'none'`、`connect-src` 仅允许 Tauri IPC 与 Gitee；capability 只含 `core:default` + 窗口标题权限；Android 壳只接受系统文件选择器返回的 content URI，不暴露任意路径参数；原生 JNI 文件读写运行在后台线程，16 KiB 分块、大小上限 288 MiB、传播 close/flush 错误，并在安全/限制文档中保留 SAF 非原子写入边界。
+- **安装包完整性**：发布附 `SHA256SUMS` 与三段安装说明；Windows/Linux 安装包未签名，Android 使用自签 keystore；校验和本身无签名，需从发布页核对。
 
 ### 明确不承诺
 

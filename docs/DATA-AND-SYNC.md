@@ -4,14 +4,16 @@
 
 | 动作 | 写到哪里 | 换设备可见 | 重开还在 | 说明 |
 |---|---|---|---|---|
-| 自动保存 / 保存按钮 | 本机 IndexedDB | 否 | 是 | 手势后约 1s 自动写；页面隐藏/关闭写草稿 |
+| 自动保存 / 保存按钮 | 当前浏览器或桌面/Android 壳的本地 IndexedDB | 否 | 是 | 手势后约 1s 自动写；页面隐藏/关闭写草稿；壳之间数据目录独立 |
 | 恢复快照 | 本机 IndexedDB（3 槽） | 否 | 是（仅恢复用） | 主记录读失败时提示；>8 MiB 不存 |
-| 导出工程 | `.pxproj` 文件 | 是（手动传输或同步） | 文件在就在 | 完整结构，可再导入继续编辑 |
+| 导出工程 | `.pxproj` 文件（桌面/Android 经原生保存对话框） | 是（手动传输或同步） | 文件在就在 | 完整结构，可再导入继续编辑，可跨壳/跨设备 |
 | 导出图片 | PNG/GIF/APNG/精灵表 | 是 | 文件在就在 | 只含合成结果，不能还原结构 |
 
-IndexedDB 数据库 `pixeltool`：`projects`、`projectMeta`、`snapshots`、`themes`、`themeAssets`。`pixeltool` 是历史内部标识，为兼容本机旧数据保留，不影响产品显示名称。
+**三个独立的本机存储**：浏览器/PWA（站点 origin）、桌面壳（Windows WebView2 / Linux WebKitGTK 应用数据目录）、Android 壳（Android WebView 应用私有数据）。三者不共享工程库、主题/偏好或同步凭据；不能用“自动出现”迁移，必须导出/导入 `.pxproj` 或重新配置同步。
 
-localStorage：`pixeltool:last`、`pixeltool:theme`、`pixeltool:themeCache`、`pixeltool:sync:cred`、`pixeltool:sync:state`、`pixeltool:trace-ledger`、`lossAck:import-png` 等偏好与同步状态。清除站点数据会删除本机工程、快照、主题与同步凭据；先导出。
+每个壳/浏览器各自拥有 IndexedDB 数据库 `pixeltool`：`projects`、`projectMeta`、`snapshots`、`themes`、`themeAssets`。`pixeltool` 是历史内部标识，为兼容本机旧数据保留，不影响产品显示名称。
+
+localStorage（每个壳/origin 各自一份）：`pixeltool:last`、`pixeltool:theme`、`pixeltool:themeCache`、`pixeltool:sync:cred`、`pixeltool:sync:state`、`pixeltool:trace-ledger`、`lossAck:import-png` 等偏好与同步状态。浏览器清除站点数据，或桌面/Android 清除应用数据/卸载，会删除该壳的本机工程、快照、主题与同步凭据；先导出。卸载桌面/Android 不会删除之前保存到系统文件夹的 `.pxproj`。
 
 ## 跨设备
 
@@ -22,7 +24,7 @@ localStorage：`pixeltool:last`、`pixeltool:theme`、`pixeltool:themeCache`、`
 3. 另一台设备打开应用 → 设置/首页「从文件导入工程」→ 选 `.pxproj`。
 4. 导入作为**新的本地工程记录**打开，不覆盖已有记录；继续画后再导出覆盖/另存。
 
-Android/iPad 的文件选择器可能不返回无 MIME 的 `.pxproj`：导出名为 `名称.pxproj.zip`，导入端自动还原名称。PNG/GIF/APNG/精灵表只用于交付，跨设备应使用 `.pxproj`。
+Android/iPad 的文件选择器可能不返回无 MIME 的 `.pxproj`：导出名为 `名称.pxproj.zip`，导入端自动还原名称。桌面壳通过原生打开/保存对话框处理 `.pxproj`/`.zip` 并原子写盘，自动补扩展名时若候选已存在会拒绝而不是静默覆盖。PNG/GIF/APNG/精灵表只用于交付，跨设备/跨壳应使用 `.pxproj`。
 
 ### Gitee 当前工程同步（可选）
 
@@ -33,17 +35,17 @@ Android/iPad 的文件选择器可能不返回无 MIME 的 `.pxproj`：导出名
 - 冲突：本地与远端都改过时，本地上传为“远端冲突副本”，当前载入远端版本，不静默覆盖。
 - 旧按名文件：旧版按工程名命名的远端文件首次同步按字节认领；内容不同则停在“云端已更新”，不新建、不静默覆盖。
 - 云端列表/导入：设置 → 刷新列表读取 `projects/`（key 与大小）；导入下载并作为新标签打开，沿用文件内 `projectId` 与名称；已打开/已在本机只激活。
-- 限制：只同步当前工程；关闭标签不后台同步；只在应用打开时运行；凭据与状态存 localStorage 无加密，可清除/在 Gitee 撤销令牌。离线时不推送，恢复联网后下一次保存或立即同步补推。
+- 限制：只同步当前工程；关闭标签不后台同步；只在应用打开时运行；凭据与状态存当前壳/浏览器的 localStorage（无加密、壳间不共享），可清除/在 Gitee 撤销令牌。离线时不推送，恢复联网后下一次保存或立即同步补推。
 
 ## 冲突副本
 
-- 同浏览器多标签：后写方检测版本落后，另存“名称（冲突副本）”并继续编辑，原记录不被覆盖，提示需确认。
+- 同浏览器/同壳多标签或窗口：后写方检测版本落后，另存“名称（冲突副本）”并继续编辑，原记录不被覆盖，提示需确认。
 - 恢复快照前若有未保存改动，先另存“名称（恢复前）”本地记录再替换。
 - Gitee 冲突：远端冲突副本与本地当前版本都保留；可在工程库/云端列表导入检查后保留正确版本。
 - 每次导入 `.pxproj` 都新建记录，不会复用/覆盖已有。
 
 ## 备份建议
 
-- 定期「导出工程」，重要作品同时保留全部工程 ZIP；导出 PNG 不能替代工程备份。
-- 自定义主题可导出 JSON（不含背景图片，换设备需重选）；作者档案/追踪台账只存本机。
+- 定期「导出工程」，重要作品同时保留全部工程 ZIP；导出 PNG 不能替代工程备份。浏览器导出去下载目录，桌面/Android 由用户/系统选择保存位置。
+- 自定义主题可导出 JSON（不含背景图片，换设备/换壳需重选）；作者档案/追踪台账/同步凭据只存当前壳/浏览器本机。
 - 不做自动云备份、回收站、历史版本浏览。

@@ -24,5 +24,5 @@ pub use manifest::{
 pub use png::{
     add_gif_comment, decode_png_any_to_rgba8, decode_rgba8, encode_rgba8, insert_png_text,
 };
-pub use project::{from_bytes, open, save, to_bytes};
+pub use project::{from_bytes, open, save, to_bytes, write_atomic};
 pub use watermark::{embed_trace, extract_trace, validate_trace_id, verify_png_trace};
