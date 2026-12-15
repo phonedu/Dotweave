@@ -62,7 +62,7 @@ npm run serve:web        # 本地 HTTPS 服务；--http 走 8123（无 Service W
 
 ```bash
 npm run check            # 静态/文档/隐私/公开面/UI/命令总线/同步/Rust 全部门禁
-npm run test:e2e         # 先 build:web，再跑 100 项无头浏览器验收
+npm run test:e2e         # 先 build:web，再跑 101 项无头浏览器验收
 npm run check:full       # check + test:e2e
 npm run check:desktop    # 桌面壳静态检查 + clippy + 单测
 npm run build:desktop    # Windows NSIS / Linux deb+AppImage

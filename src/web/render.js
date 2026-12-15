@@ -171,18 +171,58 @@ function gridStroke() {
     : `rgba(255,255,255,${strong ? '.34' : '.16'})`;
 }
 
-function checkerPattern() {  if (checker) return vctx.createPattern(checker, 'repeat');
+function checkerTile() {
+  if (checker) return checker;
   const c = document.createElement('canvas');
-  c.width = 16;
-  c.height = 16;
+  c.width = 2;
+  c.height = 2;
   const g = c.getContext('2d');
-  g.fillStyle = checkerPair().a;
-  g.fillRect(0, 0, 16, 16);
   g.fillStyle = checkerPair().b;
-  g.fillRect(0, 0, 8, 8);
-  g.fillRect(8, 8, 8, 8);
+  g.fillRect(0, 0, 2, 2);
+  g.fillStyle = checkerPair().a;
+  g.fillRect(0, 0, 1, 1);
+  g.fillRect(1, 1, 1, 1);
   checker = c;
-  return vctx.createPattern(checker, 'repeat');
+  return c;
+}
+
+/**
+ * Paint the checker in canvas space. A pattern's default origin is the
+ * viewport, so the pattern transform must pin its origin to (r.x, r.y) and
+ * scale one tile pixel to one 4-pixel canvas cell. Otherwise panning/zooming
+ * moves the grid but leaves the checker fixed to the viewport.
+ */
+function paintChecker(r, cell) {
+  const pattern = vctx.createPattern(checkerTile(), 'repeat');
+  if (pattern?.setTransform && typeof DOMMatrix === 'function') {
+    pattern.setTransform(new DOMMatrix([cell, 0, 0, cell, r.x, r.y]));
+    vctx.imageSmoothingEnabled = false;
+    vctx.fillStyle = pattern;
+    vctx.fillRect(r.x, r.y, r.w, r.h);
+    return;
+  }
+  // Fallback for browsers without CanvasPattern.setTransform: only paint the
+  // visible cells, still anchored to the canvas origin.
+  const x0 = Math.max(r.x, 0);
+  const y0 = Math.max(r.y, 0);
+  const x1 = Math.min(r.x + r.w, viewCanvas.clientWidth);
+  const y1 = Math.min(r.y + r.h, viewCanvas.clientHeight);
+  if (x0 >= x1 || y0 >= y1) return;
+  const col0 = Math.floor((x0 - r.x) / cell);
+  const col1 = Math.ceil((x1 - r.x) / cell);
+  const row0 = Math.floor((y0 - r.y) / cell);
+  const row1 = Math.ceil((y1 - r.y) / cell);
+  for (let row = row0; row < row1; row++) {
+    for (let col = col0; col < col1; col++) {
+      const left = Math.max(x0, r.x + col * cell);
+      const top = Math.max(y0, r.y + row * cell);
+      const right = Math.min(x1, r.x + (col + 1) * cell);
+      const bottom = Math.min(y1, r.y + (row + 1) * cell);
+      if (right <= left || bottom <= top) continue;
+      vctx.fillStyle = (row + col) % 2 === 0 ? checkerPair().a : checkerPair().b;
+      vctx.fillRect(left, top, right - left, bottom - top);
+    }
+  }
 }
 
 // Display pipeline counters . Cheap to maintain and surfaced in the
@@ -339,19 +379,7 @@ export function draw() {
   // Checker cells track the canvas pixel grid (4 px per cell) so the backdrop
   // reads as background rather than as sprite content.
   const cell = Math.max(6, ui.zoom * 4);
-  const cols = Math.ceil(r.w / cell);
-  const rows = Math.ceil(r.h / cell);
-  if (cols * rows <= 4096) {
-    for (let row = 0; row < rows; row++) {
-      for (let col = 0; col < cols; col++) {
-        vctx.fillStyle = (row + col) % 2 === 0 ? checkerPair().a : checkerPair().b;
-        vctx.fillRect(r.x + col * cell, r.y + row * cell, cell, cell);
-      }
-    }
-  } else {
-    vctx.fillStyle = checkerPattern();
-    vctx.fillRect(r.x, r.y, r.w, r.h);
-  }
+  paintChecker(r, cell);
   if (state.background[3] > 0) {
     const [red, green, blue, alpha] = state.background;
     vctx.fillStyle = `rgba(${red},${green},${blue},${alpha / 255})`;

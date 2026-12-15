@@ -1430,7 +1430,7 @@ function buildThemeGroup(group) {
   if (group.id === 'canvas') {
     const note = document.createElement('p');
     note.className = 'te-group-note';
-    note.textContent = '棋盘格只在画布背景透明时可见；新建文档默认白底。网格线按画布底色自动取深/浅。';
+    note.textContent = '棋盘格仅透明底可见，网格线按底色自动取深浅。';
     box.appendChild(note);
   }
   return box;
