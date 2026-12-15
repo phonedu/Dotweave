@@ -1442,13 +1442,16 @@ export function setTimelineOpen(open) {
   const el = $('#timeline');
   if (!el) return;
   el.classList.toggle('open', open);
+  el.setAttribute('aria-hidden', String(!open));
   document.documentElement.classList.toggle('timeline-open', open);
   if (open) {
     writeTimelineHeight(storedTimelineHeight(), false);
     updateFrameControls();
     refreshTags();
-  }
-  else {
+  } else {
+    stopPlayback();
+    clearCellSelection();
+    updateTimelineSelection();
     const more = $('#timeline-more');
     if (more) more.hidden = true;
     document.querySelectorAll('#timeline-more-btn').forEach((button) => {
@@ -1457,11 +1460,16 @@ export function setTimelineOpen(open) {
     const playback = $('#playback-popover');
     if (playback) playback.hidden = true;
     $('#btn-play-settings')?.setAttribute('aria-expanded', 'false');
+    closeOnionPopover();
   }
-  $('#timeline-toggle').setAttribute('aria-expanded', String(open));
   const item = $('#btn-timeline-toggle');
+  const action = open ? '关闭时间轴' : '显示时间轴';
   const label = item?.querySelector('span');
-  if (label) label.textContent = open ? '隐藏时间轴' : '显示时间轴';
+  if (label) label.textContent = action;
+  if (item) {
+    item.title = action;
+    item.setAttribute('aria-label', action);
+  }
   requestAnimationFrame(() => {
     fitView();
     refreshCanvas();

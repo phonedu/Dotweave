@@ -2405,7 +2405,7 @@ async function main() {
       await page.locator("#frame-add").click();
       assert((await frameIds(page)).length === 2, "add did not create a frame");
       assert((await page.evaluate(() => window.__pt.ui.frame)) === 1, "new frame not selected");
-      assert((await page.locator("#frame-counter").textContent()) === "帧 2/2", "counter wrong");
+      assert((await page.locator("#timeline-counter").textContent()) === "2 / 2", "counter wrong");
       assert((await samplePixel(page, 1, 2, 2)) === 0, "new frame is not empty");
 
       await clickCanvasPixel(page, 3, 3);
@@ -2448,7 +2448,7 @@ async function main() {
       assert(JSON.stringify(await frameIds(page)) === JSON.stringify(saved), "frame order lost");
       assert((await samplePixel(page, 0, 2, 2)) !== 0, "F0 pixels lost");
       assert((await samplePixel(page, 2, 3, 3)) !== 0, "F1 pixels lost");
-      assert((await page.locator("#frame-counter").textContent()) === "帧 1/3", "counter after reload");
+      assert((await page.locator("#timeline-counter").textContent()) === "1 / 3", "counter after reload");
     });
 
     await runStep("tags add, edit, play a range and undo delete", async () => {
@@ -2741,7 +2741,7 @@ async function main() {
             tools: rect("#tools"),
             panels: rect("#panels"),
             status: rect("#statusbar"),
-            toggle: getComputedStyle(document.querySelector("#timeline-toggle")).display,
+            hasCapsule: Boolean(document.querySelector("#timeline-toggle")),
           };
         });
         assert(
@@ -2756,7 +2756,7 @@ async function main() {
           landscape.timeline.bottom <= landscape.status.top + 1,
           `timeline overlaps status at ${width}x${height}`
         );
-        assert(landscape.toggle === "none", `landscape ${width}x${height} should use the desktop strip`);
+        assert(!landscape.hasCapsule, `landscape ${width}x${height} still has a minimized timeline capsule`);
       }
 
       await page.setViewportSize({ width: 390, height: 844 });
@@ -2770,16 +2770,18 @@ async function main() {
         return {
           open: document.querySelector("#timeline").classList.contains("open"),
           bodyDisplay: getComputedStyle(document.querySelector("#timeline-body")).display,
-          toggle: rect("#timeline-toggle"),
+          timelineDisplay: getComputedStyle(document.querySelector("#timeline")).display,
+          hasCapsule: Boolean(document.querySelector("#timeline-toggle")),
           timeline: rect("#timeline"),
           tools: rect("#tools"),
           pin: rect("#color-pin"),
         };
       });
       assert(!mobile.open && mobile.bodyDisplay === "none", "phone timeline should start collapsed");
+      assert(mobile.timelineDisplay === "none" && mobile.timeline.width === 0,
+        "closed phone timeline still occupies space");
+      assert(!mobile.hasCapsule, "phone timeline still has a minimized capsule");
       assert(mobile.tools.right <= 70, "phone tool rail is too wide");
-      assert(mobile.timeline.left >= mobile.tools.right - 1, "timeline overlaps the tool rail");
-      assert(mobile.toggle.bottom <= 844 - 8, "toggle is off the bottom edge");
       assert(mobile.pin.width >= 44, "color pin missing on phone");
       assert(
         mobile.pin.left >= mobile.tools.left - 1 &&
@@ -2817,9 +2819,11 @@ async function main() {
           display: getComputedStyle(document.querySelector("#timeline-body")).display,
           body: rect("#timeline-body"),
           tools: rect("#tools"),
+          hasCapsule: Boolean(document.querySelector("#timeline-toggle")),
         };
       });
       assert(expanded.display === "flex", "expanded timeline body is hidden");
+      assert(!expanded.hasCapsule, "expanded timeline should not render a capsule");
       assert(expanded.body.left <= 8 && expanded.body.right >= 382, "expanded timeline is not full width");
       assert(expanded.body.bottom <= 844, "expanded timeline is off the bottom edge");
       await page.evaluate(() => document.querySelector("#timeline-close").click());
@@ -3368,7 +3372,7 @@ async function main() {
         );
       }
       await page.waitForFunction(
-        () => document.querySelector("#frame-counter").textContent === "帧 1/3",
+        () => document.querySelector("#timeline-counter").textContent === "1 / 3",
         undefined,
         { timeout: 10000 }
       );
@@ -6589,7 +6593,7 @@ async function main() {
     await runStep("thumbnail refresh coalesces rapid edits", async () => {
       await newCanvas(page, 64, 64, "perf-thumbs");
       if (!(await page.locator("#timeline").evaluate((el) => el.classList.contains("open")))) {
-        await page.locator("#timeline-toggle").click();
+        await page.evaluate(() => window.__setTimelineOpen(true));
       }
       await page.waitForSelector('.frame-block[data-index="0"] canvas.frame-thumb');
       await page.waitForTimeout(80);
@@ -6802,6 +6806,65 @@ async function main() {
       await mp.waitForTimeout(150);
       assert(await mp.locator("#settings-dialog").isHidden(), "second back did not close settings");
       await mctx.close();
+    });
+
+    await runStep("timeline stays fully closed by default and more menu toggles it", async () => {
+      const tctx = await browser.newContext({
+        viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1,
+      });
+      const tp = await tctx.newPage();
+      tp.on("pageerror", (error) => pageErrors.push(String(error)));
+      await tp.goto(`${base}/`);
+      await tp.waitForSelector("#projects-dialog:not([hidden])");
+      await tp.locator("#projects-new").click();
+      await tp.waitForSelector("#new-dialog:not([hidden])");
+      await tp.locator("#new-create").click();
+      await tp.waitForFunction(() => document.querySelector("#projects-dialog").hidden);
+      await tp.waitForFunction(() => !document.querySelector("#timeline").classList.contains("open")
+        && getComputedStyle(document.querySelector("#timeline")).display === "none");
+      const initial = await tp.evaluate(() => ({
+        capsule: Boolean(document.querySelector("#timeline-toggle")),
+        label: document.querySelector("#btn-timeline-toggle span")?.textContent,
+      }));
+      assert(!initial.capsule, "fresh project still renders a minimized timeline capsule");
+      assert(initial.label === "显示时间轴", `more menu label should start 显示时间轴, got ${initial.label}`);
+
+      await tp.locator("#btn-more").click();
+      await tp.waitForSelector("#more-menu:not([hidden])");
+      await tp.locator("#btn-timeline-toggle").click();
+      await tp.waitForFunction(() => document.querySelector("#timeline").classList.contains("open"));
+      const opened = await tp.evaluate(() => ({
+        label: document.querySelector("#btn-timeline-toggle span")?.textContent,
+        title: document.querySelector("#btn-timeline-toggle")?.title,
+        menuHidden: document.querySelector("#more-menu").hidden,
+        closeTitle: document.querySelector("#timeline-close")?.title,
+      }));
+      assert(opened.label === "关闭时间轴" && opened.title === "关闭时间轴",
+        `open timeline label wrong: ${JSON.stringify(opened)}`);
+      assert(opened.menuHidden, "more menu stayed open after showing timeline");
+      assert(opened.closeTitle === "关闭时间轴", `timeline close title wrong: ${opened.closeTitle}`);
+
+      await tp.locator("#frame-add").click();
+      await tp.locator("#btn-play").click();
+      assert(await tp.evaluate(() => document.querySelector("#btn-play").classList.contains("playing")),
+        "playback did not start");
+      await tp.locator("#timeline-close").click();
+      await tp.waitForFunction(() => !document.querySelector("#timeline").classList.contains("open"));
+      const closed = await tp.evaluate(() => ({
+        label: document.querySelector("#btn-timeline-toggle span")?.textContent,
+        playing: document.querySelector("#btn-play").classList.contains("playing"),
+        display: getComputedStyle(document.querySelector("#timeline")).display,
+        capsule: Boolean(document.querySelector("#timeline-toggle")),
+      }));
+      assert(closed.label === "显示时间轴", `closed timeline label wrong: ${closed.label}`);
+      assert(!closed.playing, "closing the timeline did not stop playback");
+      assert(closed.display === "none" && !closed.capsule, "closed timeline still shows a minimized capsule");
+
+      await tp.setViewportSize({ width: 844, height: 390 });
+      await tp.waitForTimeout(120);
+      assert(!(await tp.evaluate(() => Boolean(document.querySelector("#timeline-toggle")))),
+        "landscape still renders a minimized timeline capsule");
+      await tctx.close();
     });
 
     await runStep("service worker serves the app offline", async () => {

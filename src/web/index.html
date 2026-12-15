@@ -103,7 +103,7 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/></svg>
       <span>画布调整</span>
     </button>
-    <button id="btn-timeline-toggle" role="menuitem" title="显示或隐藏时间轴">
+    <button id="btn-timeline-toggle" role="menuitem" title="显示时间轴" aria-label="显示时间轴">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
       <span>显示时间轴</span>
     </button>
@@ -449,11 +449,6 @@
   </div>
 
   <section id="timeline" aria-label="时间轴">
-    <button id="timeline-toggle" class="timeline-toggle" aria-expanded="false"
-            aria-controls="timeline-body" title="展开或收起帧列表">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M7 3v18"/><path d="M3 7.5h4"/><path d="M3 12h18"/><path d="M3 16.5h4"/><path d="M17 3v18"/><path d="M17 7.5h4"/><path d="M17 16.5h4"/></svg>
-      <span id="frame-counter">帧 1/1</span>
-    </button>
     <div id="timeline-resize" class="timeline-resize" role="separator" aria-orientation="horizontal"
          aria-label="调整时间轴高度" aria-valuemin="220" aria-valuemax="600" aria-valuenow="220" title="拖动调整高度（双击重置）" tabindex="0"></div>
     <div id="timeline-body" class="timeline-body">
@@ -512,7 +507,7 @@
           </button>
         </div>
       </div>
-      <button id="timeline-close" class="tbtn timeline-close" title="收起时间轴" aria-label="收起时间轴">
+      <button id="timeline-close" class="tbtn timeline-close" title="关闭时间轴" aria-label="关闭时间轴">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
       </button>
       <div id="tag-strip" class="tag-strip" role="list" aria-label="动画标签"></div>

@@ -2172,7 +2172,6 @@ function wire() {
     });
   }
 
-  $('#timeline-toggle').addEventListener('click', () => setTimelineOpen(!timelineOpen()));
   initTimelineResize();
   $('#frame-prev').addEventListener('click', () => selectFrame(ui.frame - 1));
   $('#frame-next').addEventListener('click', () => selectFrame(ui.frame + 1));
@@ -3428,7 +3427,7 @@ function wire() {
     { id: 'view.panels', title: '显示 / 隐藏面板', group: '视图', run: togglePanels },
     {
       id: 'view.timeline',
-      title: '显示 / 隐藏时间轴',
+      title: '显示 / 关闭时间轴',
       group: '视图',
       run: () => setTimelineOpen(!timelineOpen()),
     },
@@ -3801,7 +3800,7 @@ async function boot() {
   wire();
   const debugOpen = new URLSearchParams(location.search).get('debug') === '1';
   const timelineDefault = getJSON(PREF_KEYS.timelineDefault, false) === true;
-  setTimelineOpen(layoutMode() === 'desktop' && (debugOpen || timelineDefault));
+  setTimelineOpen(debugOpen || timelineDefault);
   if (debugOpen) {
     window.__openSettings = (cat) => openSettings(cat || 'appearance', { detail: true });
     window.__setTimelineOpen = setTimelineOpen;

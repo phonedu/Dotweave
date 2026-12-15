@@ -5,7 +5,7 @@
 **跨设备的像素画与逐帧动画编辑器**
 
 [![License](https://img.shields.io/badge/license-Apache--2.0-3b82f6.svg)](LICENSE)
-[![Release](https://img.shields.io/badge/release-v0.1.4-56a8ff.svg)](https://github.com/phonedu/Dotweave/releases)
+[![Release](https://img.shields.io/badge/release-v0.1.5-56a8ff.svg)](https://github.com/phonedu/Dotweave/releases)
 [![Rust + WASM](https://img.shields.io/badge/Rust-WASM-orange.svg)](https://www.rust-lang.org/)
 [![Platforms](https://img.shields.io/badge/platforms-Web%20%7C%20Windows%20%7C%20Linux%20%7C%20Android-555.svg)](https://github.com/phonedu/Dotweave/releases)
 
@@ -62,7 +62,7 @@ npm run serve:web        # 本地 HTTPS 服务；--http 走 8123（无 Service W
 
 ```bash
 npm run check            # 静态/文档/隐私/公开面/UI/命令总线/同步/Rust 全部门禁
-npm run test:e2e         # 先 build:web，再跑 97 项无头浏览器验收
+npm run test:e2e         # 先 build:web，再跑 98 项无头浏览器验收
 npm run check:full       # check + test:e2e
 npm run check:desktop    # 桌面壳静态检查 + clippy + 单测
 npm run build:desktop    # Windows NSIS / Linux deb+AppImage

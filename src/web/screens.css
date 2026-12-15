@@ -151,23 +151,6 @@
     border: none;
     box-shadow: none;
   }
-  .timeline-toggle {
-    display: inline-flex;
-    align-self: flex-start;
-    height: var(--control-40);
-    padding: 0 12px;
-    gap: 6px;
-    border-radius: var(--radius-pill);
-    background: var(--surface-panel-alpha);
-    -webkit-backdrop-filter: var(--material-blur);
-    backdrop-filter: var(--material-blur);
-    border: .5px solid var(--line-hairline);
-    box-shadow: var(--shadow-float);
-    color: var(--text-secondary);
-    font-size: 13px;
-  }
-  .timeline-toggle svg { width: 16px; height: 16px; }
-  #timeline.open .timeline-toggle { color: var(--brand-text); background: var(--state-selected); }
   .timeline-body {
     display: none;
     padding: 6px;
@@ -357,7 +340,6 @@
   .layer-menu,
   .tool-popover,
   #color-pin,
-  .timeline-toggle,
   .timeline-body,
   #statusbar .status-save,
   #statusbar .status-selection { background: var(--surface-panel); }
@@ -381,7 +363,6 @@
   .tool-popover,
   .cmd-panel,
   .dialog,
-  .timeline-toggle,
   .timeline-body { border: 1px solid CanvasText; }
   button,
   input,
