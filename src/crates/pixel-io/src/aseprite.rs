@@ -1,4 +1,4 @@
-//! Read-only `.aseprite` binary parser (ADR-068).
+//! Read-only `.aseprite` binary parser.
 //!
 //! Parses the 128-byte header, frame table, chunk table, UTF-8 strings and
 //! bounded zlib-compressed cel data. It does not use uncompressed file fields
@@ -6,8 +6,8 @@
 //! length is bounded by the containing frame/chunk and by the `.aseprite`
 //! limits in [`crate::limits`].
 //!
-//! Document mapping and loss reporting live in a later layer (T-205); this
-//! module only turns bytes into typed structures or a typed [`AsepriteError`].
+//! Document mapping and loss reporting live in a later layer; this module
+//! only turns bytes into typed structures or a typed [`AsepriteError`].
 
 use std::fmt;
 use std::io::Read;

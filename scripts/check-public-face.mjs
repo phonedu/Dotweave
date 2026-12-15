@@ -40,7 +40,7 @@ const commentExtensions = new Set([".rs", ".js", ".mjs", ".cjs", ".css", ".html"
 const datePattern = /20\d\d-\d\d-\d\d/;
 
 for (const file of tracked) {
-  if (/\.(png|jpg|jpeg|gif|webp|ico|icns|jar|wasm|zip|pdf)$/i.test(file)) continue;
+  if (/\.(png|jpg|jpeg|gif|webp|ico|icns|jar|wasm|zip|pdf|aseprite)$/i.test(file)) continue;
   if (file === "package-lock.json") continue;
   const body = readFileSync(path.join(ROOT, file), "utf8");
   for (const [why, re] of forbiddenGlobal) {
