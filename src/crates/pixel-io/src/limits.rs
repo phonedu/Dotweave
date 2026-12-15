@@ -98,3 +98,30 @@ pub const MAX_ARCHIVE_BYTES: u64 = 288 * 1024 * 1024;
 /// The longest name this implementation writes is `cels/<64-char id>_<digits>.png`
 /// (≈80 bytes).
 pub const MAX_ENTRY_NAME_BYTES: usize = 256;
+
+// `.aseprite` read-only import limits (ADR-068). The file-size cap reuses
+// `MAX_ARCHIVE_BYTES`; canvas/cel limits reuse the `.pxproj` limits.
+
+/// Maximum frames accepted in one `.aseprite` file (64).
+pub const MAX_ASEPRITE_FRAMES: usize = pixel_core::document::MAX_FRAMES;
+
+/// Maximum layers (including groups) declared in one frame (64).
+pub const MAX_ASEPRITE_LAYERS: usize = pixel_core::document::MAX_LAYERS;
+
+/// Maximum layer-group nesting depth (8).
+pub const MAX_ASEPRITE_GROUP_DEPTH: usize = pixel_core::document::MAX_GROUP_DEPTH;
+
+/// Maximum chunks accepted in a single frame (1024).
+pub const MAX_ASEPRITE_CHUNKS_PER_FRAME: usize = 1024;
+
+/// Maximum chunks accepted across all frames (16384).
+pub const MAX_ASEPRITE_TOTAL_CHUNKS: usize = 16384;
+
+/// Maximum cel chunks accepted across all frames (64 frames × 64 layers).
+pub const MAX_ASEPRITE_CELS: usize = MAX_ASEPRITE_FRAMES * MAX_ASEPRITE_LAYERS;
+
+/// Maximum palette entries parsed from one palette chunk (4096).
+///
+/// Aseprite indexes palettes with one byte (≤256 colors); 4096 leaves room
+/// for newer files while bounding allocation from a hostile count field.
+pub const MAX_ASEPRITE_PALETTE_ENTRIES: usize = 4096;

@@ -2370,6 +2370,7 @@ name = "pixel-io"
 version = "0.1.0"
 dependencies = [
  "crc32fast",
+ "flate2",
  "pixel-core",
  "png 0.18.1",
  "serde",

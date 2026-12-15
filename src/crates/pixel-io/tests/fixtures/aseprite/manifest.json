@@ -1,0 +1,750 @@
+{
+  "schemaVersion": 1,
+  "note": "Self-generated from the public Aseprite file format specification for read-only importer tests. No real artwork or third-party assets are included.",
+  "samples": [
+    {
+      "file": "rgba_single_layer.aseprite",
+      "kind": "valid",
+      "description": "16x16 RGBA, one normal layer, one raw uncompressed cel.",
+      "expected": {
+        "width": 16,
+        "height": 16,
+        "depth": 32,
+        "frames": 1,
+        "layers": 1,
+        "groups": 0,
+        "cels": 1,
+        "tags": 0,
+        "paletteColors": null,
+        "linkedCels": 0,
+        "features": [
+          "rgba",
+          "raw-cel",
+          "single-frame"
+        ],
+        "lossCodes": []
+      }
+    },
+    {
+      "file": "rgba_compressed.aseprite",
+      "kind": "valid",
+      "description": "16x16 RGBA with a zlib-compressed cel containing transparent pixels.",
+      "expected": {
+        "width": 16,
+        "height": 16,
+        "depth": 32,
+        "frames": 1,
+        "layers": 1,
+        "groups": 0,
+        "cels": 1,
+        "tags": 0,
+        "paletteColors": null,
+        "linkedCels": 0,
+        "features": [
+          "rgba",
+          "compressed-cel"
+        ],
+        "lossCodes": []
+      }
+    },
+    {
+      "file": "rgba_multiframe.aseprite",
+      "kind": "valid",
+      "description": "8x8 RGBA, 3 frames; frame duration overrides speed and 0 falls back to header speed.",
+      "expected": {
+        "width": 8,
+        "height": 8,
+        "depth": 32,
+        "frames": 3,
+        "layers": 1,
+        "groups": 0,
+        "cels": 3,
+        "tags": 0,
+        "paletteColors": null,
+        "linkedCels": 0,
+        "features": [
+          "rgba",
+          "multi-frame",
+          "frame-duration"
+        ],
+        "lossCodes": []
+      }
+    },
+    {
+      "file": "rgba_duration_clamp.aseprite",
+      "kind": "valid",
+      "description": "4x4 RGBA with 70000ms duration (clamped) and 0 speed/duration (defaulted).",
+      "expected": {
+        "width": 4,
+        "height": 4,
+        "depth": 32,
+        "frames": 2,
+        "layers": 1,
+        "groups": 0,
+        "cels": 2,
+        "tags": 0,
+        "paletteColors": null,
+        "linkedCels": 0,
+        "features": [
+          "rgba",
+          "frame-duration",
+          "loss"
+        ],
+        "lossCodes": [
+          "frame-duration-clamped",
+          "frame-duration-defaulted"
+        ]
+      }
+    },
+    {
+      "file": "rgba_new_chunk_count.aseprite",
+      "kind": "valid",
+      "description": "8x8 RGBA frame with old chunk count 0xFFFF and real count in new chunk count field.",
+      "expected": {
+        "width": 8,
+        "height": 8,
+        "depth": 32,
+        "frames": 1,
+        "layers": 1,
+        "groups": 0,
+        "cels": 1,
+        "tags": 0,
+        "paletteColors": null,
+        "linkedCels": 0,
+        "features": [
+          "rgba",
+          "new-chunk-count"
+        ],
+        "lossCodes": []
+      }
+    },
+    {
+      "file": "rgba_groups.aseprite",
+      "kind": "valid",
+      "description": "16x8 RGBA with two top-level groups and children, group opacity/visibility.",
+      "expected": {
+        "width": 16,
+        "height": 8,
+        "depth": 32,
+        "frames": 1,
+        "layers": 5,
+        "groups": 2,
+        "cels": 2,
+        "tags": 0,
+        "paletteColors": null,
+        "linkedCels": 0,
+        "features": [
+          "rgba",
+          "groups"
+        ],
+        "lossCodes": []
+      }
+    },
+    {
+      "file": "rgba_nested_groups.aseprite",
+      "kind": "valid",
+      "description": "8x8 RGBA with nested group depth 2.",
+      "expected": {
+        "width": 8,
+        "height": 8,
+        "depth": 32,
+        "frames": 1,
+        "layers": 4,
+        "groups": 2,
+        "cels": 1,
+        "tags": 0,
+        "paletteColors": null,
+        "linkedCels": 0,
+        "features": [
+          "rgba",
+          "nested-groups"
+        ],
+        "lossCodes": []
+      }
+    },
+    {
+      "file": "rgba_blend_modes.aseprite",
+      "kind": "valid",
+      "description": "8x8 RGBA with six supported blend modes and one unsupported Color Dodge layer.",
+      "expected": {
+        "width": 8,
+        "height": 8,
+        "depth": 32,
+        "frames": 1,
+        "layers": 7,
+        "groups": 0,
+        "cels": 1,
+        "tags": 0,
+        "paletteColors": null,
+        "linkedCels": 0,
+        "features": [
+          "rgba",
+          "blend-modes",
+          "loss"
+        ],
+        "lossCodes": [
+          "blend-mode-mapped"
+        ]
+      }
+    },
+    {
+      "file": "rgba_layer_flags.aseprite",
+      "kind": "valid",
+      "description": "8x8 RGBA with hidden, locked, background-flag and reference layers.",
+      "expected": {
+        "width": 8,
+        "height": 8,
+        "depth": 32,
+        "frames": 1,
+        "layers": 4,
+        "groups": 0,
+        "cels": 1,
+        "tags": 0,
+        "paletteColors": null,
+        "linkedCels": 0,
+        "droppedLayers": 1,
+        "features": [
+          "rgba",
+          "layer-flags",
+          "loss"
+        ],
+        "lossCodes": [
+          "layer-background-flag-ignored",
+          "reference-layer-dropped"
+        ]
+      }
+    },
+    {
+      "file": "rgba_linked_cels.aseprite",
+      "kind": "valid",
+      "description": "8x8 RGBA, 2 frames; second frame's cel links to frame 0.",
+      "expected": {
+        "width": 8,
+        "height": 8,
+        "depth": 32,
+        "frames": 2,
+        "layers": 1,
+        "groups": 0,
+        "cels": 2,
+        "tags": 0,
+        "paletteColors": null,
+        "linkedCels": 1,
+        "features": [
+          "rgba",
+          "linked-cel"
+        ],
+        "lossCodes": []
+      }
+    },
+    {
+      "file": "rgba_cel_offset.aseprite",
+      "kind": "valid",
+      "description": "16x16 RGBA with a cel at negative offset (-4, 3).",
+      "expected": {
+        "width": 16,
+        "height": 16,
+        "depth": 32,
+        "frames": 1,
+        "layers": 1,
+        "groups": 0,
+        "cels": 1,
+        "tags": 0,
+        "paletteColors": null,
+        "linkedCels": 0,
+        "features": [
+          "rgba",
+          "cel-offset"
+        ],
+        "lossCodes": []
+      }
+    },
+    {
+      "file": "rgba_cel_opacity_zindex.aseprite",
+      "kind": "valid",
+      "description": "8x8 RGBA with layer opacity 200, cel opacity 128 and nonzero cel z-index.",
+      "expected": {
+        "width": 8,
+        "height": 8,
+        "depth": 32,
+        "frames": 1,
+        "layers": 1,
+        "groups": 0,
+        "cels": 1,
+        "tags": 0,
+        "paletteColors": null,
+        "linkedCels": 0,
+        "features": [
+          "rgba",
+          "cel-opacity",
+          "cel-z-index",
+          "loss"
+        ],
+        "lossCodes": [
+          "cel-opacity-baked",
+          "cel-z-index-ignored"
+        ]
+      }
+    },
+    {
+      "file": "rgba_tags.aseprite",
+      "kind": "valid",
+      "description": "8x8 RGBA 4 frames with all four tag directions and one repeat count > 1.",
+      "expected": {
+        "width": 8,
+        "height": 8,
+        "depth": 32,
+        "frames": 4,
+        "layers": 1,
+        "groups": 0,
+        "cels": 4,
+        "tags": 4,
+        "paletteColors": null,
+        "linkedCels": 0,
+        "features": [
+          "rgba",
+          "tags",
+          "loss"
+        ],
+        "lossCodes": [
+          "tag-repeat-ignored"
+        ]
+      }
+    },
+    {
+      "file": "grayscale_basic.aseprite",
+      "kind": "valid",
+      "description": "8x8 16-bit grayscale (gray+alpha) raw cel.",
+      "expected": {
+        "width": 8,
+        "height": 8,
+        "depth": 16,
+        "frames": 1,
+        "layers": 1,
+        "groups": 0,
+        "cels": 1,
+        "tags": 0,
+        "paletteColors": null,
+        "linkedCels": 0,
+        "features": [
+          "grayscale",
+          "raw-cel",
+          "loss"
+        ],
+        "lossCodes": [
+          "grayscale-to-rgba"
+        ]
+      }
+    },
+    {
+      "file": "grayscale_compressed.aseprite",
+      "kind": "valid",
+      "description": "4x4 16-bit grayscale compressed cel across 2 frames.",
+      "expected": {
+        "width": 4,
+        "height": 4,
+        "depth": 16,
+        "frames": 2,
+        "layers": 1,
+        "groups": 0,
+        "cels": 2,
+        "tags": 0,
+        "paletteColors": null,
+        "linkedCels": 0,
+        "features": [
+          "grayscale",
+          "compressed-cel",
+          "loss"
+        ],
+        "lossCodes": [
+          "grayscale-to-rgba"
+        ]
+      }
+    },
+    {
+      "file": "indexed_new_palette.aseprite",
+      "kind": "valid",
+      "description": "8x8 8-bit indexed with a 16-color new palette and transparent index 0.",
+      "expected": {
+        "width": 8,
+        "height": 8,
+        "depth": 8,
+        "frames": 1,
+        "layers": 1,
+        "groups": 0,
+        "cels": 1,
+        "tags": 0,
+        "paletteColors": 16,
+        "linkedCels": 0,
+        "features": [
+          "indexed",
+          "new-palette",
+          "raw-cel",
+          "loss"
+        ],
+        "lossCodes": [
+          "indexed-to-rgba"
+        ]
+      }
+    },
+    {
+      "file": "indexed_large_palette.aseprite",
+      "kind": "valid",
+      "description": "8x8 8-bit indexed with a 40-color palette (truncated to 32) and named entries.",
+      "expected": {
+        "width": 8,
+        "height": 8,
+        "depth": 8,
+        "frames": 1,
+        "layers": 1,
+        "groups": 0,
+        "cels": 1,
+        "tags": 0,
+        "paletteColors": 32,
+        "linkedCels": 0,
+        "features": [
+          "indexed",
+          "new-palette",
+          "compressed-cel",
+          "loss"
+        ],
+        "lossCodes": [
+          "indexed-to-rgba",
+          "palette-truncated",
+          "palette-entry-name-dropped"
+        ]
+      }
+    },
+    {
+      "file": "indexed_old_palette.aseprite",
+      "kind": "valid",
+      "description": "4x4 8-bit indexed with old 0x0004 palette (8 colors).",
+      "expected": {
+        "width": 4,
+        "height": 4,
+        "depth": 8,
+        "frames": 1,
+        "layers": 1,
+        "groups": 0,
+        "cels": 1,
+        "tags": 0,
+        "paletteColors": 8,
+        "linkedCels": 0,
+        "features": [
+          "indexed",
+          "old-palette",
+          "loss"
+        ],
+        "lossCodes": [
+          "indexed-to-rgba"
+        ]
+      }
+    },
+    {
+      "file": "indexed_old_palette_6bit.aseprite",
+      "kind": "valid",
+      "description": "4x4 8-bit indexed with old 0x0011 6-bit palette (8 colors).",
+      "expected": {
+        "width": 4,
+        "height": 4,
+        "depth": 8,
+        "frames": 1,
+        "layers": 1,
+        "groups": 0,
+        "cels": 1,
+        "tags": 0,
+        "paletteColors": 8,
+        "linkedCels": 0,
+        "features": [
+          "indexed",
+          "old-palette-6bit",
+          "loss"
+        ],
+        "lossCodes": [
+          "indexed-to-rgba"
+        ]
+      }
+    },
+    {
+      "file": "empty_layers.aseprite",
+      "kind": "valid",
+      "description": "8x8 RGBA with 3 layers and no cels across 2 frames.",
+      "expected": {
+        "width": 8,
+        "height": 8,
+        "depth": 32,
+        "frames": 2,
+        "layers": 3,
+        "groups": 0,
+        "cels": 0,
+        "tags": 0,
+        "paletteColors": null,
+        "linkedCels": 0,
+        "features": [
+          "rgba",
+          "empty-layers"
+        ],
+        "lossCodes": []
+      }
+    },
+    {
+      "file": "single_pixel.aseprite",
+      "kind": "valid",
+      "description": "1x1 RGBA canvas with one pixel cel.",
+      "expected": {
+        "width": 1,
+        "height": 1,
+        "depth": 32,
+        "frames": 1,
+        "layers": 1,
+        "groups": 0,
+        "cels": 1,
+        "tags": 0,
+        "paletteColors": null,
+        "linkedCels": 0,
+        "features": [
+          "rgba",
+          "boundary"
+        ],
+        "lossCodes": []
+      }
+    },
+    {
+      "file": "max_canvas_compressed.aseprite",
+      "kind": "valid",
+      "description": "1024x1024 RGBA compressed solid checker cel at the canvas limit.",
+      "expected": {
+        "width": 1024,
+        "height": 1024,
+        "depth": 32,
+        "frames": 1,
+        "layers": 1,
+        "groups": 0,
+        "cels": 1,
+        "tags": 0,
+        "paletteColors": null,
+        "linkedCels": 0,
+        "features": [
+          "rgba",
+          "compressed-cel",
+          "max-canvas"
+        ],
+        "lossCodes": []
+      }
+    },
+    {
+      "file": "unicode_names.aseprite",
+      "kind": "valid",
+      "description": "8x8 RGBA with UTF-8 Chinese/emoji layer and tag names.",
+      "expected": {
+        "width": 8,
+        "height": 8,
+        "depth": 32,
+        "frames": 2,
+        "layers": 1,
+        "groups": 0,
+        "cels": 2,
+        "tags": 1,
+        "paletteColors": null,
+        "linkedCels": 0,
+        "features": [
+          "rgba",
+          "unicode-names"
+        ],
+        "lossCodes": []
+      }
+    },
+    {
+      "file": "uuid_layers.aseprite",
+      "kind": "valid",
+      "description": "8x8 RGBA with header UUID flag and a 16-byte layer UUID.",
+      "expected": {
+        "width": 8,
+        "height": 8,
+        "depth": 32,
+        "frames": 1,
+        "layers": 1,
+        "groups": 0,
+        "cels": 1,
+        "tags": 0,
+        "paletteColors": null,
+        "linkedCels": 0,
+        "features": [
+          "rgba",
+          "layer-uuid"
+        ],
+        "lossCodes": []
+      }
+    },
+    {
+      "file": "extra_chunks.aseprite",
+      "kind": "valid",
+      "description": "8x8 RGBA with color profile, cel extra, external files, mask, slice, user data and unknown chunk.",
+      "expected": {
+        "width": 8,
+        "height": 8,
+        "depth": 32,
+        "frames": 1,
+        "layers": 1,
+        "groups": 0,
+        "cels": 1,
+        "tags": 0,
+        "paletteColors": null,
+        "linkedCels": 0,
+        "features": [
+          "rgba",
+          "extra-chunks",
+          "loss"
+        ],
+        "lossCodes": [
+          "cel-extra-ignored",
+          "color-profile-ignored",
+          "external-files-ignored",
+          "mask-ignored",
+          "slice-ignored",
+          "unknown-chunk-ignored",
+          "user-data-ignored"
+        ]
+      }
+    },
+    {
+      "file": "color_profile_icc.aseprite",
+      "kind": "valid",
+      "description": "4x4 RGBA with an ICC color profile chunk.",
+      "expected": {
+        "width": 4,
+        "height": 4,
+        "depth": 32,
+        "frames": 1,
+        "layers": 1,
+        "groups": 0,
+        "cels": 1,
+        "tags": 0,
+        "paletteColors": null,
+        "linkedCels": 0,
+        "features": [
+          "rgba",
+          "icc-profile",
+          "loss"
+        ],
+        "lossCodes": [
+          "color-profile-ignored"
+        ]
+      }
+    },
+    {
+      "file": "tilemap_unsupported.aseprite",
+      "kind": "valid",
+      "description": "16x16 RGBA with one normal layer and one tilemap layer/cel plus tileset.",
+      "expected": {
+        "width": 16,
+        "height": 16,
+        "depth": 32,
+        "frames": 1,
+        "layers": 2,
+        "groups": 0,
+        "cels": 2,
+        "tags": 0,
+        "paletteColors": null,
+        "linkedCels": 0,
+        "droppedLayers": 1,
+        "droppedCels": 1,
+        "features": [
+          "rgba",
+          "tilemap",
+          "loss"
+        ],
+        "lossCodes": [
+          "tilemap-layer-dropped",
+          "tileset-ignored"
+        ]
+      }
+    },
+    {
+      "file": "layer_opacity_flags_off.aseprite",
+      "kind": "valid",
+      "description": "8x8 RGBA with header flags 0; layer opacity 128 is ignored and reported.",
+      "expected": {
+        "width": 8,
+        "height": 8,
+        "depth": 32,
+        "frames": 1,
+        "layers": 1,
+        "groups": 0,
+        "cels": 1,
+        "tags": 0,
+        "paletteColors": null,
+        "linkedCels": 0,
+        "features": [
+          "rgba",
+          "flags",
+          "loss"
+        ],
+        "lossCodes": [
+          "layer-opacity-ignored"
+        ]
+      }
+    }
+  ],
+  "malformed": [
+    {
+      "file": "truncated_header.aseprite",
+      "description": "File ends before the 128-byte header completes.",
+      "expectedError": "truncated-header"
+    },
+    {
+      "file": "bad_header_magic.aseprite",
+      "description": "Header magic is not 0xA5E0.",
+      "expectedError": "invalid-magic"
+    },
+    {
+      "file": "zero_width.aseprite",
+      "description": "Canvas width is zero.",
+      "expectedError": "invalid-canvas"
+    },
+    {
+      "file": "unsupported_depth.aseprite",
+      "description": "Unsupported 24-bit color depth.",
+      "expectedError": "unsupported-depth"
+    },
+    {
+      "file": "bad_frame_magic.aseprite",
+      "description": "Frame magic is not 0xF1FA.",
+      "expectedError": "invalid-frame-magic"
+    },
+    {
+      "file": "zero_frames.aseprite",
+      "description": "Header declares zero frames.",
+      "expectedError": "no-frames"
+    },
+    {
+      "file": "truncated_frame.aseprite",
+      "description": "File truncates inside the first frame body.",
+      "expectedError": "truncated-frame"
+    },
+    {
+      "file": "bad_frame_size.aseprite",
+      "description": "Frame size exceeds the remaining file bytes.",
+      "expectedError": "chunk-out-of-bounds"
+    },
+    {
+      "file": "bad_zlib.aseprite",
+      "description": "Compressed cel payload is not valid zlib data.",
+      "expectedError": "invalid-zlib"
+    },
+    {
+      "file": "oversize_canvas.aseprite",
+      "description": "Canvas is 1025x1025, above the 1024 limit.",
+      "expectedError": "canvas-too-large"
+    },
+    {
+      "file": "too_many_layers.aseprite",
+      "description": "Header declares a 16x16 file with 65 layer chunks (>64 layers).",
+      "expectedError": "too-many-layers"
+    },
+    {
+      "file": "invalid_utf8_name.aseprite",
+      "description": "Layer name contains an invalid UTF-8 byte.",
+      "expectedError": "invalid-string"
+    }
+  ]
+}

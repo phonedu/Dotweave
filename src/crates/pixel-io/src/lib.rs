@@ -1,13 +1,15 @@
-//! `.pxproj` project container and PNG helpers.
+//! `.pxproj` project container, `.aseprite` read-only parser, and PNG helpers.
 //!
 //! manifest.json + palette.json + cels/*.png inside a ZIP.
 //!
 //! See `docs/ARCHITECTURE.md` for the container contract.
 //! No path in this crate panics on malformed input; all failures surface as
-//! [`PxprojError::IO`] or [`PxprojError::InvalidArgument`].
+//! [`PxprojError::IO`] or [`PxprojError::InvalidArgument`], or as a typed
+//! [`AsepriteError`] for the read-only `.aseprite` parser.
 
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+pub mod aseprite;
 pub mod error;
 pub mod gpl;
 pub mod limits;
@@ -16,6 +18,11 @@ pub mod png;
 pub mod project;
 pub mod watermark;
 
+pub use aseprite::{
+    parse as parse_aseprite, AsepriteCel, AsepriteCelData, AsepriteChunk, AsepriteColorProfile,
+    AsepriteDepth, AsepriteError, AsepriteFile, AsepriteFrame, AsepriteHeader, AsepriteLayer,
+    AsepriteOldPalette, AsepritePalette, AsepritePaletteEntry, AsepriteTag, AsepriteUserData,
+};
 pub use error::{PxprojError, Result};
 pub use gpl::{parse_gpl, parse_gpl_with_meta, GplPalette};
 pub use manifest::{
