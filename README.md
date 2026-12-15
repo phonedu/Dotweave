@@ -5,7 +5,7 @@
 **跨设备的像素画与逐帧动画编辑器**
 
 [![License](https://img.shields.io/badge/license-Apache--2.0-3b82f6.svg)](LICENSE)
-[![Release](https://img.shields.io/badge/release-v0.1.1-56a8ff.svg)](https://github.com/phonedu/Dotweave/releases)
+[![Release](https://img.shields.io/badge/release-v0.1.2-56a8ff.svg)](https://github.com/phonedu/Dotweave/releases)
 [![Rust + WASM](https://img.shields.io/badge/Rust-WASM-orange.svg)](https://www.rust-lang.org/)
 [![Platforms](https://img.shields.io/badge/platforms-Web%20%7C%20Windows%20%7C%20Linux%20%7C%20Android-555.svg)](https://github.com/phonedu/Dotweave/releases)
 

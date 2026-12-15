@@ -862,13 +862,14 @@ function onKeyUp(e) {
 }
 
 // ---- Mobile/browser back navigation ----
-// A single history sentinel represents one back-able UI layer. Android's back
-// gesture/button (via WebView history), browser Back and in-app edge swipes all
-// move through the same stack: settings detail -> settings -> dialog -> home.
-// Re-arm the sentinel after each back while another layer remains.
+// A single history sentinel represents one back-able UI layer. Android's system
+// back gesture/button (via WebView history) and browser Back move through the
+// same stack: settings detail -> settings -> dialog -> home. Re-arm the sentinel
+// after each back while another layer remains. Do not also intercept edge
+// touches: on gesture-navigation devices the system back gesture and a JS
+// history.back() would race and can make the native activity finish instead.
 let backGuard = false;
 let ignorePop = 0;
-let edgeSwipe = null;
 
 function overlayOpen(id) {
   const el = document.getElementById(id);
@@ -971,36 +972,6 @@ function onHistoryPopState() {
   syncBackGuard();
 }
 
-function onEdgeTouchStart(event) {
-  edgeSwipe = null;
-  if (!window.matchMedia('(pointer: coarse)').matches || event.touches.length !== 1) return;
-  const touch = event.touches[0];
-  const edge = 24;
-  const side = touch.clientX <= edge
-    ? 'left'
-    : touch.clientX >= window.innerWidth - edge ? 'right' : null;
-  if (!side) return;
-  edgeSwipe = { x: touch.clientX, y: touch.clientY, time: performance.now(), side };
-}
-
-function onEdgeTouchEnd(event) {
-  if (!edgeSwipe) return;
-  const touch = event.changedTouches[0];
-  const dx = touch.clientX - edgeSwipe.x;
-  const dy = touch.clientY - edgeSwipe.y;
-  const elapsed = performance.now() - edgeSwipe.time;
-  const side = edgeSwipe.side;
-  edgeSwipe = null;
-  const swiped = elapsed < 800 && Math.abs(dy) < 48
-    && ((side === 'left' && dx > 64) || (side === 'right' && dx < -64));
-  if (!swiped || !backActionAvailable()) return;
-  if (backGuard) history.back();
-  else {
-    closeTopBackLayer();
-    syncBackGuard();
-  }
-}
-
 function wireBackNavigation() {
   const ids = [
     'command-palette', 'loss-dialog', 'tag-dialog', 'export-dialog', 'new-dialog',
@@ -1014,9 +985,6 @@ function wireBackNavigation() {
   const shell = $('#settings-shell');
   if (shell) observer.observe(shell, { attributes: true, attributeFilter: ['class'] });
   window.addEventListener('popstate', onHistoryPopState);
-  window.addEventListener('touchstart', onEdgeTouchStart, { passive: true });
-  window.addEventListener('touchend', onEdgeTouchEnd, { passive: true });
-  window.addEventListener('touchcancel', () => { edgeSwipe = null; }, { passive: true });
   syncBackGuard();
 }
 
