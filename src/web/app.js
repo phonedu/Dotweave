@@ -2849,7 +2849,7 @@ function wire() {
     const clamp = (value) => Math.max(1, Math.min(1024, Math.round(Number(value) || 1)));
     const w = clamp($('#new-width').value);
     const h = clamp($('#new-height').value);
-    const scale = Math.min(88 / w, 88 / h);
+    const scale = Math.min(72 / w, 72 / h);
     const box = $('#new-preview-box');
     if (box) {
       box.style.width = `${Math.max(8, Math.round(w * scale))}px`;
