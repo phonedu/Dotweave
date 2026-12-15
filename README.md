@@ -118,6 +118,15 @@ npm run build:android    # Android arm64 自签 APK（需签名环境与 Android
 - 提交使用 DCO（`git commit -s`），不要求 CLA。
 - 不要用真实作品做测试样本；使用临时目录或生成的样本工程。
 
+## 支持项目
+
+Dotweave 由个人维护。如果这个项目对你有帮助，可以通过爱发电支持持续开发：
+
+[![支持 Dotweave](https://img.shields.io/badge/%E7%88%B1%E5%8F%91%E7%94%B5-%E6%94%AF%E6%8C%81%20Dotweave-946ce6.svg)](https://afdian.com/a/dotweave)
+
+- 爱发电主页：<https://afdian.com/a/dotweave>
+- 赞助不改变本项目的 Apache-2.0 许可，也不购买功能排期或路线图控制权；感谢每一份支持。
+
 ## 许可
 
 Apache License 2.0，见 [LICENSE](LICENSE) 与 [NOTICE](NOTICE)。Copyright 2026 phonedu。第三方组件许可见 [THIRD_PARTY.md](THIRD_PARTY.md)，项目来源说明见 [PROVENANCE.md](PROVENANCE.md)。
