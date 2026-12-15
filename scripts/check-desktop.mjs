@@ -43,6 +43,37 @@ if (!errors.length) {
   if (!/connect-src[^;]*ipc:/.test(csp) || !/connect-src[^;]*http:\/\/ipc\.localhost/.test(csp)) {
     errors.push("CSP connect-src must allow Tauri IPC (ipc: http://ipc.localhost)");
   }
+  if (!/connect-src[^;]*https:\/\/raw\.githubusercontent\.com(\s|;|$)/.test(csp)) {
+    errors.push("CSP connect-src must allow the official theme repository (https://raw.githubusercontent.com)");
+  }
+  const connectDirective = /connect-src([^;]*)/.exec(csp)?.[1] ?? "";
+  const connectHosts = [...connectDirective.matchAll(/https?:\/\/[^\s;]+/g)].map((match) => match[0]);
+  const allowedConnectHosts = new Set([
+    "http://ipc.localhost",
+    "https://gitee.com",
+    "https://*.gitee.com",
+    "https://raw.githubusercontent.com",
+  ]);
+  const unexpectedConnectHosts = connectHosts.filter((host) => !allowedConnectHosts.has(host));
+  if (unexpectedConnectHosts.length) {
+    errors.push(`CSP connect-src has unexpected hosts: ${unexpectedConnectHosts.join(", ")}`);
+  }
+  const repoJs = read("src/web/theme-repo.js");
+  const officialRepo = "https://raw.githubusercontent.com/phonedu/Dotweave-themes/main/";
+  if (!repoJs.includes(`'${officialRepo}'`) && !repoJs.includes(`"${officialRepo}"`) && !repoJs.includes(`\`${officialRepo}\``)) {
+    errors.push("theme-repo.js must target the official Dotweave-themes repository");
+  }
+  const repoUrls = [...repoJs.matchAll(/https?:\/\/[^\s'"`)]+/g)].map((match) => match[0]);
+  const unexpectedRepoUrls = [...new Set(repoUrls.filter((url) => url !== officialRepo))];
+  if (unexpectedRepoUrls.length) {
+    errors.push(`theme-repo.js must reference only ${officialRepo} (got ${unexpectedRepoUrls.join(", ")})`);
+  }
+  if (/['"`]\/\/[A-Za-z0-9]/.test(repoJs)) {
+    errors.push("theme-repo.js must not use protocol-relative URLs");
+  }
+  if (/<script|eval\(|new Function/.test(repoJs)) {
+    errors.push("theme-repo.js must not use remote scripts or eval");
+  }
   if (conf.bundle?.active !== true) errors.push("bundle.active must be true");
 
   const caps = JSON.parse(read("src/crates/pixel-desktop/capabilities/default.json"));

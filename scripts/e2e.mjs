@@ -77,6 +77,46 @@ async function waitSession(page) {
   );
 }
 
+const PNG_CRC_TABLE = (() => {
+  const table = new Uint32Array(256);
+  for (let index = 0; index < 256; index += 1) {
+    let value = index;
+    for (let bit = 0; bit < 8; bit += 1) value = value & 1 ? 0xedb88320 ^ (value >>> 1) : value >>> 1;
+    table[index] = value >>> 0;
+  }
+  return table;
+})();
+
+function pngCrc32(buffer) {
+  let crc = 0xffffffff;
+  for (const byte of buffer) crc = PNG_CRC_TABLE[(crc ^ byte) & 0xff] ^ (crc >>> 8);
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+function makeTestPng(width, height) {
+  const chunk = (type, data) => {
+    const length = Buffer.alloc(4);
+    length.writeUInt32BE(data.length);
+    const body = Buffer.concat([Buffer.from(type, "ascii"), data]);
+    const crc = Buffer.alloc(4);
+    crc.writeUInt32BE(pngCrc32(body));
+    return Buffer.concat([length, body, crc]);
+  };
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(width, 0);
+  ihdr.writeUInt32BE(height, 4);
+  ihdr[8] = 8;
+  ihdr[9] = 2;
+  const row = Buffer.alloc(width * 3 + 1);
+  const raw = Buffer.concat(Array.from({ length: height }, () => row));
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk("IHDR", ihdr),
+    chunk("IDAT", deflateSync(raw)),
+    chunk("IEND", Buffer.alloc(0)),
+  ]);
+}
+
 // Create/open/export moved into the "more" menu ; save stays in the bar.
 async function openMore(page) {
   await page.locator("#btn-more").click();
@@ -533,6 +573,59 @@ async function main() {
   });
   const page = await context.newPage();
   const pageErrors = [];
+  // Theme repository requests are mocked; default mode aborts quickly so other
+  // steps never touch the real GitHub raw host.
+  const repoMock = {
+    mode: "fail",
+    requests: [],
+    index: null,
+    themes: {},
+    preview: null,
+    delayMs: 0,
+  };
+  const externalRequests = [];
+  await context.route("**/*", async (route) => {
+    const url = route.request().url();
+    if (url.startsWith(base)) {
+      await route.continue();
+      return;
+    }
+    const prefix = "https://raw.githubusercontent.com/phonedu/Dotweave-themes/main/";
+    if (!url.startsWith(prefix)) {
+      externalRequests.push(url);
+      await route.abort();
+      return;
+    }
+    const path = url.slice(prefix.length);
+    repoMock.requests.push(path);
+    try {
+      if (repoMock.delayMs) await new Promise((resolve) => setTimeout(resolve, repoMock.delayMs));
+      if (repoMock.mode !== "ok") {
+        await route.abort();
+        return;
+      }
+      if (path === "index.json") {
+        await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(repoMock.index) });
+        return;
+      }
+      if (Object.prototype.hasOwnProperty.call(repoMock.themes, path)) {
+        const entry = repoMock.themes[path];
+        await route.fulfill({
+          status: entry.status || 200,
+          contentType: "application/json",
+          body: typeof entry.body === "string" ? entry.body : JSON.stringify(entry.body),
+        });
+        return;
+      }
+      if (path.endsWith("/preview.png")) {
+        await route.fulfill({ status: 200, contentType: "image/png", body: repoMock.preview });
+        return;
+      }
+      await route.abort();
+    } catch {
+      // The page may close while a background preview request is in flight.
+    }
+  });
   page.on("pageerror", (error) => {
     pageErrors.push(String(error));
     console.error("pageerror:", error.stack || String(error));
@@ -5197,6 +5290,263 @@ async function main() {
       await waitSession(page);
     });
 
+    await runStep("theme repository fetches by default and installs or updates themes", async () => {
+      const PREVIEW_PNG = makeTestPng(512, 320);
+      const XSS_DESCRIPTION = "<img src=x onerror=window.__xss=1>";
+      const tokenNames = [
+        "surface-desk", "surface-chrome", "surface-panel", "surface-menu", "surface-status",
+        "text-primary", "text-secondary", "text-tertiary", "text-disabled", "on-brand",
+        "line-hairline", "line-soft", "focus", "brand", "brand-fill", "brand-text",
+        "status-success", "status-warning", "status-danger", "status-danger-fill",
+        "status-danger-text", "status-info", "state-hover", "state-active", "state-selected",
+        "state-disabled", "checker-a", "checker-b", "canvas-grid", "canvas-edge",
+        "select-ink", "select-ink-alt", "cursor-ink", "onion-prev", "onion-next", "guide",
+      ];
+      const colors = await page.evaluate((names) => {
+        const style = getComputedStyle(document.documentElement);
+        const out = {};
+        for (const name of names) out[name] = style.getPropertyValue(`--${name}`).trim();
+        return out;
+      }, tokenNames);
+      const baseTheme = {
+        schemaVersion: 1,
+        id: "repo-a",
+        name: "仓库主题 A",
+        base: "dark",
+        description: "仓库测试主题",
+        author: { name: "Dotweave", url: "https://github.com/phonedu" },
+        license: "Apache-2.0",
+        version: "1.0.0",
+        updatedAt: "2026-12-15",
+        tags: ["test"],
+        colors,
+        options: {},
+      };
+      const badTheme = JSON.parse(JSON.stringify(baseTheme));
+      badTheme.id = "repo-b";
+      badTheme.name = "坏主题 B";
+      delete badTheme.colors["text-primary"];
+      const indexFor = (versionA = "1.0.0", nameA = "仓库主题 A") => ({
+        schemaVersion: 1,
+        themes: [
+          {
+            id: "repo-a",
+            name: nameA,
+            version: versionA,
+            base: "dark",
+            description: "仓库测试主题",
+            author: { name: "Dotweave", url: "https://github.com/phonedu" },
+            license: "Apache-2.0",
+            tags: ["test"],
+            path: "themes/repo-a/theme.json",
+            preview: "themes/repo-a/preview.png",
+            updatedAt: "2026-12-15",
+          },
+          {
+            id: "repo-b",
+            name: "坏主题 B",
+            version: "1.0.0",
+            base: "dark",
+            description: XSS_DESCRIPTION,
+            author: { name: "Dotweave" },
+            license: "Apache-2.0",
+            path: "themes/repo-b/theme.json",
+            preview: null,
+            updatedAt: "2026-12-15",
+          },
+        ],
+      });
+      const idbThemes = () => page.evaluate((version) => new Promise((resolve, reject) => {
+        const req = indexedDB.open("pixeltool", version);
+        req.onsuccess = () => {
+          const db = req.result;
+          const tx = db.transaction("themes", "readonly");
+          const all = tx.objectStore("themes").getAll();
+          all.onsuccess = () => resolve(all.result);
+          all.onerror = () => reject(all.error);
+        };
+        req.onerror = () => reject(req.error);
+      }), DB_VERSION);
+      const localRows = () => page.evaluate(() => [...document.querySelectorAll("#custom-theme-list .custom-theme-row:not(.builtin-theme-row)")]
+        .map((row) => ({ id: row.dataset.themeId, name: row.querySelector("b")?.textContent, on: row.classList.contains("on") })));
+      const repoButtons = () => page.evaluate(() => Object.fromEntries(
+        [...document.querySelectorAll("#repo-theme-list .repo-theme-row")].map((row) => [
+          row.dataset.repoTheme,
+          { text: row.querySelector(".repo-theme-action")?.textContent, disabled: row.querySelector(".repo-theme-action")?.disabled },
+        ])
+      ));
+
+      // Default fetch on opening appearance; failure is stated explicitly and
+      // no separate "browse repository" button exists.
+      repoMock.mode = "fail";
+      repoMock.requests.length = 0;
+      await page.evaluate(() => window.__openSettings("appearance"));
+      await page.waitForFunction(() => document.querySelector("#repo-theme-status")?.textContent.includes("主题仓库拉取失败"));
+      assert(repoMock.requests.includes("index.json"), `appearance did not auto-fetch the repository: ${JSON.stringify(repoMock.requests)}`);
+      const noBrowse = await page.evaluate(() => {
+        const panel = document.querySelector('[data-settings-panel="appearance"]');
+        return ![...panel.querySelectorAll("button")].some((button) => /浏览.*主题仓库|主题仓库.*浏览/.test(button.textContent));
+      });
+      assert(noBrowse, "appearance still exposes a browse-repository button");
+      assert(await page.locator("#repo-theme-retry").isVisible(), "repository failure has no retry control");
+      assert((await localRows()).length === 0, "repository failure disturbed the local theme list");
+
+      repoMock.mode = "ok";
+      repoMock.preview = PREVIEW_PNG;
+      repoMock.index = indexFor();
+      repoMock.themes = {
+        "themes/repo-a/theme.json": { body: baseTheme },
+        "themes/repo-b/theme.json": { body: badTheme },
+      };
+      await page.locator("#repo-theme-retry").click();
+      await page.waitForFunction(() => document.querySelectorAll("#repo-theme-list .repo-theme-row").length === 2);
+      const loaded = await page.evaluate(() => ({
+        statusHidden: document.querySelector("#repo-theme-status").hidden,
+        names: [...document.querySelectorAll("#repo-theme-list .repo-theme-copy b")].map((node) => node.textContent),
+        metas: [...document.querySelectorAll("#repo-theme-list .repo-theme-copy small")].map((node) => node.textContent),
+      }));
+      assert(loaded.statusHidden && loaded.names[0] === "仓库主题 A" && loaded.names[1] === "坏主题 B",
+        `repository list did not render: ${JSON.stringify(loaded)}`);
+      assert(loaded.metas[0] === "深色 · Dotweave · v1.0.0", `repository metadata wrong: ${loaded.metas[0]}`);
+      await page.waitForFunction(() => Boolean(document.querySelector('.repo-theme-row[data-repo-theme="repo-a"] .repo-theme-preview img')));
+      assert((await repoButtons())["repo-a"].text === "安装", "install state wrong before install");
+      // Remote metadata containing markup must stay literal in settings search.
+      await page.locator("#settings-search").fill("onerror");
+      await page.waitForFunction(() => document.querySelectorAll("#settings-search-results button").length > 0);
+      const searchSafe = await page.evaluate((description) => ({
+        imgs: document.querySelectorAll("#settings-search-results img").length,
+        text: document.querySelector("#settings-search-results")?.textContent || "",
+        xss: Boolean(window.__xss),
+      }), XSS_DESCRIPTION);
+      assert(searchSafe.imgs === 0 && !searchSafe.xss && searchSafe.text.includes(XSS_DESCRIPTION),
+        `remote metadata was rendered as markup in settings search: ${JSON.stringify(searchSafe)}`);
+      await page.locator("#settings-search").fill("");
+      await page.waitForTimeout(100);
+
+      await page.locator('[data-repo-install="repo-a"]').click();
+      await page.waitForFunction(() => document.querySelector("#toast")?.textContent.includes("已安装并应用"));
+      await page.waitForTimeout(150);
+      const installed = await page.evaluate(() => ({
+        mode: document.documentElement.dataset.themeMode,
+        stored: localStorage.getItem("pixeltool:theme"),
+      }));
+      assert(installed.mode === "custom:repo-a" && installed.stored === "custom:repo-a",
+        `repository theme not applied: ${JSON.stringify(installed)}`);
+      const installedLocal = (await localRows()).find((row) => row.id === "repo-a");
+      assert(installedLocal && installedLocal.name === "仓库主题 A" && installedLocal.on,
+        `installed theme missing from local list: ${JSON.stringify(installedLocal)}`);
+      const installedDb = (await idbThemes()).find((theme) => theme.id === "repo-a");
+      assert(installedDb && installedDb.version === "1.0.0" && installedDb.author?.name === "Dotweave",
+        `installed theme metadata wrong: ${JSON.stringify(installedDb && { id: installedDb.id, version: installedDb.version })}`);
+      assert(JSON.stringify(await repoButtons()).includes('"text":"已安装"'),
+        `repository button did not become installed: ${JSON.stringify(await repoButtons())}`);
+
+      // A newer repository version updates the same slug in place.
+      repoMock.index = indexFor("1.1.0", "仓库主题 A 更新");
+      repoMock.themes["themes/repo-a/theme.json"] = {
+        body: { ...baseTheme, name: "仓库主题 A 更新", version: "1.1.0", updatedAt: "2026-12-16" },
+      };
+      await page.evaluate(() => window.__openSettings("appearance"));
+      await page.waitForFunction(() => {
+        const row = document.querySelector('.repo-theme-row[data-repo-theme="repo-a"]');
+        return row && row.querySelector(".repo-theme-action")?.textContent === "更新";
+      });
+      await page.locator('[data-repo-install="repo-a"]').click();
+      await page.waitForFunction(() => document.querySelector("#toast")?.textContent.includes("已更新并应用"));
+      await page.waitForTimeout(150);
+      const updatedRows = (await localRows()).filter((row) => row.id === "repo-a");
+      assert(updatedRows.length === 1 && updatedRows[0].name === "仓库主题 A 更新",
+        `repository update duplicated the theme: ${JSON.stringify(await localRows())}`);
+      const updatedDb = (await idbThemes()).filter((theme) => theme.id === "repo-a");
+      assert(updatedDb.length === 1 && updatedDb[0].version === "1.1.0",
+        `repository update did not replace version: ${JSON.stringify(updatedDb.map((theme) => theme.version))}`);
+
+      // A theme.json whose version disagrees with the index is refused.
+      repoMock.index = indexFor("1.2.0", "仓库主题 A 未来");
+      await page.evaluate(() => window.__openSettings("appearance"));
+      await page.waitForFunction(() => {
+        const row = document.querySelector('.repo-theme-row[data-repo-theme="repo-a"]');
+        return row && row.querySelector(".repo-theme-action")?.textContent === "更新";
+      });
+      await page.locator('[data-repo-install="repo-a"]').click();
+      await page.waitForFunction(() => document.querySelector("#toast")?.textContent.includes("版本与仓库索引不一致"));
+      assert((await idbThemes()).filter((theme) => theme.id === "repo-a")[0]?.version === "1.1.0",
+        "version-mismatched theme replaced the local theme");
+
+      // Deleting the local theme while an update is in flight cancels the install
+      // instead of resurrecting or overwriting it.
+      repoMock.themes["themes/repo-a/theme.json"] = {
+        body: { ...baseTheme, name: "仓库主题 A 未来", version: "1.2.0", updatedAt: "2026-12-17" },
+      };
+      repoMock.delayMs = 350;
+      await page.evaluate(() => window.__openSettings("appearance"));
+      await page.waitForFunction(() => {
+        const row = document.querySelector('.repo-theme-row[data-repo-theme="repo-a"]');
+        return row && row.querySelector(".repo-theme-action")?.textContent === "更新";
+      });
+      await page.locator('[data-repo-install="repo-a"]').click();
+      await page.waitForTimeout(40);
+      await page.locator(".custom-theme-row[data-theme-id='repo-a'] .custom-theme-icon.danger").click();
+      await page.waitForTimeout(60);
+      await page.locator(".custom-theme-row[data-theme-id='repo-a'] .custom-theme-icon.danger").click();
+      await page.waitForFunction(() => document.querySelector("#toast")?.textContent.includes("主题在本机已改动"), undefined, { timeout: 5000 });
+      repoMock.delayMs = 0;
+      const afterRace = await page.evaluate(() => ({
+        mode: document.documentElement.dataset.themeMode,
+        stored: localStorage.getItem("pixeltool:theme"),
+        local: [...document.querySelectorAll("#custom-theme-list .custom-theme-row:not(.builtin-theme-row)")].map((row) => row.dataset.themeId),
+      }));
+      assert(afterRace.mode === "dark" && afterRace.stored === "dark" && !afterRace.local.includes("repo-a")
+        && !(await idbThemes()).some((theme) => theme.id === "repo-a"),
+      `in-flight install resurrected a deleted theme: ${JSON.stringify(afterRace)}`);
+
+      // A theme that fails validation is refused without touching local themes.
+      await page.locator('[data-repo-install="repo-b"]').click();
+      await page.waitForFunction(() => document.querySelector("#toast")?.textContent.includes("主题安装失败"));
+      assert(!(await localRows()).some((row) => row.id === "repo-b"), "invalid repository theme was stored");
+      assert(!(await idbThemes()).some((theme) => theme.id === "repo-b"), "invalid repository theme reached IDB");
+
+      // Network failure after a successful load still reports failure and keeps
+      // local themes usable.
+      repoMock.mode = "fail";
+      await page.evaluate(() => window.__openSettings("appearance"));
+      await page.waitForFunction(() => document.querySelector("#repo-theme-status")?.textContent.includes("主题仓库拉取失败"));
+      assert((await localRows()).length === 0, "fetch failure changed the local theme list");
+
+      // Mobile layout with repository rows has no horizontal overflow.
+      repoMock.mode = "ok";
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.evaluate(() => window.__openSettings("appearance"));
+      await page.waitForFunction(() => document.querySelectorAll("#repo-theme-list .repo-theme-row").length === 2);
+      await page.waitForTimeout(200);
+      const phone = await page.evaluate(() => {
+        const content = document.querySelector(".settings-content");
+        const list = document.querySelector("#repo-theme-list");
+        const row = document.querySelector("#repo-theme-list .repo-theme-row");
+        const overflow = (el) => el.scrollWidth - el.clientWidth;
+        return {
+          content: overflow(content),
+          list: overflow(list),
+          row: row ? overflow(row) : 0,
+          dialog: document.querySelector("#settings-dialog").scrollWidth - innerWidth,
+        };
+      });
+      assert(phone.content <= 1 && phone.list <= 1 && phone.row <= 1 && phone.dialog <= 1,
+        `390 theme repository overflows horizontally: ${JSON.stringify(phone)}`);
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await page.waitForTimeout(200);
+      await page.locator("#settings-close").click();
+      await page.waitForTimeout(150);
+
+      const allowedPath = (path) => path === "index.json"
+        || /^themes\/[a-z0-9-]+\/(theme\.json|preview\.png)$/.test(path);
+      assert(repoMock.requests.every(allowedPath),
+        `theme repository client requested an unexpected path: ${JSON.stringify(repoMock.requests)}`);
+      assert(externalRequests.length === 0,
+        `e2e observed unexpected external requests: ${JSON.stringify(externalRequests)}`);
+      repoMock.mode = "fail";
+    });
+
     await runStep("workspace background validates, persists and cleans assets", async () => {
       const TINY_PNG = Buffer.from(
         "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
@@ -7154,6 +7504,7 @@ async function main() {
       await offlineContext.close();
     });
 
+    assert(externalRequests.length === 0, `unexpected external requests: ${externalRequests.join(" | ")}`);
     assert(pageErrors.length === 0, `page errors: ${pageErrors.join(" | ")}`);
   } finally {
     await context.close();

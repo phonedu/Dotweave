@@ -21,6 +21,12 @@ import {
 } from './theme.js';
 import { PREF_KEYS, getJSON, setJSON } from './prefs.js';
 import {
+  compareVersions,
+  fetchRepoIndex,
+  fetchRepoPreview,
+  fetchRepoTheme,
+} from './theme-repo.js';
+import {
   BASE_LABELS,
   THEME_GROUPS,
   contrastFailures,
@@ -472,6 +478,7 @@ function selectSettingsCategory(cat, detail = true, { focus = true } = {}) {
   document.querySelectorAll('[data-settings-panel]').forEach((p) => {
     p.classList.toggle('on', p.dataset.settingsPanel === cat);
   });
+  if (cat === 'appearance' && repoState.status === 'idle') void loadThemeRepository();
   const touch = narrowScreen();
   const openDetail = touch && detail;
   shell.classList.toggle('cat-open', openDetail);
@@ -521,7 +528,7 @@ function settingsSearchEntries() {
   for (const [cat, label] of categories) {
     const panel = document.querySelector(`[data-settings-panel="${cat}"]`);
     if (!panel) continue;
-    const targets = panel.querySelectorAll('.settings-section, .settings-row, .settings-theme button, .settings-actions button, .mini.text');
+    const targets = panel.querySelectorAll('.settings-section, .settings-row, .settings-theme button, .repo-theme-row, .settings-actions button, .mini.text');
     targets.forEach((target, index) => {
       const text = target.textContent.replace(/\s+/g, ' ').trim();
       if (!text) return;
@@ -560,7 +567,9 @@ function runSettingsSearch() {
   for (const entry of matches) {
     const button = document.createElement('button');
     button.type = 'button';
-    button.innerHTML = `<small>${entry.label}</small>${entry.text}`;
+    const label = document.createElement('small');
+    label.textContent = entry.label;
+    button.append(label, document.createTextNode(entry.text));
     button.addEventListener('click', () => {
       openSettings(entry.cat, { detail: true });
       const target = entry.target;
@@ -660,6 +669,7 @@ async function renderCustomThemes() {
     error.textContent = '主题列表读取失败，请重新打开设置后再试。';
     list.appendChild(error);
     syncThemeControls();
+    renderThemeRepository();
     return;
   }
   if (!isHighContrastRemoved()) list.appendChild(builtinHighContrastRow());
@@ -671,6 +681,7 @@ async function renderCustomThemes() {
     list.appendChild(empty);
   }
   syncThemeControls();
+  renderThemeRepository();
 }
 
 const HIGH_CONTRAST_THEME = {
@@ -851,6 +862,227 @@ async function deleteDeletableTheme(theme, button) {
   const nextFocus = document.querySelector('.custom-theme-row .custom-theme-apply') || $('#theme-new');
   nextFocus?.focus({ preventScroll: true });
   toast(builtin ? '已删除高对比主题' : '已删除主题');
+}
+
+// ---------- theme repository (R2) ----------
+
+const repoState = {
+  status: 'idle', // idle | loading | ready | error
+  entries: [],
+  error: '',
+  seq: 0,
+  applying: new Set(),
+  previews: new Map(),
+  previewPending: new Set(),
+};
+const REPO_PREVIEW_CACHE_MAX = 24;
+
+function setRepoPreviewImage(slot, name, url) {
+  let image = slot.querySelector('img');
+  if (!image) {
+    image = document.createElement('img');
+    image.alt = '';
+    image.decoding = 'async';
+    slot.appendChild(image);
+  }
+  image.title = name;
+  if (image.getAttribute('src') !== url) image.src = url;
+}
+
+async function loadRepoPreview(entry) {
+  if (!entry.preview) return;
+  const key = `${entry.id}@${entry.version || ''}`;
+  const cached = repoState.previews.get(entry.id);
+  if (cached && cached.key === key) {
+    const slot = document.querySelector(`#repo-theme-list .repo-theme-row[data-repo-theme="${entry.id}"] .repo-theme-preview`);
+    if (slot) setRepoPreviewImage(slot, entry.name, cached.url);
+    return;
+  }
+  if (cached) {
+    URL.revokeObjectURL(cached.url);
+    repoState.previews.delete(entry.id);
+  }
+  if (repoState.previews.size >= REPO_PREVIEW_CACHE_MAX || repoState.previewPending.has(entry.id)) return;
+  const seq = repoState.seq;
+  repoState.previewPending.add(entry.id);
+  try {
+    const blob = await fetchRepoPreview(entry.id);
+    const current = repoState.entries.find((item) => item.id === entry.id);
+    if (seq !== repoState.seq || !current || `${current.id}@${current.version || ''}` !== key) return;
+    const url = URL.createObjectURL(blob);
+    repoState.previews.set(entry.id, { key, url });
+    const slot = document.querySelector(`#repo-theme-list .repo-theme-row[data-repo-theme="${entry.id}"] .repo-theme-preview`);
+    if (slot) setRepoPreviewImage(slot, entry.name, url);
+  } catch {
+    // Previews are optional decoration; the placeholder stays on failure.
+  } finally {
+    repoState.previewPending.delete(entry.id);
+  }
+}
+
+function repoThemeRow(entry) {
+  const row = document.createElement('div');
+  row.className = 'repo-theme-row';
+  row.dataset.repoTheme = entry.id;
+
+  const preview = document.createElement('span');
+  preview.className = 'repo-theme-preview';
+  preview.setAttribute('aria-hidden', 'true');
+  const cached = repoState.previews.get(entry.id);
+  if (cached && cached.key === `${entry.id}@${entry.version || ''}`) {
+    setRepoPreviewImage(preview, entry.name, cached.url);
+  }
+
+  const copy = document.createElement('span');
+  copy.className = 'repo-theme-copy';
+  const name = document.createElement('b');
+  name.textContent = entry.name;
+  const meta = document.createElement('small');
+  const baseLabel = BASE_LABELS[entry.base] || '主题';
+  meta.textContent = `${baseLabel} · ${entry.author?.name || '主题仓库'}${entry.version ? ` · v${entry.version}` : ''}`;
+  copy.append(name, meta);
+  if (entry.description) {
+    const description = document.createElement('p');
+    description.textContent = entry.description;
+    copy.appendChild(description);
+  }
+  if (entry.tags?.length || entry.license) {
+    const detail = [];
+    if (entry.tags?.length) detail.push(`标签：${entry.tags.join('、')}`);
+    if (entry.license) detail.push(`许可：${entry.license}`);
+    copy.title = detail.join('\n');
+  }
+
+  const action = document.createElement('button');
+  action.type = 'button';
+  action.className = 'repo-theme-action';
+  action.dataset.repoInstall = entry.id;
+  const local = customThemes.find((theme) => theme.id === entry.id) || null;
+  if (repoState.applying.has(entry.id)) {
+    action.disabled = true;
+    action.textContent = '安装中…';
+  } else if (!local) {
+    action.textContent = '安装';
+    action.addEventListener('click', () => { void installRepoTheme(entry); });
+  } else if (entry.version && (!local.version || compareVersions(local.version, entry.version) < 0)) {
+    action.textContent = '更新';
+    action.addEventListener('click', () => { void installRepoTheme(entry); });
+  } else {
+    action.textContent = '已安装';
+    action.disabled = true;
+    action.classList.add('installed');
+  }
+
+  row.append(preview, copy, action);
+  if (!preview.firstChild) void loadRepoPreview(entry);
+  return row;
+}
+
+function renderThemeRepository() {
+  const status = $('#repo-theme-status');
+  const list = $('#repo-theme-list');
+  if (!status || !list) return;
+  status.textContent = '';
+  status.hidden = false;
+  status.classList.remove('error');
+  list.textContent = '';
+  if (repoState.status === 'idle' || repoState.status === 'loading') {
+    status.textContent = '正在拉取主题仓库…';
+    return;
+  }
+  if (repoState.status === 'error') {
+    status.classList.add('error');
+    const text = document.createElement('span');
+    text.className = 'repo-theme-status-text';
+    text.textContent = '主题仓库拉取失败';
+    const retry = document.createElement('button');
+    retry.type = 'button';
+    retry.id = 'repo-theme-retry';
+    retry.textContent = '重试';
+    retry.addEventListener('click', () => { void loadThemeRepository(); });
+    status.append(text, retry);
+    return;
+  }
+  if (!repoState.entries.length) {
+    status.textContent = '主题仓库暂无主题';
+    return;
+  }
+  status.hidden = true;
+  for (const entry of repoState.entries) list.appendChild(repoThemeRow(entry));
+}
+
+async function loadThemeRepository() {
+  const seq = ++repoState.seq;
+  repoState.status = 'loading';
+  repoState.error = '';
+  repoState.entries = [];
+  renderThemeRepository();
+  try {
+    const entries = await fetchRepoIndex();
+    if (seq !== repoState.seq) return;
+    repoState.entries = entries;
+    const activeKeys = new Map(entries.map((entry) => [entry.id, `${entry.id}@${entry.version || ''}`]));
+    for (const [id, cached] of [...repoState.previews]) {
+      if (activeKeys.get(id) !== cached.key) {
+        URL.revokeObjectURL(cached.url);
+        repoState.previews.delete(id);
+      }
+    }
+    repoState.status = 'ready';
+    renderThemeRepository();
+    for (const entry of entries.slice(0, REPO_PREVIEW_CACHE_MAX)) void loadRepoPreview(entry);
+  } catch (error) {
+    if (seq !== repoState.seq) return;
+    repoState.status = 'error';
+    repoState.error = error?.message || '';
+    renderThemeRepository();
+  }
+}
+
+async function installRepoTheme(entry) {
+  if (repoState.applying.has(entry.id) || themeSaveInFlight) return;
+  let snapshot = [];
+  try { snapshot = await store.listThemes(); } catch { snapshot = customThemes; }
+  const before = snapshot.find((item) => item.id === entry.id) || null;
+  const beforeUpdatedAt = before?.updatedAt || null;
+  repoState.applying.add(entry.id);
+  renderThemeRepository();
+  try {
+    const theme = await fetchRepoTheme(entry.id);
+    if (entry.version && theme.version !== entry.version) {
+      throw new Error('主题版本与仓库索引不一致');
+    }
+    let stored = [];
+    try { stored = await store.listThemes(); } catch { stored = customThemes; }
+    const current = stored.find((item) => item.id === entry.id) || null;
+    if (before) {
+      if (!current || current.updatedAt !== beforeUpdatedAt) throw new Error('主题在本机已改动，请重试');
+    } else if (current) {
+      throw new Error('主题已存在，请刷新后重试');
+    }
+    if (current?.createdAt) theme.createdAt = current.createdAt;
+    try {
+      await store.saveTheme(theme);
+    } catch {
+      toast('主题保存失败');
+      return;
+    }
+    try {
+      try { customThemes = await store.listThemes(); } catch { /* keep in-memory list */ }
+      await applyTheme(`custom:${theme.id}`, { persist: true });
+      await collectThemeAssets();
+      await renderCustomThemes();
+      syncThemeControls();
+      toast(before ? `已更新并应用「${theme.name}」` : `已安装并应用「${theme.name}」`);
+    } catch {
+      toast('主题已安装，但应用失败，请重新选择主题');
+    }
+  } catch (error) {
+    toast(`主题安装失败：${error?.message || '请稍后重试'}`);
+  } finally {
+    repoState.applying.delete(entry.id);
+    renderThemeRepository();
+  }
 }
 
 async function openNewTheme() {
@@ -2027,6 +2259,8 @@ function openSettings(category = 'appearance', options = {}) {
   syncAuthorForm();
   syncThemeControls();
   void renderCustomThemes();
+  if (category === 'appearance') void loadThemeRepository();
+  else renderThemeRepository();
   $('#settings-dialog').hidden = false;
   const touch = narrowScreen();
   const detail = options.detail ?? Boolean(category && category !== 'appearance');
