@@ -44,4 +44,7 @@ try {
   }
   const colors = { dark: '#1C1C1E', light: '#F2F2F7', hc: '#16130F' };
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', meta || colors[theme] || colors.dark);
+  try {
+    window.dotweaveSystemBars?.setDark(theme !== 'light');
+  } catch { /* optional Android bridge */ }
 } catch { /* storage can be blocked; dark is the fallback */ }

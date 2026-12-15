@@ -102,6 +102,14 @@ function setMeta(color) {
 }
 
 function announce(mode, theme, customId = null) {
+  // The Android shell draws the status/navigation bars over the WebView; keep
+  // their icon brightness matched to the applied theme instead of system mode.
+  try {
+    const bridge = globalThis.dotweaveSystemBars;
+    if (bridge && typeof bridge.setDark === 'function') bridge.setDark(theme !== 'light');
+  } catch {
+    // Optional native bridge: browser/PWA builds have no such object.
+  }
   // Consumers (render cache invalidation, settings controls) listen on
   // `document`; dispatching on `window` would never reach them.
   document.dispatchEvent(new CustomEvent('themechange', {

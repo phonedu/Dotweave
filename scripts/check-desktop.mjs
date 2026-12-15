@@ -99,6 +99,16 @@ if (!errors.length) {
   for (const asset of ["./desktop.js", "./theme-boot.js"]) {
     if (!sw.includes(`'${asset}'`)) errors.push(`sw.js ASSETS missing ${asset}`);
   }
+  const mainActivity = read(
+    "src/crates/pixel-desktop/gen/android/app/src/main/java/com/phonedu/dotweave/MainActivity.kt"
+  );
+  if (!mainActivity.includes("dotweaveSystemBars") || !mainActivity.includes("onWebViewCreate")) {
+    errors.push("Android MainActivity must expose the dotweaveSystemBars bridge");
+  }
+  const themeJs = read("src/web/theme.js");
+  if (!themeJs.includes("dotweaveSystemBars")) {
+    errors.push("theme.js must sync system bar icon brightness through dotweaveSystemBars");
+  }
   const state = read("src/web/state.js");
   const build = /export const BUILD = '([^']+)'/.exec(state)?.[1];
   const title = conf.app?.windows?.[0]?.title ?? "";

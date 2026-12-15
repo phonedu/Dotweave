@@ -4622,6 +4622,10 @@ async function main() {
       const before = await page.evaluate(() => window.__pt.session().content_hash());
       await page.evaluate(() => window.__openSettings("appearance"));
       await page.waitForSelector("#settings-dialog:not([hidden])");
+      await page.evaluate(() => {
+        window.__systemBarCalls = [];
+        window.dotweaveSystemBars = { setDark: (dark) => window.__systemBarCalls.push(dark) };
+      });
       const structure = await page.evaluate(() => ({
         fixed: [...document.querySelectorAll("#settings-dialog .settings-theme [data-theme-choice]")]
           .map((button) => button.dataset.themeChoice),
@@ -4700,6 +4704,12 @@ async function main() {
       await page.emulateMedia({ contrast: "no-preference" });
 
       await page.locator('[data-theme-choice="dark"]').click();
+      await page.waitForTimeout(150);
+      const barCalls = await page.evaluate(() => window.__systemBarCalls);
+      assert(barCalls[0] === false && barCalls.includes(true) && barCalls.at(-1) === true,
+        `system bar bridge did not follow theme brightness: ${JSON.stringify(barCalls)}`);
+      assert(barCalls.length === 8, `unexpected system bar sync count: ${JSON.stringify(barCalls)}`);
+
       await page.locator("#settings-close").click();
       await page.waitForTimeout(150);
     });

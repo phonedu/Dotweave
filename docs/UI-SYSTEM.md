@@ -115,6 +115,7 @@
 - 主题元数据：仓库主题在 `schemaVersion: 1` 的 `id/name/base/colors/options` 外补充 `description`（≤140 字且非空）、`author`（`{ name, url? }`，url 必须 https）、`license`（SPDX，缺省视为 Apache-2.0）、`version`（语义化版本）、可选 `tags`（≤8，单个 ≤24 字，非空且不重复）与 `updatedAt`（`YYYY-MM-DD`）。导入/读取时校验这些字段并保留原 `updatedAt` 与未知字段；列表卡片显示名称与 `base · 作者 · 版本`（本地主题缺失作者时回退显示「本地自定义」），悬停标题显示描述/标签/许可/更新时间。仓库主题使用稳定小写 slug id（保留 `system/dark/light/hc` 与 `custom-*` 前缀），重复导入同一 id 会原地更新；本地导出的 `custom-*` 主题始终作为新副本导入；另存副本会去掉原仓库元数据。公开主题仓库见 <https://github.com/phonedu/Dotweave-themes>（R1：下载 `theme.json` 后在设置中导入；应用内在线浏览/安装未实现）。
 - 编辑器覆盖 26 核心色 + 10 画布色 + 材质/背景；实时预览与 8 组对比度；保存/导入/导出按 4.5:1（hc 正文 7:1）拒绝低对比。
 - 首屏外部脚本 `theme-boot.js` 读 `pixeltool:theme`/缓存与 `pixeltool:themeHcDeleted` 防闪；`themechange` 失效画布缓存（棋盘/网格/选区/光标/洋葱/辅助线）。
+- Android 壳的 edge-to-edge 系统状态栏/导航栏图标明暗跟随应用解析主题（通过 `MainActivity` 注入的 `dotweaveSystemBars.setDark(boolean)`，light→深色图标，dark/hc→浅色图标），不只看系统深浅模式；浏览器/PWA 不受影响。
 - 工作区/首页背景只作用于画布外/首页；面板/时间轴/状态栏/顶栏保持实色；背景不进工程/导出/哈希。
 - 无障碍：对比度门槛、键盘可达、焦点 2px 可见、图标按钮 aria-label/title、状态不只靠颜色、reduced motion 无位移、简体中文。
 - 图标只用登记的 Lucide 内联 SVG（24×24/2px stroke）；字体只用系统栈；禁止像素字体/授权不明资源；新增资源登记 `THIRD_PARTY.md`。
