@@ -130,7 +130,7 @@ Cel: id, layer, frame, offset(x,y), image, linkGroup(Option)
 
 - `pixel-desktop` 以 `frontendDist` 加载 `src/web`，仍通过 WASM 运行 core；不开放 `fs` 插件或任意路径能力，只暴露两个自定义命令：`desktop_open_file(kind)`（原生打开，`[u32 文件名长度][UTF-8 文件名][字节]` 原始帧，空响应=取消，读取上限 288 MiB 且仅普通文件）与 `desktop_save_file`（原始二进制 body + URL 编码 `x-filename` 头，原生保存对话框 + `pixel_io::write_atomic` 原子写盘，Rust 侧清洗文件名/补扩展名/防静默覆盖）。
 - `src/web/desktop.js` 仅在 `window.__TAURI__` 存在时启用：拦截 `<input type=file>` 点击并用 `DataTransfer` 回填 `File`，所有保存/导出走 `saveBytes`；浏览器 fallback 保持下载。桌面不注册 Service Worker，`document.title` 经 `core:window:allow-set-title` 同步到原生标题（含 `BUILD`）。
-- CSP：`script-src 'self' 'wasm-unsafe-eval'`（首屏主题脚本外置 `theme-boot.js`，无 `unsafe-inline`）、`object-src 'none'`、`connect-src` 允许 `ipc: http://ipc.localhost` 与 Gitee；capability 只含 `core:default` + 标题权限。桌面 origin 与浏览器不同源，工程库/偏好/同步凭据不共享，迁移用 `.pxproj`。
+- CSP：`script-src 'self' 'wasm-unsafe-eval'`（首屏主题脚本外置 `theme-boot.js`，无 `unsafe-inline`）、`object-src 'none'`、`connect-src` 允许 `ipc: http://ipc.localhost` 与 Gitee；capability 只含 `core:default` + 标题权限 + `core:app:allow-exit`（Android 系统返回在首页退出）。桌面 origin 与浏览器不同源，工程库/偏好/同步凭据不共享，迁移用 `.pxproj`。
 - Android 走同一 crate：dialog 插件返回 `content://` URI，由 `src/android.rs` 通过 JNI 在独立线程用 Android ContentResolver 读写（16 KiB 分块、288 MiB 上限、清理 JNI 异常、传播 close/flush 错误）；Android IPC 无原始请求 body，`desktop_save_file` 兼容 `{ filename, data: base64 }` JSON，打开响应仍走原始帧并由 JS 兼容 ArrayBuffer/数组；content URI 仍只来自系统文件选择器。
 - `check:desktop:static` 在默认 `check` 中校验配置/CSP/权限/桥接；`check:desktop` 另跑桌面 crate clippy 与单测（`check:rust` 排除 `pixel-desktop`，普通机器无需 WebKit/GTK 开发库）。`build:desktop` 产出桌面安装包，`build:android` 产物经 `package-android.mjs` 归入同一 release bundle；`release.yml` 用 secrets 中的 keystore 签名 Android APK。
 

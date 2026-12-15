@@ -55,6 +55,7 @@ if (!errors.length) {
   }
   if (!perms.includes("core:default")) errors.push("capability must include core:default");
   if (!perms.includes("core:window:allow-set-title")) errors.push("capability must allow title sync");
+  if (!perms.includes("core:app:allow-exit")) errors.push("capability must allow graceful app exit");
   const label = conf.app?.windows?.[0]?.label;
   if (!label || !(caps.windows ?? []).includes(label)) {
     errors.push(`capability windows must include the configured window label (${label})`);
