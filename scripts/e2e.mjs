@@ -4622,6 +4622,24 @@ async function main() {
       const before = await page.evaluate(() => window.__pt.session().content_hash());
       await page.evaluate(() => window.__openSettings("appearance"));
       await page.waitForSelector("#settings-dialog:not([hidden])");
+      const structure = await page.evaluate(() => ({
+        fixed: [...document.querySelectorAll("#settings-dialog .settings-theme [data-theme-choice]")]
+          .map((button) => button.dataset.themeChoice),
+        fixedDeletes: document.querySelectorAll("#settings-dialog .settings-theme .custom-theme-icon").length,
+        deletable: [...document.querySelectorAll("#custom-theme-list .custom-theme-row")]
+          .map((row) => row.dataset.themeId),
+        hcDelete: Boolean(document.querySelector('.custom-theme-row[data-theme-id="hc"] .custom-theme-icon.danger')),
+      }));
+      assert(JSON.stringify(structure.fixed) === JSON.stringify(["system", "dark", "light"]),
+        `fixed themes must be system/dark/light: ${JSON.stringify(structure.fixed)}`);
+      assert(structure.fixedDeletes === 0, "fixed themes must not expose a delete action");
+      assert(structure.deletable.includes("hc") && structure.hcDelete,
+        `high contrast is missing from the deletable list: ${JSON.stringify(structure)}`);
+      const chooseTheme = async (mode) => {
+        const fixed = page.locator(`[data-theme-choice="${mode}"]`);
+        if (await fixed.count()) await fixed.click();
+        else await page.locator(`.custom-theme-row[data-theme-id="${mode}"] .custom-theme-apply`).click();
+      };
       const darkEdge = await canvasEdge();
       await page.evaluate(() => {
         window.__themeSwitchGuard = 0;
@@ -4634,7 +4652,7 @@ async function main() {
       });
       let lightEdge = null;
       for (const mode of ["light", "hc", "dark"]) {
-        await page.locator(`[data-theme-choice="${mode}"]`).click();
+        await chooseTheme(mode);
         await page.waitForTimeout(120);
         if (mode === "light") lightEdge = await canvasEdge();
         const state = await page.evaluate(() => ({
@@ -4687,11 +4705,15 @@ async function main() {
     });
 
     await runStep("theme editor duplicates, validates, imports and deletes", async () => {
-      const rows = () => page.evaluate(() => [...document.querySelectorAll(".custom-theme-row")].map((row) => ({
+      const customRows = () => page.evaluate(() => [...document.querySelectorAll("#custom-theme-list .custom-theme-row:not(.builtin-theme-row)")].map((row) => ({
         id: row.dataset.themeId,
         name: row.querySelector("b")?.textContent,
+        meta: row.querySelector("small")?.textContent,
+        detail: row.querySelector(".theme-copy")?.title || "",
         on: row.classList.contains("on"),
       })));
+      const builtinRows = () => page.evaluate(() => [...document.querySelectorAll("#custom-theme-list .custom-theme-row.builtin-theme-row")]
+        .map((row) => row.dataset.themeId));
       const idbThemes = () => page.evaluate((version) => new Promise((resolve, reject) => {
         const req = indexedDB.open("pixeltool", version);
         req.onsuccess = () => {
@@ -4760,9 +4782,11 @@ async function main() {
       }));
       assert(saved.mode.startsWith("custom:") && saved.stored === saved.mode, `custom mode not persisted: ${JSON.stringify(saved)}`);
       assert(saved.theme === "dark" && saved.desk === "#101820", `custom theme not applied: ${JSON.stringify(saved)}`);
-      const savedRows = await rows();
+      const savedRows = await customRows();
       assert(savedRows.length === 1 && savedRows[0].name === "E2E 主题" && savedRows[0].on,
         `custom row missing: ${JSON.stringify(savedRows)}`);
+      assert(savedRows[0].meta === "深色 · 本地自定义",
+        `local theme metadata fallback wrong: ${savedRows[0].meta}`);
       const savedDb = (await idbThemes()).find((theme) => theme.name === "E2E 主题");
       assert(savedDb && Object.keys(savedDb.colors).length === 36 && savedDb.builtin === false,
         `IDB theme shape: ${JSON.stringify(savedDb && { colors: Object.keys(savedDb.colors).length, builtin: savedDb.builtin })}`);
@@ -4788,7 +4812,7 @@ async function main() {
       const copied = await page.evaluate(() => ({
         name: document.querySelector("#te-name")?.value,
         mode: document.documentElement.dataset.themeMode,
-        rows: [...document.querySelectorAll(".custom-theme-row")].map((row) => ({
+        rows: [...document.querySelectorAll("#custom-theme-list .custom-theme-row:not(.builtin-theme-row)")].map((row) => ({
           name: row.querySelector("b")?.textContent,
           on: row.classList.contains("on"),
         })),
@@ -4806,11 +4830,11 @@ async function main() {
       await page.waitForTimeout(80);
       await page.locator(".custom-theme-row.on .custom-theme-icon.danger").click();
       await page.waitForTimeout(300);
-      await page.locator(".custom-theme-row .custom-theme-apply").first().click();
+      await page.locator("#custom-theme-list .custom-theme-row:not(.builtin-theme-row) .custom-theme-apply").first().click();
       await page.waitForTimeout(250);
       const afterCopy = await page.evaluate(() => ({
         mode: document.documentElement.dataset.themeMode,
-        rows: [...document.querySelectorAll(".custom-theme-row")].map((row) => ({
+        rows: [...document.querySelectorAll("#custom-theme-list .custom-theme-row:not(.builtin-theme-row)")].map((row) => ({
           name: row.querySelector("b")?.textContent,
           on: row.classList.contains("on"),
         })),
@@ -4822,6 +4846,12 @@ async function main() {
         ...exported,
         id: "custom-imported-test",
         name: "导入副本",
+        description: "导入副本的描述",
+        author: { name: "Dotweave", url: "https://github.com/phonedu" },
+        license: "Apache-2.0",
+        version: "1.0.0",
+        updatedAt: "2026-12-01",
+        tags: ["e2e", "local"],
         "x-future": { keep: true },
         options: { ...exported.options, "x-option": 7 },
       };
@@ -4834,20 +4864,31 @@ async function main() {
       };
       await importFile("imported-theme.json", importedTheme);
       await page.waitForFunction(() => document.querySelector("#toast")?.textContent.includes("已导入"));
-      const importedRows = await rows();
+      const importedRows = await customRows();
       assert(importedRows.length === 2 && importedRows.some((row) => row.name === "导入副本" && row.on),
         `imported theme not applied: ${JSON.stringify(importedRows)}`);
+      const importedRow = importedRows.find((row) => row.name === "导入副本");
+      assert(importedRow.meta === "深色 · Dotweave · v1.0.0",
+        `imported metadata not shown: ${JSON.stringify(importedRow)}`);
+      assert(importedRow.detail.includes("导入副本的描述") && importedRow.detail.includes("标签：e2e、local")
+        && importedRow.detail.includes("许可：Apache-2.0") && importedRow.detail.includes("更新：2026-12-01"),
+        `imported detail metadata missing: ${importedRow.detail}`);
       const importedDb = (await idbThemes()).find((theme) => theme.name === "导入副本");
       assert(importedDb && importedDb["x-future"]?.keep === true && importedDb.options?.["x-option"] === 7,
         "import dropped unknown theme fields");
+      assert(importedDb.author?.name === "Dotweave" && importedDb.version === "1.0.0"
+        && importedDb.license === "Apache-2.0" && importedDb.updatedAt === "2026-12-01",
+        "import dropped theme metadata");
+      assert(importedDb.id.startsWith("custom-") && importedDb.id !== "custom-imported-test",
+        `custom-* export should import as a new local copy: ${importedDb.id}`);
 
-      const countBeforeInvalid = (await rows()).length;
+      const countBeforeInvalid = (await customRows()).length;
       const invalid = JSON.parse(JSON.stringify(importedTheme));
       invalid.name = "坏主题";
       delete invalid.colors["text-primary"];
       await importFile("invalid.json", invalid);
       await page.waitForFunction(() => document.querySelector("#toast")?.textContent.includes("缺少或非法的颜色"));
-      assert((await rows()).length === countBeforeInvalid, "invalid theme was imported");
+      assert((await customRows()).length === countBeforeInvalid, "invalid theme was imported");
       assert((await idbThemes()).every((theme) => theme.name !== "坏主题"), "invalid theme reached IDB");
 
       const low = JSON.parse(JSON.stringify(importedTheme));
@@ -4861,7 +4902,7 @@ async function main() {
       low.colors["on-brand"] = "#999999";
       await importFile("low.json", low);
       await page.waitForFunction(() => document.querySelector("#toast")?.textContent.includes("对比度不足"));
-      assert((await rows()).length === countBeforeInvalid, "low-contrast theme was imported");
+      assert((await customRows()).length === countBeforeInvalid, "low-contrast theme was imported");
 
       // A fresh tab must paint the custom theme from the inline cache before
       // the modules load .
@@ -4933,21 +4974,217 @@ async function main() {
       assert(afterDeleteActive.mode === "dark" && afterDeleteActive.stored === "dark" && afterDeleteActive.desk === "#17171A",
         `deleting the active theme did not fall back: ${JSON.stringify(afterDeleteActive)}`);
 
-      await page.locator(".custom-theme-row .custom-theme-icon.danger").first().click();
+      await page.locator("#custom-theme-list .custom-theme-row:not(.builtin-theme-row) .custom-theme-icon.danger").first().click();
       await page.waitForTimeout(80);
-      await page.locator(".custom-theme-row .custom-theme-icon.danger").first().click();
+      await page.locator("#custom-theme-list .custom-theme-row:not(.builtin-theme-row) .custom-theme-icon.danger").first().click();
       await page.waitForTimeout(300);
       const afterDeleteAll = await page.evaluate(() => ({
-        rows: document.querySelectorAll(".custom-theme-row").length,
-        empty: document.querySelector(".custom-theme-empty")?.textContent,
+        rows: document.querySelectorAll("#custom-theme-list .custom-theme-row:not(.builtin-theme-row)").length,
+        builtin: [...document.querySelectorAll("#custom-theme-list .custom-theme-row.builtin-theme-row")].map((row) => row.dataset.themeId),
+        empty: Boolean(document.querySelector(".custom-theme-empty")),
         mode: document.documentElement.dataset.themeMode,
       }));
-      assert(afterDeleteAll.rows === 0 && afterDeleteAll.mode === "dark" && afterDeleteAll.empty,
+      assert(afterDeleteAll.rows === 0 && afterDeleteAll.mode === "dark"
+        && JSON.stringify(afterDeleteAll.builtin) === JSON.stringify(["hc"]) && !afterDeleteAll.empty,
         `custom themes not cleaned up: ${JSON.stringify(afterDeleteAll)}`);
       assert((await docHash()) === before, "theme deletion changed the document hash");
 
       await page.locator("#settings-close").click();
       await page.waitForTimeout(150);
+    });
+
+    await runStep("deletable themes, repo metadata and high-contrast fallback", async () => {
+      const importTheme = async (name, data) => {
+        await page.locator("#theme-file-input").setInputFiles({
+          name,
+          mimeType: "application/json",
+          buffer: Buffer.from(JSON.stringify(data)),
+        });
+      };
+      const openAppearance = async () => {
+        await page.evaluate(() => window.__openSettings("appearance"));
+        await page.waitForSelector("#settings-dialog:not([hidden])");
+        await page.waitForTimeout(180);
+      };
+      const customRows = () => page.evaluate(() => [...document.querySelectorAll("#custom-theme-list .custom-theme-row:not(.builtin-theme-row)")].map((row) => ({
+        id: row.dataset.themeId,
+        name: row.querySelector("b")?.textContent,
+        meta: row.querySelector("small")?.textContent,
+        on: row.classList.contains("on"),
+      })));
+      const idbThemeById = (id) => page.evaluate(({ version, id }) => new Promise((resolve, reject) => {
+        const req = indexedDB.open("pixeltool", version);
+        req.onsuccess = () => {
+          const db = req.result;
+          const tx = db.transaction("themes", "readonly");
+          const all = tx.objectStore("themes").getAll();
+          all.onsuccess = () => resolve((all.result || []).filter((theme) => theme.id === id));
+          all.onerror = () => reject(all.error);
+        };
+        req.onerror = () => reject(req.error);
+      }), { version: DB_VERSION, id });
+
+      await openAppearance();
+      // A repository-style theme keeps its stable slug id and updates in place.
+      const slugTheme = async (name, version) => {
+        const raw = await page.evaluate(() => {
+          const style = getComputedStyle(document.documentElement);
+          const colors = {};
+          for (const name of [
+            "surface-desk", "surface-chrome", "surface-panel", "surface-menu", "surface-status",
+            "text-primary", "text-secondary", "text-tertiary", "text-disabled", "on-brand",
+            "line-hairline", "line-soft", "focus", "brand", "brand-fill", "brand-text",
+            "status-success", "status-warning", "status-danger", "status-danger-fill",
+            "status-danger-text", "status-info", "state-hover", "state-active", "state-selected",
+            "state-disabled",
+          ]) colors[name] = style.getPropertyValue(`--${name}`).trim();
+          return colors;
+        });
+        return {
+          schemaVersion: 1,
+          id: "paper-ink",
+          name,
+          base: "dark",
+          colors: raw,
+          options: {},
+          description: "纸墨测试主题",
+          author: { name: "Dotweave" },
+          license: "Apache-2.0",
+          version,
+          tags: ["paper"],
+        };
+      };
+      await importTheme("paper-ink.json", await slugTheme("纸墨", "1.0.0"));
+      await page.waitForFunction(() => document.querySelector("#toast")?.textContent.includes("已导入"));
+      let rowsNow = await customRows();
+      assert(rowsNow.length === 1 && rowsNow[0].id === "paper-ink" && rowsNow[0].on
+        && rowsNow[0].meta === "深色 · Dotweave · v1.0.0",
+        `repo theme import wrong: ${JSON.stringify(rowsNow)}`);
+      assert((await page.evaluate(() => document.documentElement.dataset.themeMode)) === "custom:paper-ink",
+        "repo theme did not apply");
+      await importTheme("paper-ink.json", await slugTheme("纸墨 更新", "1.1.0"));
+      await page.waitForFunction(() => document.querySelector("#toast")?.textContent.includes("已更新"));
+      rowsNow = await customRows();
+      assert(rowsNow.length === 1 && rowsNow[0].name === "纸墨 更新"
+        && rowsNow[0].meta === "深色 · Dotweave · v1.1.0",
+        `repo theme upgrade did not update in place: ${JSON.stringify(rowsNow)}`);
+      const stored = await idbThemeById("paper-ink");
+      assert(stored.length === 1 && stored[0].version === "1.1.0" && stored[0].author?.name === "Dotweave",
+        `repo theme idb state wrong: ${JSON.stringify(stored)}`);
+
+      // Deleting the active repo theme falls back to dark.
+      await page.locator('.custom-theme-row[data-theme-id="paper-ink"] .custom-theme-icon.danger').click();
+      await page.waitForTimeout(80);
+      await page.locator('.custom-theme-row[data-theme-id="paper-ink"] .custom-theme-icon.danger').click();
+      await page.waitForTimeout(300);
+      const afterRepoDelete = await page.evaluate(() => ({
+        mode: document.documentElement.dataset.themeMode,
+        theme: document.documentElement.dataset.theme,
+        stored: localStorage.getItem("pixeltool:theme"),
+        custom: document.querySelectorAll("#custom-theme-list .custom-theme-row:not(.builtin-theme-row)").length,
+      }));
+      assert(afterRepoDelete.mode === "dark" && afterRepoDelete.theme === "dark"
+        && afterRepoDelete.stored === "dark" && afterRepoDelete.custom === 0,
+        `deleting the active repo theme did not fall back: ${JSON.stringify(afterRepoDelete)}`);
+
+      // Deleting hc while active falls back to dark and removes its row.
+      await page.locator('.custom-theme-row[data-theme-id="hc"] .custom-theme-apply').click();
+      await page.waitForTimeout(120);
+      assert((await page.evaluate(() => document.documentElement.dataset.theme)) === "hc",
+        "high contrast could not be selected");
+      await page.locator('.custom-theme-row[data-theme-id="hc"] .custom-theme-icon.danger').click();
+      await page.waitForTimeout(80);
+      await page.locator('.custom-theme-row[data-theme-id="hc"] .custom-theme-icon.danger').click();
+      await page.waitForTimeout(250);
+      const afterHcDelete = await page.evaluate(() => ({
+        mode: document.documentElement.dataset.themeMode,
+        theme: document.documentElement.dataset.theme,
+        stored: localStorage.getItem("pixeltool:theme"),
+        hcDeleted: localStorage.getItem("pixeltool:themeHcDeleted"),
+        hcRow: Boolean(document.querySelector('.custom-theme-row[data-theme-id="hc"]')),
+        fixed: [...document.querySelectorAll("#settings-dialog .settings-theme [data-theme-choice]")]
+          .map((button) => button.dataset.themeChoice),
+      }));
+      assert(afterHcDelete.mode === "dark" && afterHcDelete.theme === "dark"
+        && afterHcDelete.stored === "dark" && afterHcDelete.hcDeleted === "true" && !afterHcDelete.hcRow,
+        `deleting active hc did not fall back cleanly: ${JSON.stringify(afterHcDelete)}`);
+      assert(JSON.stringify(afterHcDelete.fixed) === JSON.stringify(["system", "dark", "light"]),
+        "fixed themes changed after deleting hc");
+
+      // Restore the deleted flag only to exercise the system fallback path.
+      await page.evaluate(() => localStorage.removeItem("pixeltool:themeHcDeleted"));
+      await page.reload();
+      await waitSession(page);
+      await openAppearance();
+      await page.emulateMedia({ colorScheme: "light", contrast: "more" });
+      await page.locator('[data-theme-choice="system"]').click();
+      await page.waitForTimeout(150);
+      assert((await page.evaluate(() => document.documentElement.dataset.theme)) === "hc",
+        "system mode did not resolve to hc before deletion");
+      await page.locator('.custom-theme-row[data-theme-id="hc"] .custom-theme-icon.danger').click();
+      await page.waitForTimeout(80);
+      await page.locator('.custom-theme-row[data-theme-id="hc"] .custom-theme-icon.danger').click();
+      await page.waitForTimeout(250);
+      const systemFallback = await page.evaluate(() => ({
+        mode: document.documentElement.dataset.themeMode,
+        theme: document.documentElement.dataset.theme,
+        stored: localStorage.getItem("pixeltool:theme"),
+        hcDeleted: localStorage.getItem("pixeltool:themeHcDeleted"),
+        hcRow: Boolean(document.querySelector('.custom-theme-row[data-theme-id="hc"]')),
+        empty: document.querySelector(".custom-theme-empty")?.textContent || "",
+      }));
+      assert(systemFallback.mode === "system" && systemFallback.theme === "light"
+        && systemFallback.stored === "system" && systemFallback.hcDeleted === "true" && !systemFallback.hcRow,
+        `system did not fall back to light after deleting hc: ${JSON.stringify(systemFallback)}`);
+      assert(systemFallback.empty.includes("还没有可删除的主题"),
+        `deletable list empty state missing: ${JSON.stringify(systemFallback.empty)}`);
+      await page.emulateMedia({ colorScheme: "dark", contrast: "more" });
+      await page.waitForTimeout(150);
+      assert((await page.evaluate(() => document.documentElement.dataset.theme)) === "dark",
+        "system did not fall back to dark after deleting hc");
+      await page.emulateMedia({ colorScheme: "light", contrast: "more" });
+      await page.reload();
+      await waitSession(page);
+      const persisted = await page.evaluate(() => ({
+        mode: document.documentElement.dataset.themeMode,
+        theme: document.documentElement.dataset.theme,
+        hcDeleted: localStorage.getItem("pixeltool:themeHcDeleted"),
+      }));
+      assert(persisted.mode === "system" && persisted.theme === "light" && persisted.hcDeleted === "true",
+        `deleted hc state did not survive reload: ${JSON.stringify(persisted)}`);
+      await page.emulateMedia({ colorScheme: "light", contrast: "no-preference" });
+
+      // 390 layout: fixed rows + deletable list have no horizontal overflow.
+      await page.setViewportSize({ width: 390, height: 844 });
+      await openAppearance();
+      const phone = await page.evaluate(() => {
+        const content = document.querySelector(".settings-content");
+        const list = document.querySelector("#custom-theme-list");
+        const fixed = document.querySelector(".settings-theme");
+        const overflow = (el) => el.scrollWidth - el.clientWidth;
+        return {
+          content: overflow(content),
+          list: overflow(list),
+          fixed: overflow(fixed),
+          dialog: document.querySelector("#settings-dialog").scrollWidth - innerWidth,
+        };
+      });
+      assert(phone.content <= 1 && phone.list <= 1 && phone.fixed <= 1 && phone.dialog <= 1,
+        `390 appearance overflows horizontally: ${JSON.stringify(phone)}`);
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await page.waitForTimeout(200);
+      await page.locator("#settings-close").click();
+      await page.waitForTimeout(150);
+
+      // Restore defaults so later background steps start from a clean theme.
+      await page.emulateMedia({ colorScheme: "light", contrast: "no-preference" });
+      await page.evaluate(() => {
+        localStorage.removeItem("pixeltool:themeHcDeleted");
+        localStorage.removeItem("pixeltool:themeCache");
+        localStorage.setItem("pixeltool:theme", "dark");
+      });
+      await page.reload();
+      await waitSession(page);
     });
 
     await runStep("workspace background validates, persists and cleans assets", async () => {

@@ -16,6 +16,7 @@ export const PREF_KEYS = {
   lossAck: 'lossAck:import-png',
   theme: 'pixeltool:theme',
   themeCache: 'pixeltool:themeCache',
+  themeHcDeleted: 'pixeltool:themeHcDeleted',
   hand: 'pixeltool:hand',
   slots: 'pixeltool:slots',
   preset: 'pixeltool:preset',

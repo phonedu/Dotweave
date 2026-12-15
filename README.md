@@ -5,7 +5,7 @@
 **跨设备的像素画与逐帧动画编辑器**
 
 [![License](https://img.shields.io/badge/license-Apache--2.0-3b82f6.svg)](LICENSE)
-[![Release](https://img.shields.io/badge/release-v0.1.6-56a8ff.svg)](https://github.com/phonedu/Dotweave/releases)
+[![Release](https://img.shields.io/badge/release-v0.1.7-56a8ff.svg)](https://github.com/phonedu/Dotweave/releases)
 [![Rust + WASM](https://img.shields.io/badge/Rust-WASM-orange.svg)](https://www.rust-lang.org/)
 [![Platforms](https://img.shields.io/badge/platforms-Web%20%7C%20Windows%20%7C%20Linux%20%7C%20Android-555.svg)](https://github.com/phonedu/Dotweave/releases)
 
@@ -28,7 +28,7 @@
 - **像素绘制**：铅笔、橡皮、填充、取色、空心直线/矩形/椭圆、对称绘制、像素网格与参考图。
 - **选区与变换**：矩形/椭圆/套索/魔棒、移动/微移、翻转/旋转/缩放、裁剪、应用内剪贴板。
 - **图层与动画**：图层组、六种混合模式、链接 Cel、多帧时间轴、逐帧时长、标签与播放方向、洋葱皮、FPS 预览。
-- **颜色与主题**：HSV/RGB/HEX/Alpha、调色板与 `.gpl` 导入导出、四套内置主题、自定义主题与背景。
+- **颜色与主题**：HSV/RGB/HEX/Alpha、调色板与 `.gpl` 导入导出、固定三主题（跟随系统/深色/浅色）+ 可删除的高对比/自定义主题与[主题仓库](https://github.com/phonedu/Dotweave-themes)、工作区背景。
 - **导入与导出**：`.pxproj` 无损工程、PNG、GIF、APNG、精灵表 PNG+JSON、全部工程 ZIP 备份。
 - **多端交付**：Web/PWA、Windows NSIS、Linux deb/AppImage、Android arm64 APK；三端共用同一 Rust/WASM 核心。
 - **本地优先**：自动保存、恢复快照、冲突副本；可选 Gitee 当前工程同步，默认关闭。
@@ -62,7 +62,7 @@ npm run serve:web        # 本地 HTTPS 服务；--http 走 8123（无 Service W
 
 ```bash
 npm run check            # 静态/文档/隐私/公开面/UI/命令总线/同步/Rust 全部门禁
-npm run test:e2e         # 先 build:web，再跑 98 项无头浏览器验收
+npm run test:e2e         # 先 build:web，再跑 99 项无头浏览器验收
 npm run check:full       # check + test:e2e
 npm run check:desktop    # 桌面壳静态检查 + clippy + 单测
 npm run build:desktop    # Windows NSIS / Linux deb+AppImage
@@ -78,6 +78,7 @@ npm run build:android    # Android arm64 自签 APK（需签名环境与 Android
 | 上手使用、功能概念与 FAQ | [上手指南](docs/USER-GUIDE.md) · [功能与概念](docs/FEATURES.md) · [FAQ](docs/FAQ.md) |
 | 数据、备份、跨设备与恢复 | [数据与同步](docs/DATA-AND-SYNC.md) · [恢复与排障](docs/RECOVERY.md) · [已知限制](docs/LIMITS.md) |
 | 架构、文件格式与界面系统 | [架构](docs/ARCHITECTURE.md) · [文件格式](docs/FORMAT.md) · [UI 系统](docs/UI-SYSTEM.md) |
+| 主题仓库 | [Dotweave-themes](https://github.com/phonedu/Dotweave-themes)（下载 `theme.json` 后在设置里导入） |
 | 开发、扩展、测试与发布 | [贡献指南](CONTRIBUTING.md) · [扩展指南](docs/EXTENDING.md) · [测试与性能](docs/TESTING.md) · [发布](docs/RELEASING.md) |
 | 全部文档索引 | [docs/README.md](docs/README.md) |
 

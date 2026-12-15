@@ -9,6 +9,131 @@
 export const THEME_SCHEMA_VERSION = 1;
 export const THEME_BASES = ['dark', 'light', 'hc'];
 export const BASE_LABELS = { dark: '深色', light: '浅色', hc: '高对比' };
+// Always present, never deletable. Every other theme (hc, custom:<id>, repo
+// imports) lives in the deletable list and falls back to dark when removed.
+export const FIXED_THEME_MODES = ['system', 'dark', 'light'];
+
+/**
+ * Resolve the `system` mode. High contrast is honored only while the hc theme
+ * has not been deleted; after deletion system falls back to light/dark.
+ */
+export function resolveSystemTheme({ contrast = false, light = false, hcRemoved = false } = {}) {
+  if (contrast && !hcRemoved) return 'hc';
+  return light ? 'light' : 'dark';
+}
+
+export function themeAuthorName(theme) {
+  const author = theme?.author;
+  if (author && typeof author === 'object' && !Array.isArray(author)) {
+    const name = typeof author.name === 'string' ? author.name.trim() : '';
+    if (name) return name;
+  }
+  return '';
+}
+
+/** Card/list metadata line: base · author (or local fallback) · version/background. */
+export function themeMetaText(theme) {
+  const base = BASE_LABELS[theme?.base] || '主题';
+  const author = themeAuthorName(theme) || '本地自定义';
+  const version = typeof theme?.version === 'string' && theme.version.trim() ? ` · v${theme.version.trim()}` : '';
+  const background = theme?.background?.assetId ? ' · 背景图' : '';
+  return `${base} · ${author}${version}${background}`;
+}
+
+/** Long-form metadata for the row tooltip/title; empty when a local theme has none. */
+export function themeDetailText(theme) {
+  const lines = [];
+  if (typeof theme?.description === 'string' && theme.description.trim()) lines.push(theme.description.trim());
+  if (Array.isArray(theme?.tags) && theme.tags.length) lines.push(`标签：${theme.tags.join('、')}`);
+  if (typeof theme?.license === 'string' && theme.license.trim()) lines.push(`许可：${theme.license.trim()}`);
+  if (typeof theme?.updatedAt === 'string' && theme.updatedAt.trim()
+    && (theme.version || theme.author || theme.description || theme.license)) {
+    lines.push(`更新：${theme.updatedAt.trim().slice(0, 10)}`);
+  }
+  return lines.join('\n');
+}
+
+function validDateOnly(value) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return false;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+}
+
+function validUpdatedAt(value) {
+  if (validDateOnly(value)) return true;
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(value)) return false;
+  return Number.isFinite(Date.parse(value));
+}
+
+function sanitizeMetadata(raw) {
+  const out = {};
+  const hasRepoMetadata = raw.description != null || raw.author != null || raw.license != null
+    || raw.version != null || raw.tags != null || raw.updatedAt != null;
+  if (raw.description != null) {
+    if (typeof raw.description !== 'string') throw new Error('主题描述必须是字符串');
+    const description = raw.description.replace(/\s+/g, ' ').trim();
+    if (!description) throw new Error('主题描述不能为空');
+    if (description.length > 140) throw new Error('主题描述不能超过 140 字');
+    out.description = description;
+  }
+  if (raw.author != null) {
+    if (typeof raw.author !== 'object' || Array.isArray(raw.author)) {
+      throw new Error('主题作者必须是 { name, url? } 对象');
+    }
+    const name = typeof raw.author.name === 'string' ? raw.author.name.replace(/\s+/g, ' ').trim() : '';
+    if (!name) throw new Error('主题作者缺少名称');
+    if (name.length > 60) throw new Error('主题作者名称不能超过 60 字');
+    let url;
+    if (raw.author.url != null) {
+      if (typeof raw.author.url !== 'string') throw new Error('主题作者链接必须是 https URL');
+      url = raw.author.url.trim();
+      if (!/^https:\/\/\S+$/i.test(url) || url.length > 300) {
+        throw new Error('主题作者链接必须是 https URL');
+      }
+    }
+    out.author = url ? { name, url } : { name };
+  }
+  if (raw.license != null) {
+    if (typeof raw.license !== 'string') throw new Error('主题许可必须是 SPDX 字符串');
+    const license = raw.license.trim();
+    if (!license || license.length > 64) throw new Error('主题许可必须是 SPDX 字符串');
+    out.license = license;
+  } else if (hasRepoMetadata) {
+    out.license = 'Apache-2.0';
+  }
+  if (raw.version != null) {
+    if (typeof raw.version !== 'string') throw new Error('主题版本必须是语义化版本（如 1.0.0）');
+    const version = raw.version.trim();
+    if (!/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/.test(version)) {
+      throw new Error('主题版本必须是语义化版本（如 1.0.0）');
+    }
+    out.version = version;
+  }
+  if (raw.updatedAt != null) {
+    if (typeof raw.updatedAt !== 'string' || !validUpdatedAt(raw.updatedAt.trim())) {
+      throw new Error('主题更新时间格式无效');
+    }
+    out.updatedAt = raw.updatedAt.trim();
+  }
+  if (raw.tags != null) {
+    if (!Array.isArray(raw.tags)) throw new Error('主题标签必须是字符串数组');
+    if (raw.tags.length > 8) throw new Error('主题标签不能超过 8 个');
+    const tags = raw.tags.map((tag) => {
+      if (typeof tag !== 'string') throw new Error('主题标签必须是字符串数组');
+      const trimmed = tag.trim();
+      if (!trimmed) throw new Error('主题标签不能为空');
+      if (trimmed.length > 24) throw new Error('主题标签不能超过 24 字');
+      return trimmed;
+    });
+    if (new Set(tags).size !== tags.length) throw new Error('主题标签不能重复');
+    out.tags = tags;
+  }
+  return out;
+}
 
 const token = (name, label, group, alpha = false) => ({ name, label, group, alpha });
 
@@ -341,9 +466,11 @@ export function validateTheme(raw) {
     if (!value) throw new Error(`非法的颜色：${entry.name}`);
     normalized[entry.name] = value;
   }
+  const metadata = sanitizeMetadata(raw);
   const id = typeof raw.id === 'string' && /^[\w.-]+$/.test(raw.id) ? raw.id : newThemeId();
   return {
     ...raw,
+    ...metadata,
     schemaVersion: THEME_SCHEMA_VERSION,
     id,
     name,
@@ -357,7 +484,7 @@ export function validateTheme(raw) {
       ? raw.overrides
       : {},
     createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
+    updatedAt: metadata.updatedAt || (typeof raw.updatedAt === 'string' ? raw.updatedAt : new Date().toISOString()),
   };
 }
 
@@ -394,7 +521,7 @@ export function createThemeFrom(source, name) {
 
 // ---------- inline CSS variables ----------
 
-const root = document.documentElement;
+const root = globalThis.document?.documentElement || null;
 const appliedVars = new Map();
 
 // The head anti-FOUC script applies the cached custom vars before the modules
@@ -410,6 +537,7 @@ function seedCachedVars() {
 seedCachedVars();
 
 export function applyThemeVars(vars) {
+  if (!root) return;
   seedCachedVars();
   for (const [name, value] of Object.entries(vars || {})) {
     if (!name.startsWith('--') || typeof value !== 'string') continue;
@@ -426,6 +554,10 @@ export function applyThemeVars(vars) {
 
 export function clearThemeVars() {
   seedCachedVars();
+  if (!root) {
+    appliedVars.clear();
+    return;
+  }
   for (const name of [...appliedVars.keys()]) root.style.removeProperty(name);
   appliedVars.clear();
 }
@@ -437,6 +569,7 @@ export function activeThemeVars() {
 
 /** Read one built-in theme's real computed values without leaving a flash. */
 export function readBuiltinTheme(base) {
+  if (!root) throw new Error('主题读取需要浏览器环境');
   const previousTheme = root.dataset.theme;
   const previousMode = root.dataset.themeMode;
   const previousId = root.dataset.themeId;

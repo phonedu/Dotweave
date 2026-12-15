@@ -13,12 +13,13 @@
 - `check:ui-doc`：`src/web/tokens.css` 的 `:root` 令牌与 `docs/UI-SYSTEM.md` 令牌清单一致，文档中出现的令牌都存在。
 - `check:ui-raw`：组件/屏幕 CSS 不得直接写颜色/圆角字面量，只能引用 token（允许 `0`/`50%`）。
 - `test:sync`：同步 provider 单元测试。
+- `test:themes`：主题规则单元测试（固定/可删除解析、元数据校验与展示、对比度门槛）。
 - `check:commands`：web/wasm/cli 壳层不得绕过命令总线直接调用低层变更 API。
 - `check:rust`：`cargo fmt --all -- --check`、`cargo clippy --workspace --exclude pixel-desktop --all-targets -- -D warnings`、`cargo build -p pixel-cli`、`cargo test --workspace --exclude pixel-desktop`、`cargo check -p pixel-wasm --target wasm32-unknown-unknown`。
 
 `npm run check:desktop`（完整桌面门禁）：在静态检查之外运行 `cargo clippy -p pixel-desktop --all-targets -- -D warnings` 与 `cargo test -p pixel-desktop --lib`；需要 Windows WebView2 或 Linux webkit2gtk/GTK 开发库。
 
-`npm run test:e2e`：先 `build:web`（wasm-pack → `src/web/pkg`），再用 Playwright 浏览器加载 `src/web` 做端到端验收。当前包含 98 项检查（以脚本输出为准）。
+`npm run test:e2e`：先 `build:web`（wasm-pack → `src/web/pkg`），再用 Playwright 浏览器加载 `src/web` 做端到端验收。当前包含 99 项检查（以脚本输出为准）。
 
 `npm run check:full` = `check` + `test:e2e`。门禁红即停；未执行的门禁不得写成通过。
 

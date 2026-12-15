@@ -13,7 +13,7 @@
 
 每个壳/浏览器各自拥有 IndexedDB 数据库 `pixeltool`：`projects`、`projectMeta`、`snapshots`、`themes`、`themeAssets`。`pixeltool` 是历史内部标识，为兼容本机旧数据保留，不影响产品显示名称。
 
-localStorage（每个壳/origin 各自一份）：`pixeltool:last`、`pixeltool:theme`、`pixeltool:themeCache`、`pixeltool:sync:cred`、`pixeltool:sync:state`、`pixeltool:trace-ledger`、`lossAck:import-png` 等偏好与同步状态。浏览器清除站点数据，或桌面/Android 清除应用数据/卸载，会删除该壳的本机工程、快照、主题与同步凭据；先导出。卸载桌面/Android 不会删除之前保存到系统文件夹的 `.pxproj`。
+localStorage（每个壳/origin 各自一份）：`pixeltool:last`、`pixeltool:theme`、`pixeltool:themeCache`、`pixeltool:themeHcDeleted`、`pixeltool:sync:cred`、`pixeltool:sync:state`、`pixeltool:trace-ledger`、`lossAck:import-png` 等偏好与同步状态。浏览器清除站点数据，或桌面/Android 清除应用数据/卸载，会删除该壳的本机工程、快照、主题与同步凭据；先导出。卸载桌面/Android 不会删除之前保存到系统文件夹的 `.pxproj`。
 
 ## 跨设备
 
@@ -47,5 +47,5 @@ Android/iPad 的文件选择器可能不返回无 MIME 的 `.pxproj`：导出名
 ## 备份建议
 
 - 定期「导出工程」，重要作品同时保留全部工程 ZIP；导出 PNG 不能替代工程备份。浏览器导出去下载目录，桌面/Android 由用户/系统选择保存位置。
-- 自定义主题可导出 JSON（不含背景图片，换设备/换壳需重选）；作者档案/追踪台账/同步凭据只存当前壳/浏览器本机。
+- 自定义主题与主题仓库导入的主题只存当前壳/浏览器本机；可导出 JSON（不含背景图片，换设备/换壳需重选）；作者档案/追踪台账/同步凭据也只存本机。
 - 不做自动云备份、回收站、历史版本浏览。

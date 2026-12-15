@@ -3,16 +3,18 @@
 // shows the base theme first; IndexedDB remains the source of truth.
 try {
   const saved = localStorage.getItem('pixeltool:theme') || 'dark';
+  const hcDeleted = localStorage.getItem('pixeltool:themeHcDeleted') === 'true';
   const known = ['system', 'dark', 'light', 'hc'];
   const custom = saved.startsWith('custom:') && saved.length > 7;
-  const mode = known.includes(saved) || custom ? saved : 'dark';
+  let mode = known.includes(saved) || custom ? saved : 'dark';
+  if (mode === 'hc' && hcDeleted) mode = 'dark';
   let theme = mode;
   let vars = null;
   let meta = null;
   let id = null;
   // v must match CACHE_VERSION in theme.js.
   if (mode === 'system') {
-    theme = matchMedia('(prefers-contrast: more)').matches ? 'hc'
+    theme = !hcDeleted && matchMedia('(prefers-contrast: more)').matches ? 'hc'
       : matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
   } else if (custom) {
     id = mode.slice(7);

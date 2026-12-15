@@ -3,12 +3,13 @@
 // module only resolves the mode, applies it, persists the choice and broadcasts
 // themechange. No component ever reads a theme id.
 
-import { PREF_KEYS, getJSON, getString, setString, remove } from './prefs.js';
+import { PREF_KEYS, getJSON, getString, setJSON, setString, remove } from './prefs.js';
 import {
   applyThemeVars,
   buildThemeVars,
   clearThemeVars,
   metaColorFor,
+  resolveSystemTheme,
   sanitizeBackground,
   validateTheme,
 } from './themes.js';
@@ -20,7 +21,10 @@ import {
   clearWorkspaceBackground,
 } from './workspace-bg.js';
 
-export const THEME_MODES = ['system', 'dark', 'light', 'hc'];
+// Fixed themes (system/dark/light) cannot be deleted; hc is a deletable
+// built-in preset, custom themes are custom:<id>.
+export const FIXED_MODES = ['system', 'dark', 'light'];
+export const THEME_MODES = [...FIXED_MODES, 'hc'];
 export const CUSTOM_PREFIX = 'custom:';
 // Also checked by the head anti-FOUC script (index.html); bump both together.
 const CACHE_VERSION = 1;
@@ -52,9 +56,21 @@ function markThemeSwitch() {
   requestAnimationFrame(() => requestAnimationFrame(release));
 }
 
-function systemTheme() {
-  if (contrastQuery.matches) return 'hc';
-  return schemeQuery.matches ? 'light' : 'dark';
+export function isHighContrastRemoved() {
+  return getJSON(PREF_KEYS.themeHcDeleted, false) === true;
+}
+
+export function setHighContrastRemoved(removed) {
+  if (removed) setJSON(PREF_KEYS.themeHcDeleted, true);
+  else remove(PREF_KEYS.themeHcDeleted);
+}
+
+export function systemTheme() {
+  return resolveSystemTheme({
+    contrast: contrastQuery.matches,
+    light: schemeQuery.matches,
+    hcRemoved: isHighContrastRemoved(),
+  });
 }
 
 export function isCustomMode(mode = themeMode()) {
@@ -69,12 +85,14 @@ export function customIdOf(mode = themeMode()) {
 
 export function themeMode() {
   const saved = getString(PREF_KEYS.theme, 'dark');
+  if (saved === 'hc' && isHighContrastRemoved()) return 'dark';
   if (THEME_MODES.includes(saved) || isCustomMode(saved)) return saved;
   return 'dark';
 }
 
 export function resolvedTheme(mode = themeMode()) {
   if (isCustomMode(mode)) return activeTheme?.base || 'dark';
+  if (mode === 'hc' && isHighContrastRemoved()) return 'dark';
   return mode === 'system' ? systemTheme() : mode;
 }
 
@@ -93,7 +111,8 @@ function announce(mode, theme, customId = null) {
 
 function applyBuiltin(mode, { persist = false, keepCache = false } = {}) {
   markThemeSwitch();
-  const next = THEME_MODES.includes(mode) ? mode : 'dark';
+  let next = THEME_MODES.includes(mode) ? mode : 'dark';
+  if (next === 'hc' && isHighContrastRemoved()) next = 'dark';
   const resolved = resolvedTheme(next);
   clearThemeVars();
   clearWorkspaceBackground();
@@ -187,6 +206,7 @@ export function previewTheme(theme, { backgroundUrl = null, homeBackgroundUrl = 
 
 /** Apply a mode (system/dark/light/hc/custom:<id>); `persist` stores the choice. */
 export async function applyTheme(mode, { persist = false } = {}) {
+  if (mode === 'hc' && isHighContrastRemoved()) return applyBuiltin('dark', { persist });
   if (isCustomMode(mode)) {
     const id = customIdOf(mode);
     let theme = null;

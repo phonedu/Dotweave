@@ -40,7 +40,7 @@ IO/存储层（pixel-io + Web storage/sync）
 | `dom.js` | 共享 DOM 句柄（stage/viewCanvas/offCanvas/ctx/toast） |
 | `color.js` / `layout.js` / `prefs.js` | 颜色转换；桌面/窄屏与左右手布局；本地偏好统一入口 |
 | `render.js` | 视图数学、棋盘/网格/选区/光标 overlay、脏区刷新、rAF 合并、HUD/统计 |
-| `theme.js` / `themes.js` / `workspace-bg.js` | 四主题与自定义主题、对比度门槛、背景资源与首屏缓存 |
+| `theme.js` / `themes.js` / `workspace-bg.js` | 固定三主题与可删除主题（高对比/自定义/仓库导入）、元数据校验与展示、对比度门槛、背景资源与首屏缓存 |
 | `chrome.js` / `timeline.js` / `layer-tree.js` / `bridge.js` / `glyphs.js` | 面板/图层/颜色/状态；时间轴矩阵/帧/标签/播放/洋葱；图层树；事件桥；图标 |
 | `selection.js` | 选区建立/变换/移动/同步与 transform box |
 | `input.js` | 指针/滚轮/键盘手势、平移缩放、笔/触控仲裁、快捷键 |
@@ -112,7 +112,7 @@ Cel: id, layer, frame, offset(x,y), image, linkGroup(Option)
 ## 存储、恢复与同步
 
 - `.pxproj` 是 ZIP（`manifest.json` + `palette.json` + Cel PNG + 未知资源）；解析/写入在 `pixel-io`；文件路径（核心 `save`/桌面壳）用临时文件 + 原子替换 + 失败回滚；Android SAF content URI 流式截断写入，非原子（失败可能留下部分文件）。
-- 每个浏览器 origin 或桌面/Android 壳 WebView 数据目录各自拥有 IndexedDB `pixeltool`（DB v5）：`projects`（工程字节）、`projectMeta`（首页元数据/缩略图投影，未知字段保留）、`snapshots`（3 槽恢复快照）、`themes`（自定义主题）、`themeAssets`（背景 Blob）；壳/浏览器/设备之间不共享。
+- 每个浏览器 origin 或桌面/Android 壳 WebView 数据目录各自拥有 IndexedDB `pixeltool`（DB v5）：`projects`（工程字节）、`projectMeta`（首页元数据/缩略图投影，未知字段保留）、`snapshots`（3 槽恢复快照）、`themes`（自定义与主题仓库导入主题，含仓库元数据）、`themeAssets`（背景 Blob）；壳/浏览器/设备之间不共享。
 - 本地偏好走 `prefs.js`/localStorage（每个壳/origin 独立）；同步凭据/状态、追踪台账、作者档案只存当前壳/浏览器本机；`pixeltool` 前缀是保持旧数据兼容的内部标识。
 - 自动保存约 1s 节流、保存队列串行、保存代际守卫防止旧写覆盖；页面隐藏/关闭写草稿；切换/关闭标签前保存。
 - 多标签最多 6 个 Session；同记录并发保存由 revision 检测并另存冲突副本。
@@ -122,7 +122,7 @@ Cel: id, layer, frame, offset(x,y), image, linkGroup(Option)
 
 - 布局单一来源：`layout.js` 输出 `data-layout=desktop|narrow`、`data-rail=left|right`、`data-hand=right|left`；CSS 只负责落样式；切换派发 `layoutchange`。
 - 浮层定位统一 `placeBeside`（左右翻转、topbar/视口 clamp）；左手模式翻转工具/颜色/更多浮层，不镜像文字与语义图标。
-- 主题：`tokens.css` 是令牌值唯一来源；`themechange` 失效画布缓存（棋盘/颜色）并重绘；首屏 `theme-boot.js` 读缓存防闪；主题/背景不改工程/不进撤销/不影响导出。
+- 主题：`tokens.css` 是令牌值唯一来源；固定 `system/dark/light` 不可删，`hc` 与自定义/仓库导入主题存在本地（`themes` 或删除标记 `pixeltool:themeHcDeleted`）；`themechange` 失效画布缓存（棋盘/颜色）并重绘；首屏 `theme-boot.js` 读缓存与删除标记防闪；主题/背景不改工程/不进撤销/不影响导出。
 - 输入：`input.js` 管理指针捕获、笔优先/手掌忽略、双指捏合/平移、长按取色、失焦复位；抬笔提交单独事务。
 - UI 分层：token → primitive → component → screen，依赖单向；`check:ui-doc`/`check:ui-raw` 守门。详见 [UI-SYSTEM.md](UI-SYSTEM.md)。
 

@@ -8,7 +8,17 @@ import init from './pkg/pixel_wasm.js';
 import { initModalFocus } from './modal.js';
 import { initDesktop, isDesktop, saveBytes } from './desktop.js';
 import { handSide, initLayout, layoutMode, placeBeside, setHand } from './layout.js';
-import { applyTheme, customIdOf, initTheme, isCustomMode, previewTheme, resolvedTheme, themeMode } from './theme.js';
+import {
+  applyTheme,
+  customIdOf,
+  initTheme,
+  isCustomMode,
+  isHighContrastRemoved,
+  previewTheme,
+  resolvedTheme,
+  setHighContrastRemoved,
+  themeMode,
+} from './theme.js';
 import { PREF_KEYS, getJSON, setJSON } from './prefs.js';
 import {
   BASE_LABELS,
@@ -22,7 +32,9 @@ import {
   readBuiltinTheme,
   serializeTheme,
   swatchesFor,
+  themeDetailText,
   themeFileName,
+  themeMetaText,
   toHex,
   validateTheme,
   withAlpha,
@@ -576,6 +588,11 @@ function syncThemeControls() {
     button.setAttribute('aria-pressed', String(active));
     button.closest('.custom-theme-row')?.classList.toggle('on', active);
   });
+  document.querySelectorAll('[data-builtin-theme]').forEach((button) => {
+    const active = button.dataset.builtinTheme === mode;
+    button.setAttribute('aria-pressed', String(active));
+    button.closest('.custom-theme-row')?.classList.toggle('on', active);
+  });
 }
 
 // ---------- custom themes  ----------
@@ -645,16 +662,73 @@ async function renderCustomThemes() {
     syncThemeControls();
     return;
   }
-  if (!customThemes.length) {
+  if (!isHighContrastRemoved()) list.appendChild(builtinHighContrastRow());
+  for (const theme of customThemes) list.appendChild(customThemeRow(theme));
+  if (!list.children.length) {
     const empty = document.createElement('div');
     empty.className = 'custom-theme-empty';
-    empty.textContent = '还没有自定义主题。点「新建」复制当前主题。';
+    empty.textContent = '还没有可删除的主题。点「新建」复制当前主题。';
     list.appendChild(empty);
-    syncThemeControls();
-    return;
   }
-  for (const theme of customThemes) list.appendChild(customThemeRow(theme));
   syncThemeControls();
+}
+
+const HIGH_CONTRAST_THEME = {
+  id: 'hc',
+  name: '高对比',
+  base: 'hc',
+  swatches: ['#0E0D0B', '#F4EBDD', '#E4572E'],
+};
+
+function builtinHighContrastRow() {
+  const row = document.createElement('div');
+  row.className = 'custom-theme-row builtin-theme-row';
+  row.dataset.themeId = 'hc';
+
+  const apply = document.createElement('button');
+  apply.type = 'button';
+  apply.className = 'custom-theme-apply';
+  apply.dataset.builtinTheme = 'hc';
+  apply.setAttribute('aria-pressed', 'false');
+
+  const preview = document.createElement('span');
+  preview.className = 'theme-preview';
+  preview.setAttribute('aria-hidden', 'true');
+  for (const color of HIGH_CONTRAST_THEME.swatches) {
+    const chip = document.createElement('i');
+    chip.style.background = color;
+    preview.appendChild(chip);
+  }
+
+  const copy = document.createElement('span');
+  copy.className = 'theme-copy';
+  const name = document.createElement('b');
+  name.textContent = HIGH_CONTRAST_THEME.name;
+  const meta = document.createElement('small');
+  meta.textContent = '高对比 · 内置 · 正文 ≥7:1';
+  copy.append(name, meta);
+
+  apply.append(preview, copy);
+  apply.insertAdjacentHTML('beforeend', THEME_CHECK_SVG);
+  apply.addEventListener('click', async () => {
+    await applyTheme('hc', { persist: true });
+    syncThemeControls();
+  });
+  row.appendChild(apply);
+
+  const actions = document.createElement('span');
+  actions.className = 'custom-theme-actions';
+  const remove = document.createElement('button');
+  remove.type = 'button';
+  remove.className = 'custom-theme-icon danger';
+  remove.title = '删除主题';
+  remove.dataset.baseLabel = `删除「${HIGH_CONTRAST_THEME.name}」`;
+  remove.setAttribute('aria-label', remove.dataset.baseLabel);
+  remove.innerHTML = THEME_DELETE_SVG;
+  remove.addEventListener('click', () => { void deleteDeletableTheme(HIGH_CONTRAST_THEME, remove); });
+  actions.appendChild(remove);
+  row.appendChild(actions);
+  return row;
 }
 
 function customThemeRow(theme) {
@@ -682,7 +756,12 @@ function customThemeRow(theme) {
   const name = document.createElement('b');
   name.textContent = theme.name;
   const meta = document.createElement('small');
-  meta.textContent = `${BASE_LABELS[theme.base] || '深色'} · 自定义${theme.background ? ' · 背景图' : ''}`;
+  meta.textContent = themeMetaText(theme);
+  const detail = themeDetailText(theme);
+  if (detail) {
+    copy.title = detail;
+    apply.title = detail;
+  }
   copy.append(name, meta);
 
   apply.append(preview, copy);
@@ -709,7 +788,7 @@ function customThemeRow(theme) {
   remove.dataset.baseLabel = `删除「${theme.name}」`;
   remove.setAttribute('aria-label', remove.dataset.baseLabel);
   remove.innerHTML = THEME_DELETE_SVG;
-  remove.addEventListener('click', () => { void deleteCustomTheme(theme, remove); });
+  remove.addEventListener('click', () => { void deleteDeletableTheme(theme, remove); });
   actions.append(edit, remove);
   row.appendChild(actions);
   return row;
@@ -722,10 +801,12 @@ function resetCustomDeleteButton(button) {
   button.setAttribute('aria-label', button.dataset.baseLabel || '删除主题');
 }
 
-async function deleteCustomTheme(theme, button) {
-  if (customDelete.id !== theme.id) {
+async function deleteDeletableTheme(theme, button) {
+  const builtin = theme.id === 'hc';
+  const key = builtin ? 'builtin:hc' : `custom:${theme.id}`;
+  if (customDelete.id !== key) {
     if (customDelete.button && customDelete.button !== button) resetCustomDeleteButton(customDelete.button);
-    customDelete.id = theme.id;
+    customDelete.id = key;
     customDelete.button = button;
     button.classList.add('armed');
     button.title = '再次点击确认删除';
@@ -742,14 +823,26 @@ async function deleteCustomTheme(theme, button) {
   clearTimeout(customDelete.timer);
   customDelete.id = null;
   customDelete.button = null;
-  try {
-    await store.removeTheme(theme.id);
-  } catch {
-    toast('删除失败');
-    resetCustomDeleteButton(button);
-    return;
+  const mode = themeMode();
+  if (builtin) {
+    setHighContrastRemoved(true);
+  } else {
+    try {
+      await store.removeTheme(theme.id);
+    } catch {
+      toast('删除失败');
+      resetCustomDeleteButton(button);
+      return;
+    }
   }
-  if (themeMode() === `custom:${theme.id}`) await applyTheme('dark', { persist: true });
+  if (builtin) {
+    // Deleting the active preset falls back to dark; system re-resolves so a
+    // high-contrast OS preference now lands on light/dark instead of hc.
+    if (mode === 'hc') await applyTheme('dark', { persist: true });
+    else if (mode === 'system') await applyTheme('system');
+  } else if (mode === `custom:${theme.id}`) {
+    await applyTheme('dark', { persist: true });
+  }
   await collectThemeAssets();
   await renderCustomThemes();
   syncThemeControls();
@@ -757,7 +850,7 @@ async function deleteCustomTheme(theme, button) {
   // inside the settings pane.
   const nextFocus = document.querySelector('.custom-theme-row .custom-theme-apply') || $('#theme-new');
   nextFocus?.focus({ preventScroll: true });
-  toast('已删除主题');
+  toast(builtin ? '已删除高对比主题' : '已删除主题');
 }
 
 async function openNewTheme() {
@@ -1636,14 +1729,20 @@ async function deleteThemeFromEditor() {
 async function saveThemeAsCopy() {
   if (!themeDraft || !themeEditingId || themeSaveInFlight) return;
   const sourceName = $('#te-name').value.trim() || themeDraft.name;
+  const now = new Date().toISOString();
+  const copyDraft = {
+    ...themeDraft,
+    id: newThemeId(),
+    name: uniqueThemeName(`${sourceName} 副本`),
+    createdAt: now,
+    updatedAt: now,
+  };
+  // A copy is the user's own local theme, not a redistribution of the source
+  // repository theme, so drop its author/version/license metadata.
+  for (const key of ['description', 'author', 'license', 'version', 'tags']) delete copyDraft[key];
   let candidate = null;
   try {
-    candidate = validateTheme({
-      ...themeDraft,
-      id: newThemeId(),
-      name: uniqueThemeName(`${sourceName} 副本`),
-      createdAt: new Date().toISOString(),
-    });
+    candidate = validateTheme(copyDraft);
   } catch (error) {
     showThemeError(error.message);
     return;
@@ -1775,10 +1874,28 @@ async function importThemeFile(file) {
     }
   }
   try { customThemes = await store.listThemes(); } catch { /* use the in-memory list */ }
-  theme.id = newThemeId();
-  theme.name = uniqueThemeName(theme.name);
-  theme.createdAt = new Date().toISOString();
-  theme.updatedAt = theme.createdAt;
+  // Repository themes use a stable lowercase slug id; re-importing an updated
+  // copy upgrades the same local entry instead of creating a duplicate. Local
+  // exports keep custom-* ids and always import as a new copy.
+  const reserved = ['system', 'dark', 'light', 'hc'];
+  const slug = typeof raw.id === 'string'
+    && /^[a-z0-9][a-z0-9-]{0,47}$/.test(raw.id)
+    && !raw.id.startsWith('custom-')
+    && !reserved.includes(raw.id)
+    ? raw.id
+    : null;
+  const existing = slug ? customThemes.find((entry) => entry.id === slug) : null;
+  if (existing) {
+    theme.id = slug;
+    theme.createdAt = existing.createdAt || theme.createdAt;
+  } else {
+    theme.id = slug || newThemeId();
+    theme.name = uniqueThemeName(theme.name);
+    theme.createdAt = theme.createdAt || new Date().toISOString();
+  }
+  if (typeof theme.updatedAt !== 'string' || !theme.updatedAt) {
+    theme.updatedAt = new Date().toISOString();
+  }
   try {
     await store.saveTheme(theme);
   } catch {
@@ -1791,9 +1908,10 @@ async function importThemeFile(file) {
   const notes = [];
   if (theme.overrides && Object.keys(theme.overrides).length) notes.push('组件覆盖暂不应用');
   if (backgroundDropped) notes.push('背景图不在本机，已忽略');
+  const verb = existing ? '已更新并应用' : '已导入并应用';
   toast(notes.length
-    ? `已导入并应用「${theme.name}」；${notes.join('；')}`
-    : `已导入并应用「${theme.name}」`);
+    ? `${verb}「${theme.name}」；${notes.join('；')}`
+    : `${verb}「${theme.name}」`);
 }
 
 function syncHandControls() {
