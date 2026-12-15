@@ -22,7 +22,7 @@ export const DRAFT_MAX_BYTES = 1024 * 1024;
 export const DRAFT_KEY = 'pixeltool:draft';
 export const LAST_PROJECT_KEY = 'pixeltool:last';
 // Shown in the tab title so a stale cached build is obvious at a glance.
-export const BUILD = '20261215.2';
+export const BUILD = '20261215.3';
 export const DEBUG = new URLSearchParams(location.search).has('debug');
 
 export const ui = {

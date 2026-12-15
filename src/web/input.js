@@ -870,6 +870,7 @@ function onKeyUp(e) {
 // history.back() would race and can make the native activity finish instead.
 let backGuard = false;
 let ignorePop = 0;
+let nativeBack = false;
 
 function overlayOpen(id) {
   const el = document.getElementById(id);
@@ -943,6 +944,7 @@ function closeTopBackLayer() {
 }
 
 function syncBackGuard() {
+  if (nativeBack) return;
   const wanted = backActionAvailable();
   if (wanted && !backGuard) {
     backGuard = true;
@@ -972,6 +974,41 @@ function onHistoryPopState() {
   syncBackGuard();
 }
 
+function exitNativeApp() {
+  const tauri = window.__TAURI__;
+  if (tauri?.app?.exit) {
+    void tauri.app.exit(0).catch(() => {});
+  } else if (tauri?.core?.invoke) {
+    void tauri.core.invoke('plugin:app|exit', { code: 0 }).catch(() => {});
+  }
+}
+
+async function wireNativeBack() {
+  const tauri = window.__TAURI__;
+  if (!tauri || !/Android/i.test(navigator.userAgent || '')) return;
+  const handler = () => {
+    if (backActionAvailable()) closeTopBackLayer();
+    else exitNativeApp();
+  };
+  try {
+    if (typeof tauri.app?.onBackButtonPress === 'function') {
+      await tauri.app.onBackButtonPress(handler);
+    } else if (typeof tauri.event?.listen === 'function') {
+      await tauri.event.listen('back-button', handler);
+    } else {
+      return;
+    }
+  } catch {
+    return;
+  }
+  nativeBack = true;
+  if (backGuard) {
+    backGuard = false;
+    ignorePop += 1;
+    history.back();
+  }
+}
+
 function wireBackNavigation() {
   const ids = [
     'command-palette', 'loss-dialog', 'tag-dialog', 'export-dialog', 'new-dialog',
@@ -986,6 +1023,7 @@ function wireBackNavigation() {
   if (shell) observer.observe(shell, { attributes: true, attributeFilter: ['class'] });
   window.addEventListener('popstate', onHistoryPopState);
   syncBackGuard();
+  void wireNativeBack();
 }
 
 export function wireInput() {
