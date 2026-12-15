@@ -18,7 +18,7 @@
 
 `npm run check:desktop`（完整桌面门禁）：在静态检查之外运行 `cargo clippy -p pixel-desktop --all-targets -- -D warnings` 与 `cargo test -p pixel-desktop --lib`；需要 Windows WebView2 或 Linux webkit2gtk/GTK 开发库。
 
-`npm run test:e2e`：先 `build:web`（wasm-pack → `src/web/pkg`），再用 Playwright 浏览器加载 `src/web` 做端到端验收。当前包含 96 项检查（以脚本输出为准）。
+`npm run test:e2e`：先 `build:web`（wasm-pack → `src/web/pkg`），再用 Playwright 浏览器加载 `src/web` 做端到端验收。当前包含 97 项检查（以脚本输出为准）。
 
 `npm run check:full` = `check` + `test:e2e`。门禁红即停；未执行的门禁不得写成通过。
 

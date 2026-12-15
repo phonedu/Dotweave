@@ -2850,7 +2850,7 @@ function wire() {
     const clamp = (value) => Math.max(1, Math.min(1024, Math.round(Number(value) || 1)));
     const w = clamp($('#new-width').value);
     const h = clamp($('#new-height').value);
-    const scale = Math.min(132 / w, 132 / h);
+    const scale = Math.min(88 / w, 88 / h);
     const box = $('#new-preview-box');
     if (box) {
       box.style.width = `${Math.max(8, Math.round(w * scale))}px`;
@@ -2872,7 +2872,7 @@ function wire() {
     $('#new-height').value = size.h;
     updateNewPreview();
     $('#new-dialog').hidden = false;
-    $('#new-width').focus();
+    if (!window.matchMedia('(pointer: coarse)').matches) $('#new-width').focus();
   }
 
   function closeNewDialog({ restoreHome = false } = {}) {

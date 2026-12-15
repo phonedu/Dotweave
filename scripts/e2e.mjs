@@ -6758,6 +6758,52 @@ async function main() {
       assert(perf.avgBytes < 128 * 1024, `average transfer ${perf.avgBytes} bytes is not a dirty region`);
     });
 
+    await runStep("mobile settings keep close/back on the left and back closes layers", async () => {
+      const mctx = await browser.newContext({
+        viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1,
+      });
+      const mp = await mctx.newPage();
+      mp.on("pageerror", (error) => pageErrors.push(String(error)));
+      await mp.goto(`${base}/?debug=1`);
+      await waitSession(mp);
+      await mp.locator("#btn-home").click();
+      await mp.waitForSelector("#projects-dialog:not([hidden])");
+      await mp.locator("#projects-new").click();
+      await mp.waitForSelector("#new-dialog:not([hidden])");
+      const preview = await mp.evaluate(() => {
+        const dialog = document.querySelector("#new-dialog .dialog").getBoundingClientRect();
+        const box = document.querySelector("#new-preview-box").getBoundingClientRect();
+        return { box: box.width, bottom: dialog.bottom, view: innerHeight, focus: document.activeElement?.id };
+      });
+      assert(preview.box <= 66, `mobile new-project preview is ${preview.box}px, expected <=66px`);
+      assert(preview.bottom <= preview.view, `mobile new-project dialog overflows: ${preview.bottom}/${preview.view}`);
+      assert(preview.focus !== "new-width", "mobile new-project dialog auto-focused an input");
+      await mp.locator("#new-cancel").click();
+      await mp.waitForTimeout(150);
+      await mp.locator("#gallery-settings").click();
+      await mp.waitForSelector("#settings-dialog:not([hidden])");
+      const root = await mp.evaluate(() => {
+        const close = document.querySelector("#settings-close").getBoundingClientRect();
+        return { closeLeft: close.left, backHidden: document.querySelector("#settings-back").hidden };
+      });
+      assert(root.closeLeft < 24 && root.backHidden, `mobile settings header wrong: ${JSON.stringify(root)}`);
+      await mp.locator('[data-settings-cat="storage"]').click();
+      await mp.waitForTimeout(100);
+      assert(await mp.locator("#settings-back").isVisible(), "mobile settings detail back button not visible");
+      assert(await mp.locator("#settings-close").isHidden(), "mobile settings detail still shows the close button");
+      await mp.goBack();
+      await mp.waitForTimeout(150);
+      assert(
+        await mp.evaluate(() => !document.querySelector("#settings-shell").classList.contains("cat-open")
+          && !document.querySelector("#settings-dialog").hidden),
+        "back did not return to settings categories"
+      );
+      await mp.goBack();
+      await mp.waitForTimeout(150);
+      assert(await mp.locator("#settings-dialog").isHidden(), "second back did not close settings");
+      await mctx.close();
+    });
+
     await runStep("service worker serves the app offline", async () => {
       const offlineContext = await browser.newContext({ acceptDownloads: true });
       const offlinePage = await offlineContext.newPage();

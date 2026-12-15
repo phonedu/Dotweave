@@ -861,6 +861,165 @@ function onKeyUp(e) {
   if (e.code === 'Space') state.spaceDown = false;
 }
 
+// ---- Mobile/browser back navigation ----
+// A single history sentinel represents one back-able UI layer. Android's back
+// gesture/button (via WebView history), browser Back and in-app edge swipes all
+// move through the same stack: settings detail -> settings -> dialog -> home.
+// Re-arm the sentinel after each back while another layer remains.
+let backGuard = false;
+let ignorePop = 0;
+let edgeSwipe = null;
+
+function overlayOpen(id) {
+  const el = document.getElementById(id);
+  return Boolean(el && !el.hidden);
+}
+
+function projectsOverlayOpen() {
+  const dialog = $('#projects-dialog');
+  if (!dialog || dialog.hidden) return false;
+  const closeRow = dialog.querySelector('.home-close-row');
+  return Boolean(closeRow && !closeRow.hidden);
+}
+
+function backActionAvailable() {
+  if (commandPaletteOpen()) return true;
+  for (const id of [
+    'loss-dialog', 'tag-dialog', 'export-dialog', 'new-dialog',
+    'canvas-dialog', 'project-action-dialog', 'settings-dialog',
+  ]) {
+    if (overlayOpen(id)) return true;
+  }
+  if (projectsOverlayOpen()) return true;
+  return $('#projects-dialog').hidden && state.session !== null;
+}
+
+function closeTopBackLayer() {
+  if (commandPaletteOpen()) {
+    closeCommandPalette();
+    return true;
+  }
+  const loss = $('#loss-dialog');
+  if (!loss.hidden) {
+    if (typeof loss._cancel === 'function') loss._cancel();
+    else $('#loss-cancel').click();
+    return true;
+  }
+  if (!$('#tag-dialog').hidden) {
+    closeTagDialog();
+    return true;
+  }
+  if (!$('#export-dialog').hidden) {
+    $('#export-cancel').click();
+    return true;
+  }
+  if (!$('#new-dialog').hidden) {
+    $('#new-cancel').click();
+    return true;
+  }
+  if (!$('#canvas-dialog').hidden) {
+    $('#canvas-cancel').click();
+    return true;
+  }
+  if (!$('#project-action-dialog').hidden) {
+    $('#project-action-cancel').click();
+    return true;
+  }
+  if (!$('#settings-dialog').hidden) {
+    if (!$('#settings-back').hidden) $('#settings-back').click();
+    else $('#settings-close').click();
+    return true;
+  }
+  if (projectsOverlayOpen()) {
+    $('#projects-cancel').click();
+    return true;
+  }
+  if ($('#projects-dialog').hidden && state.session !== null) {
+    $('#btn-home').click();
+    return true;
+  }
+  return false;
+}
+
+function syncBackGuard() {
+  const wanted = backActionAvailable();
+  if (wanted && !backGuard) {
+    backGuard = true;
+    try {
+      history.pushState({ dotweaveBack: true }, '');
+    } catch {
+      backGuard = false;
+    }
+  } else if (!wanted && backGuard) {
+    backGuard = false;
+    ignorePop += 1;
+    history.back();
+  } else if (wanted && backGuard && !history.state?.dotweaveBack) {
+    backGuard = false;
+    syncBackGuard();
+  }
+}
+
+function onHistoryPopState() {
+  if (ignorePop > 0) {
+    ignorePop -= 1;
+    return;
+  }
+  if (!backGuard) return;
+  backGuard = false;
+  closeTopBackLayer();
+  syncBackGuard();
+}
+
+function onEdgeTouchStart(event) {
+  edgeSwipe = null;
+  if (!window.matchMedia('(pointer: coarse)').matches || event.touches.length !== 1) return;
+  const touch = event.touches[0];
+  const edge = 24;
+  const side = touch.clientX <= edge
+    ? 'left'
+    : touch.clientX >= window.innerWidth - edge ? 'right' : null;
+  if (!side) return;
+  edgeSwipe = { x: touch.clientX, y: touch.clientY, time: performance.now(), side };
+}
+
+function onEdgeTouchEnd(event) {
+  if (!edgeSwipe) return;
+  const touch = event.changedTouches[0];
+  const dx = touch.clientX - edgeSwipe.x;
+  const dy = touch.clientY - edgeSwipe.y;
+  const elapsed = performance.now() - edgeSwipe.time;
+  const side = edgeSwipe.side;
+  edgeSwipe = null;
+  const swiped = elapsed < 800 && Math.abs(dy) < 48
+    && ((side === 'left' && dx > 64) || (side === 'right' && dx < -64));
+  if (!swiped || !backActionAvailable()) return;
+  if (backGuard) history.back();
+  else {
+    closeTopBackLayer();
+    syncBackGuard();
+  }
+}
+
+function wireBackNavigation() {
+  const ids = [
+    'command-palette', 'loss-dialog', 'tag-dialog', 'export-dialog', 'new-dialog',
+    'canvas-dialog', 'project-action-dialog', 'settings-dialog', 'projects-dialog',
+  ];
+  const observer = new MutationObserver(() => syncBackGuard());
+  for (const id of ids) {
+    const el = document.getElementById(id);
+    if (el) observer.observe(el, { attributes: true, attributeFilter: ['hidden'] });
+  }
+  const shell = $('#settings-shell');
+  if (shell) observer.observe(shell, { attributes: true, attributeFilter: ['class'] });
+  window.addEventListener('popstate', onHistoryPopState);
+  window.addEventListener('touchstart', onEdgeTouchStart, { passive: true });
+  window.addEventListener('touchend', onEdgeTouchEnd, { passive: true });
+  window.addEventListener('touchcancel', () => { edgeSwipe = null; }, { passive: true });
+  syncBackGuard();
+}
+
 export function wireInput() {
   viewCanvas.addEventListener('pointerdown', onPointerDown);
   viewCanvas.addEventListener('pointermove', onPointerMove);
@@ -885,6 +1044,7 @@ export function wireInput() {
 
   window.addEventListener('keydown', onKeyDown);
   window.addEventListener('keyup', onKeyUp);
+  wireBackNavigation();
 
   // A lost keyup (focus change, alt-tab) would otherwise leave panning stuck on;
   // a lost pointerup would leave a stale pointer behind and swallow the next drag.
