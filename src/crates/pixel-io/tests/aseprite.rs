@@ -611,6 +611,68 @@ fn old_palette_count_zero_means_256_entries() {
             assert!(!palette.six_bit);
             assert_eq!(palette.entries.len(), 256);
             assert_eq!(palette.entries[0], [7, 7, 7]);
+            assert_eq!(palette.indices[0], 0);
+            assert_eq!(palette.indices[255], 255);
+        }
+        other => panic!("expected old palette, got {other:?}"),
+    }
+}
+
+#[test]
+fn old_palette_packet_skip_preserves_palette_indices() {
+    let mut payload = Vec::new();
+    payload.extend_from_slice(&u16le(2)); // two packets
+    payload.push(0); // packet 1 skip 0
+    payload.push(2); // packet 1 has 2 colors
+    payload.extend_from_slice(&[1, 2, 3, 4, 5, 6]);
+    payload.push(2); // packet 2 skips 2 entries (indices 2, 3)
+    payload.push(1); // packet 2 has 1 color at index 4
+    payload.extend_from_slice(&[7, 8, 9]);
+    let bytes = minimal_file(&[chunk(0x0004, &payload)]);
+    let parsed = parse_aseprite(&bytes).unwrap();
+    match &parsed.frames[0].chunks[0] {
+        AsepriteChunk::OldPalette(palette) => {
+            assert_eq!(palette.entries, vec![[1, 2, 3], [4, 5, 6], [7, 8, 9]]);
+            assert_eq!(palette.indices, vec![0, 1, 4]);
+        }
+        other => panic!("expected old palette, got {other:?}"),
+    }
+}
+
+#[test]
+fn rejects_tag_direction_above_three() {
+    let mut payload = Vec::new();
+    payload.extend_from_slice(&u16le(1)); // one tag
+    payload.extend_from_slice(&[0u8; 8]);
+    payload.extend_from_slice(&u16le(0)); // from
+    payload.extend_from_slice(&u16le(0)); // to
+    payload.push(4); // invalid direction
+    payload.extend_from_slice(&u16le(0)); // repeat
+    payload.extend_from_slice(&[0u8; 6]);
+    payload.extend_from_slice(&[1, 2, 3]); // legacy color
+    payload.push(0); // extra byte
+    payload.extend_from_slice(&u16le(1));
+    payload.push(b't');
+    let bytes = minimal_file(&[chunk(0x2018, &payload)]);
+    assert_code(parse_aseprite(&bytes), "invalid-tags");
+}
+
+#[test]
+fn legacy_0x000b_palette_parses_as_six_bit_vga() {
+    let mut payload = Vec::new();
+    payload.extend_from_slice(&u16le(1));
+    payload.push(0); // skip
+    payload.push(2); // two colors
+    payload.extend_from_slice(&[63, 0, 32, 63, 63, 63]);
+    let bytes = minimal_file(&[chunk(0x000b, &payload)]);
+    let parsed = parse_aseprite(&bytes).unwrap();
+    match &parsed.frames[0].chunks[0] {
+        AsepriteChunk::OldPalette(palette) => {
+            assert!(palette.six_bit);
+            assert!(palette.legacy_vga);
+            assert_eq!(palette.entries, vec![[63, 0, 32], [63, 63, 63]]);
+            assert_eq!(palette.indices, vec![0, 1]);
+            assert_eq!(parsed.frames[0].chunks[0].kind(), 0x000b);
         }
         other => panic!("expected old palette, got {other:?}"),
     }

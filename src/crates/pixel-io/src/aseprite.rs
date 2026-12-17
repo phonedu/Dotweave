@@ -6,8 +6,9 @@
 //! length is bounded by the containing frame/chunk and by the `.aseprite`
 //! limits in [`crate::limits`].
 //!
-//! Document mapping and loss reporting live in a later layer; this module
-//! only turns bytes into typed structures or a typed [`AsepriteError`].
+//! Document mapping and loss reporting live in [`crate::aseprite_import`];
+//! this module only turns bytes into typed structures or a typed
+//! [`AsepriteError`].
 
 use std::fmt;
 use std::io::Read;
@@ -31,6 +32,10 @@ pub const FRAME_MAGIC: u16 = 0xf1fa;
 
 const CHUNK_OLD_PALETTE: u16 = 0x0004;
 const CHUNK_OLD_PALETTE_6BIT: u16 = 0x0011;
+/// Legacy 6-bit palette chunk emitted by very old Aseprite builds. It uses
+/// the same packet layout as `0x0011` (the real `old-test.aseprite` sample
+/// carries 256 entries in this chunk and no other palette chunk).
+const CHUNK_OLD_PALETTE_VGA_LEGACY: u16 = 0x000b;
 const CHUNK_LAYER: u16 = 0x2004;
 const CHUNK_CEL: u16 = 0x2005;
 const CHUNK_COLOR_PROFILE: u16 = 0x2007;
@@ -49,7 +54,7 @@ pub struct AsepriteError {
 }
 
 impl AsepriteError {
-    fn new(code: &'static str, message: impl Into<String>) -> Self {
+    pub(crate) fn new(code: &'static str, message: impl Into<String>) -> Self {
         Self {
             code,
             message: message.into(),
@@ -243,13 +248,17 @@ pub struct AsepritePalette {
     pub entries: Vec<AsepritePaletteEntry>,
 }
 
-/// Old palette chunk (0x0004 / 0x0011).
+/// Old palette chunk (0x0004 / 0x0011, plus legacy 0x000b).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AsepriteOldPalette {
     /// True for 0x0011 (6-bit channels), false for 0x0004 (8-bit channels).
     pub six_bit: bool,
+    /// True when the chunk used the legacy 0x000b VGA palette id.
+    pub legacy_vga: bool,
     /// Raw RGB triplets in file order.
     pub entries: Vec<[u8; 3]>,
+    /// Absolute palette index for each entry in `entries` (packet skips applied).
+    pub indices: Vec<u32>,
 }
 
 /// A frame tag.
@@ -323,7 +332,9 @@ impl AsepriteChunk {
             AsepriteChunk::Cel(_) => CHUNK_CEL,
             AsepriteChunk::Palette(_) => CHUNK_PALETTE,
             AsepriteChunk::OldPalette(p) => {
-                if p.six_bit {
+                if p.legacy_vga {
+                    CHUNK_OLD_PALETTE_VGA_LEGACY
+                } else if p.six_bit {
                     CHUNK_OLD_PALETTE_6BIT
                 } else {
                     CHUNK_OLD_PALETTE
@@ -740,8 +751,15 @@ fn parse_chunk(
             parse_cel(payload, depth, decoded_bytes).map(AsepriteChunk::Cel)
         }
         CHUNK_PALETTE => parse_palette(payload).map(AsepriteChunk::Palette),
-        CHUNK_OLD_PALETTE => parse_old_palette(payload, false).map(AsepriteChunk::OldPalette),
-        CHUNK_OLD_PALETTE_6BIT => parse_old_palette(payload, true).map(AsepriteChunk::OldPalette),
+        CHUNK_OLD_PALETTE => {
+            parse_old_palette(payload, false, false).map(AsepriteChunk::OldPalette)
+        }
+        CHUNK_OLD_PALETTE_6BIT => {
+            parse_old_palette(payload, true, false).map(AsepriteChunk::OldPalette)
+        }
+        CHUNK_OLD_PALETTE_VGA_LEGACY => {
+            parse_old_palette(payload, true, true).map(AsepriteChunk::OldPalette)
+        }
         CHUNK_TAGS => parse_tags(payload).map(AsepriteChunk::Tags),
         CHUNK_USER_DATA => parse_user_data(payload).map(AsepriteChunk::UserData),
         CHUNK_COLOR_PROFILE => parse_color_profile(payload).map(AsepriteChunk::ColorProfile),
@@ -1023,13 +1041,19 @@ fn parse_palette(payload: &[u8]) -> Result<AsepritePalette, AsepriteError> {
     })
 }
 
-fn parse_old_palette(payload: &[u8], six_bit: bool) -> Result<AsepriteOldPalette, AsepriteError> {
+fn parse_old_palette(
+    payload: &[u8],
+    six_bit: bool,
+    legacy_vga: bool,
+) -> Result<AsepriteOldPalette, AsepriteError> {
     let code = "invalid-palette";
     let mut c = Reader::new(payload);
     let packets = c.u16(code)?;
     let mut entries: Vec<[u8; 3]> = Vec::new();
+    let mut indices: Vec<u32> = Vec::new();
+    let mut next_index = 0u32;
     for _ in 0..packets {
-        c.skip(1, code)?; // number of colors to skip
+        let skip = c.u8(code)?;
         let raw_count = c.u8(code)?;
         let count = if raw_count == 0 {
             256
@@ -1052,12 +1076,20 @@ fn parse_old_palette(payload: &[u8], six_bit: bool) -> Result<AsepriteOldPalette
                 ),
             ));
         }
+        next_index = next_index.saturating_add(u32::from(skip));
         for _ in 0..count {
             let bytes = c.take(3, code)?;
             entries.push([bytes[0], bytes[1], bytes[2]]);
+            indices.push(next_index);
+            next_index = next_index.saturating_add(1);
         }
     }
-    Ok(AsepriteOldPalette { six_bit, entries })
+    Ok(AsepriteOldPalette {
+        six_bit,
+        legacy_vga,
+        entries,
+        indices,
+    })
 }
 
 fn parse_tags(payload: &[u8]) -> Result<Vec<AsepriteTag>, AsepriteError> {
@@ -1085,6 +1117,12 @@ fn parse_tags(payload: &[u8]) -> Result<Vec<AsepriteTag>, AsepriteError> {
         let color = [color_bytes[0], color_bytes[1], color_bytes[2]];
         c.skip(1, code)?; // extra byte
         let name = c.string()?;
+        if direction > 3 {
+            return Err(AsepriteError::new(
+                code,
+                format!("tag {name:?} has unsupported direction {direction}"),
+            ));
+        }
         tags.push(AsepriteTag {
             from_frame,
             to_frame,

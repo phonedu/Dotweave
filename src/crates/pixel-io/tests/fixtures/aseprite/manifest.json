@@ -73,7 +73,7 @@
     {
       "file": "rgba_duration_clamp.aseprite",
       "kind": "valid",
-      "description": "4x4 RGBA with 70000ms duration (clamped) and 0 speed/duration (defaulted).",
+      "description": "4x4 RGBA with 65000ms duration (clamped) and 0 speed/duration (defaulted).",
       "expected": {
         "width": 4,
         "height": 4,

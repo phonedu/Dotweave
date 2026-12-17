@@ -515,7 +515,7 @@ function addValid(file, description, expected, data) {
 {
   addValid(
     "rgba_duration_clamp.aseprite",
-    "4x4 RGBA with 70000ms duration (clamped) and 0 speed/duration (defaulted).",
+    "4x4 RGBA with 65000ms duration (clamped) and 0 speed/duration (defaulted).",
     {
       width: 4,
       height: 4,
@@ -536,7 +536,7 @@ function addValid(file, description, expected, data) {
       depth: 32,
       speed: 0,
       frames: [0, 1].map((index) => ({
-        duration: index === 0 ? 70000 : 0,
+        duration: index === 0 ? 65000 : 0,
         chunks: [
           layer({ name: "Layer" }),
           celRaw(0, 0, 0, 4, 4, rgbaPixels(4, 4, () => [index * 100, 50, 50, 255])),

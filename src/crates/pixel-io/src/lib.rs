@@ -10,6 +10,7 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 pub mod aseprite;
+pub mod aseprite_import;
 pub mod error;
 pub mod gpl;
 pub mod limits;
@@ -22,6 +23,10 @@ pub use aseprite::{
     parse as parse_aseprite, AsepriteCel, AsepriteCelData, AsepriteChunk, AsepriteColorProfile,
     AsepriteDepth, AsepriteError, AsepriteFile, AsepriteFrame, AsepriteHeader, AsepriteLayer,
     AsepriteOldPalette, AsepritePalette, AsepritePaletteEntry, AsepriteTag, AsepriteUserData,
+};
+pub use aseprite_import::{
+    aseprite_to_document, import_aseprite, AsepriteImport, ImportLossItem, ImportLossReport,
+    ImportLossSeverity,
 };
 pub use error::{PxprojError, Result};
 pub use gpl::{parse_gpl, parse_gpl_with_meta, GplPalette};
