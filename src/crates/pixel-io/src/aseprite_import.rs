@@ -506,10 +506,10 @@ fn map_layers(
         }));
     }
 
-    if document.layers().is_empty() {
+    if !document.layers().iter().any(|layer| !layer.is_group()) {
         return Err(AsepriteError::new(
             "no-usable-layers",
-            "file has no usable layers after dropping tilemap/reference layers",
+            "file has no usable non-group layers after dropping tilemap/reference layers",
         ));
     }
     Ok(slots)

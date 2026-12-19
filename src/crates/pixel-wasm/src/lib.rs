@@ -333,6 +333,17 @@ fn commit_stroke(
     }))
 }
 
+/// Decode and map `.aseprite` bytes into an isolated session and report JSON.
+/// Kept free of `JsError` so all rejection paths are testable on the host.
+fn aseprite_session_and_report(bytes: &[u8], name: &str) -> Result<Session, String> {
+    let imported = pixel_io::import_aseprite(bytes, name).map_err(|error| error.to_string())?;
+    let report_json = serde_json::to_string(&imported.report)
+        .map_err(|error| format!("loss report JSON: {error}"))?;
+    let mut session = Session::wrap(imported.document);
+    session.import_loss_report_json = Some(report_json);
+    Ok(session)
+}
+
 /// Decode a PNG into a single-layer, single-frame [`Document`].
 ///
 /// Kept free of `JsError` so the size limit is testable on the host.
@@ -587,6 +598,8 @@ pub struct Session {
     export_metadata: Vec<(String, String)>,
     /// Export-only invisible trace id (16 hex chars).
     export_trace: Option<String>,
+    /// Deterministic report attached only to sessions created from `.aseprite`.
+    import_loss_report_json: Option<String>,
 }
 
 /// How much of the cached RGBA buffer is stale .
@@ -633,6 +646,22 @@ impl Session {
     /// than the canvas cap (`MAX_CANVAS`) are rejected rather than scaled.
     pub fn from_png(bytes: &[u8], name: &str) -> Result<Session, JsError> {
         png_to_document(bytes, name).map(Session::wrap).map_err(err)
+    }
+
+    /// Import `.aseprite` bytes as a new editable session.
+    ///
+    /// The import is all-or-nothing. Malformed, over-limit, and unsupported-only
+    /// files return a readable error without touching any existing session.
+    pub fn from_aseprite(bytes: &[u8], name: &str) -> Result<Session, JsError> {
+        aseprite_session_and_report(bytes, name).map_err(err)
+    }
+
+    /// Deterministic [`pixel_io::ImportLossReport`] JSON for an Aseprite import.
+    /// Returns `null` for sessions created through another path.
+    pub fn import_loss_report_json(&self) -> String {
+        self.import_loss_report_json
+            .clone()
+            .unwrap_or_else(|| "null".to_string())
     }
 
     /// Set an export-only RGBA overlay (visible signature). It is composited
@@ -3860,6 +3889,7 @@ impl Session {
             export_overlay: None,
             export_metadata: Vec::new(),
             export_trace: None,
+            import_loss_report_json: None,
         }
     }
 
@@ -4072,6 +4102,7 @@ mod tests {
     )]
 
     use super::*;
+    use std::path::PathBuf;
 
     fn packed(color: Color) -> u32 {
         u32::from(color.r)
@@ -4082,6 +4113,101 @@ mod tests {
 
     fn alpha_at(session: &Session, x: u32, y: u32) -> u8 {
         (session.sample(0, x, y).unwrap() >> 24) as u8
+    }
+
+    fn aseprite_fixture(name: &str) -> Vec<u8> {
+        std::fs::read(
+            PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+                .join("../pixel-io/tests/fixtures/aseprite")
+                .join(name),
+        )
+        .unwrap()
+    }
+
+    fn reference_only_fixture() -> Vec<u8> {
+        let mut bytes = aseprite_fixture("rgba_single_layer.aseprite");
+        let mut cursor = 128 + 16;
+        while cursor + 6 <= bytes.len() {
+            let size = u32::from_le_bytes(bytes[cursor..cursor + 4].try_into().unwrap()) as usize;
+            let kind = u16::from_le_bytes(bytes[cursor + 4..cursor + 6].try_into().unwrap());
+            if kind == 0x2004 {
+                let flags = u16::from_le_bytes(bytes[cursor + 6..cursor + 8].try_into().unwrap());
+                bytes[cursor + 6..cursor + 8].copy_from_slice(&(flags | 64).to_le_bytes());
+                return bytes;
+            }
+            cursor += size;
+        }
+        panic!("fixture has no layer chunk");
+    }
+
+    #[test]
+    fn aseprite_import_returns_session_and_deterministic_loss_report() {
+        let clean = aseprite_fixture("rgba_single_layer.aseprite");
+        let mut imported = Session::from_aseprite(&clean, "sprite").unwrap();
+        assert_eq!(imported.document_name(), "sprite");
+        assert_eq!(
+            (imported.canvas_width(), imported.canvas_height()),
+            (16, 16)
+        );
+        let report: serde_json::Value =
+            serde_json::from_str(&imported.import_loss_report_json()).unwrap();
+        assert_eq!(report["sourceFormat"], "aseprite");
+        assert_eq!(report["items"], serde_json::json!([]));
+        assert_eq!(
+            Session::new(8, 8).unwrap().import_loss_report_json(),
+            "null"
+        );
+        let hash = imported.content_hash();
+        let mut reopened = Session::from_bytes(&imported.to_bytes().unwrap()).unwrap();
+        assert_eq!(
+            reopened.content_hash(),
+            hash,
+            "import must save as schema v10"
+        );
+
+        let lossy = aseprite_fixture("rgba_duration_clamp.aseprite");
+        let mut first = Session::from_aseprite(&lossy, "lossy").unwrap();
+        let mut second = Session::from_aseprite(&lossy, "lossy").unwrap();
+        assert_eq!(first.content_hash(), second.content_hash());
+        assert_eq!(
+            first.import_loss_report_json(),
+            second.import_loss_report_json()
+        );
+        let report: serde_json::Value =
+            serde_json::from_str(&first.import_loss_report_json()).unwrap();
+        assert_eq!(report["items"][0]["code"], "frame-duration-clamped");
+        assert_eq!(report["items"][1]["code"], "frame-duration-defaulted");
+    }
+
+    #[test]
+    fn aseprite_import_rejects_malformed_over_limit_and_no_usable_layers_without_side_effects() {
+        let mut current = Session::new(8, 8).unwrap();
+        let before = current.content_hash();
+        for (name, bytes, code) in [
+            (
+                "malformed",
+                aseprite_fixture("truncated_header.aseprite"),
+                "truncated-header",
+            ),
+            (
+                "over-limit",
+                aseprite_fixture("too_many_layers.aseprite"),
+                "too-many-layers",
+            ),
+            ("no-layers", reference_only_fixture(), "no-usable-layers"),
+        ] {
+            let error = match aseprite_session_and_report(&bytes, name) {
+                Ok(_) => panic!("{name}: import unexpectedly succeeded"),
+                Err(error) => error,
+            };
+            assert!(error.contains(code), "{name}: {error}");
+            assert_eq!(
+                current.content_hash(),
+                before,
+                "{name} mutated current session"
+            );
+            assert_eq!(current.undo_depth(), 0, "{name} added history");
+        }
     }
 
     #[test]

@@ -1168,6 +1168,16 @@ fn files_without_usable_layers_return_readable_error() {
     );
     let error = pixel_io::aseprite_to_document(&no_layers, "x").unwrap_err();
     assert_eq!(error.code(), "no-usable-layers");
+
+    let group_only = file_with(
+        header(1, 1, AsepriteDepth::Rgba32, 3, 100, 0),
+        vec![AsepriteFrame {
+            duration_ms: 100,
+            chunks: vec![AsepriteChunk::Layer(layer("G", 3, 1, 0))],
+        }],
+    );
+    let error = pixel_io::aseprite_to_document(&group_only, "x").unwrap_err();
+    assert_eq!(error.code(), "no-usable-layers");
 }
 
 #[test]

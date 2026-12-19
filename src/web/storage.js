@@ -190,6 +190,47 @@ export async function saveProject(id, name, bytes, expectedUpdatedAt = null, thu
   });
 }
 
+/** Create a new project atomically; refuse an existing id instead of overwriting it. */
+export async function createProject(id, name, bytes, thumbnail = null) {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    let tx;
+    try {
+      tx = db.transaction([STORE, META], 'readwrite', { durability: 'strict' });
+    } catch {
+      tx = db.transaction([STORE, META], 'readwrite');
+    }
+    const projects = tx.objectStore(STORE);
+    const meta = tx.objectStore(META);
+    let updatedAt = 0;
+    const read = projects.get(id);
+    read.onsuccess = () => {
+      if (read.result) {
+        const error = new Error('工程 id 已存在，未覆盖原记录');
+        error.conflict = true;
+        reject(error);
+        try { tx.abort(); } catch { /* already aborting */ }
+        return;
+      }
+      updatedAt = Date.now();
+      const record = { id, name, bytes, updatedAt, schemaVersion: 1 };
+      if (thumbnail) record.thumbnail = thumbnail;
+      projects.add(record);
+      meta.add({
+        id,
+        name,
+        updatedAt,
+        size: bytes?.byteLength || 0,
+        thumbnail: thumbnail || null,
+        schemaVersion: 1,
+      });
+    };
+    tx.oncomplete = () => resolve(updatedAt);
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
+  });
+}
+
 /** Keep a gallery thumbnail without touching the project bytes or timestamp. */
 export async function saveThumbnail(id, thumbnail) {
   if (!thumbnail) return false;

@@ -50,6 +50,7 @@ import {
 import { fitView, refreshCanvas } from './render.js';
 import { schedulePush, markRemoteAdopted } from './sync/index.js';
 import { Session } from './pkg/pixel_wasm.js';
+import { createProjectUuid, importAsepriteProject } from './aseprite-persistence.js';
 import { PREF_KEYS, getJSON, getString, setJSON, setString } from './prefs.js';
 import {
   appendTraceEntry,
@@ -773,6 +774,70 @@ function isPngBytes(bytes) {
   );
 }
 
+function isAsepriteBytes(bytes) {
+  return (
+    bytes.length >= 128 &&
+    bytes[4] === 0xe0 && bytes[5] === 0xa5
+  );
+}
+
+/** Import `.aseprite` bytes as a saved, independent project in a new tab. */
+export async function importAsepriteBytes(bytes, fileName) {
+  if (state.docs.length >= MAX_DOCS) {
+    throw new Error(`最多同时打开 ${MAX_DOCS} 个文档`);
+  }
+  if (state.session) {
+    storeActiveView();
+    if (!(await autosave())) throw new Error('保存失败，已取消导入');
+  }
+  const result = await importAsepriteProject(bytes, fileName, {
+    listProjects: () => store.listProjects(),
+    openDocuments: () => state.docs,
+    createSession: (source, name) => Session.from_aseprite(source, name),
+    createProjectId: () => createProjectUuid(),
+    createProject: (id, name, projectBytes) =>
+      store.createProject(id, name, projectBytes),
+    removeProject: (id) => store.removeProject(id),
+    openSession: (session, metadata) => {
+      stopPlayback();
+      const previous = activeDoc();
+      storeActiveView();
+      const doc = adoptSession(session, {
+        name: metadata.name,
+        mode: 'new',
+        projectId: metadata.projectId,
+      });
+      if (!doc) return null;
+      try {
+        doc.savedRevision = metadata.savedRevision;
+        doc.dirty = false;
+        doc.recordUpdatedAt = metadata.updatedAt;
+        doc.lastSavedAt = metadata.updatedAt;
+        mirrorDoc(doc);
+        state.saveStatus = { status: 'saved', error: null };
+        markRecentProject(doc.projectId);
+        try { localStorage.setItem(LAST_PROJECT_KEY, doc.projectId); } catch { /* ignore */ }
+        updateDirty();
+        updateSaveStatus();
+        refreshTabs();
+        return doc;
+      } catch (error) {
+        removeDoc(doc);
+        if (previous && state.docs.includes(previous)) {
+          activateDoc(previous);
+          state.saveStatus = { status: previous.dirty ? 'idle' : 'saved', error: null };
+          refreshDocumentUi();
+        } else {
+          refreshTabs();
+        }
+        throw error;
+      }
+    },
+  });
+  state.clipboard = null;
+  return result;
+}
+
 export async function openFile(file) {
   // Flush pending edits before the session is replaced.
   if (state.session && !(await autosave())) {
@@ -825,6 +890,17 @@ export async function openFile(file) {
       showSaveNotice(`已导入 PNG：${state.cw}×${state.ch}，单图层；当前标签保持不变`);
     }
     return;
+  }
+
+  if (/\.aseprite$/i.test(file.name) || isAsepriteBytes(buf)) {
+    try {
+      const result = await importAsepriteBytes(buf, file.name);
+      toast('已导入 Aseprite 工程（新标签）');
+      return result;
+    } catch (e) {
+      toast(`无法导入 Aseprite：${e.message || e}`);
+      return null;
+    }
   }
 
   if ((file.type || '').startsWith('image/') || /\.png$/i.test(file.name)) {
