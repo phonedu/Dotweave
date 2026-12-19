@@ -2,7 +2,7 @@
   "name": "dotweave",
   "private": true,
   "version": "0.1.9",
-  "license": "Apache-2.0",
+  "license": "MPL-2.0",
   "description": "Cross-device pixel art and animation editor (Rust core + Web/PWA)",
   "scripts": {
     "check:docs": "node scripts/check-docs.mjs",

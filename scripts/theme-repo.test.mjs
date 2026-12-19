@@ -53,7 +53,7 @@ const repoTheme = (extra = {}) => ({
   base: "dark",
   description: "测试主题",
   author: { name: "Dotweave", url: "https://github.com/phonedu" },
-  license: "Apache-2.0",
+  license: "MPL-2.0",
   version: "1.0.0",
   updatedAt: "2026-12-15",
   colors: { ...COLORS },
@@ -68,7 +68,7 @@ const indexEntry = (extra = {}) => ({
   base: "light",
   description: "暖白纸面",
   author: { name: "Dotweave", url: "https://github.com/phonedu" },
-  license: "Apache-2.0",
+  license: "MPL-2.0",
   tags: ["paper", "warm"],
   path: "themes/paper-ink/theme.json",
   preview: "themes/paper-ink/preview.png",
@@ -161,10 +161,10 @@ test("index parsing validates metadata and drops unsafe, duplicate or malformed 
   assert.equal(entries.length, 2);
   assert.equal(entries[0].id, "paper-ink");
   assert.equal(entries[0].author.name, "Dotweave");
-  assert.equal(entries[0].license, "Apache-2.0");
+  assert.equal(entries[0].license, "MPL-2.0");
   assert.equal(entries[1].id, "paper-ink-two");
   assert.deepEqual(entries[1].author, { name: "Dotweave" });
-  assert.equal(entries[1].license, "Apache-2.0");
+  assert.equal(entries[1].license, "MPL-2.0");
   assert.equal(entries[1].preview, null);
   assert.throws(() => parseRepoIndex({ schemaVersion: 2, themes: [] }), /版本/);
   assert.throws(() => parseRepoIndex({ schemaVersion: 1 }), /themes/);

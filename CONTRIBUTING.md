@@ -72,7 +72,7 @@ cargo fmt --all -- --check
 1. Fork → 建分支 → 小而聚焦的提交；一次提交一个意图。
 2. 修复类改动尽量附测试或浏览器验收步骤；新增行为补 `scripts/e2e.mjs` 断言或 Rust 测试。
 3. 提交信息写清“改了什么、为什么”；每个提交使用 DCO 签名：`git commit -s`（`Signed-off-by: Name <email>`）。
-4. 不要求 CLA；提交贡献即表示按仓库 Apache-2.0 许可授权。
+4. 不要求 CLA；提交贡献即表示按仓库 MPL-2.0 许可授权。
 5. 桌面壳/Android 打包改动跑 `npm run check:desktop`；Android 需要 `ANDROID_KEYSTORE_PATH`/`ANDROID_KEY_PASSWORD`/`ANDROID_KEY_ALIAS` 本地签名环境（keystore 不入库）；发布前按 [docs/RELEASING.md](docs/RELEASING.md) 生成并校验 `SHA256SUMS` 与三段发布说明。
 5. 开 PR 前在本地跑 `npm run check:full`；评审会关注数据安全、格式兼容、UI 令牌边界与测试覆盖。
 

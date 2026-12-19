@@ -20,7 +20,7 @@ if (conf.version !== pkg.version) {
 }
 if (conf.bundle?.active !== true) errors.push("bundle.active must be true");
 if (conf.bundle?.publisher !== "phonedu") errors.push("bundle.publisher must be phonedu");
-if (conf.bundle?.license !== "Apache-2.0") errors.push("bundle.license must be Apache-2.0");
+if (conf.bundle?.license !== "MPL-2.0") errors.push("bundle.license must be MPL-2.0");
 if (!conf.bundle?.copyright) errors.push("bundle.copyright is required");
 if (conf.bundle?.licenseFile && !existsSync(path.join(root, "src/crates/pixel-desktop", conf.bundle.licenseFile))) {
   errors.push(`licenseFile not found: ${conf.bundle.licenseFile}`);

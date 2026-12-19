@@ -4995,7 +4995,7 @@ async function main() {
         name: "导入副本",
         description: "导入副本的描述",
         author: { name: "Dotweave", url: "https://github.com/phonedu" },
-        license: "Apache-2.0",
+        license: "MPL-2.0",
         version: "1.0.0",
         updatedAt: "2026-12-01",
         tags: ["e2e", "local"],
@@ -5018,13 +5018,13 @@ async function main() {
       assert(importedRow.meta === "深色 · Dotweave · v1.0.0",
         `imported metadata not shown: ${JSON.stringify(importedRow)}`);
       assert(importedRow.detail.includes("导入副本的描述") && importedRow.detail.includes("标签：e2e、local")
-        && importedRow.detail.includes("许可：Apache-2.0") && importedRow.detail.includes("更新：2026-12-01"),
+        && importedRow.detail.includes("许可：MPL-2.0") && importedRow.detail.includes("更新：2026-12-01"),
         `imported detail metadata missing: ${importedRow.detail}`);
       const importedDb = (await idbThemes()).find((theme) => theme.name === "导入副本");
       assert(importedDb && importedDb["x-future"]?.keep === true && importedDb.options?.["x-option"] === 7,
         "import dropped unknown theme fields");
       assert(importedDb.author?.name === "Dotweave" && importedDb.version === "1.0.0"
-        && importedDb.license === "Apache-2.0" && importedDb.updatedAt === "2026-12-01",
+        && importedDb.license === "MPL-2.0" && importedDb.updatedAt === "2026-12-01",
         "import dropped theme metadata");
       assert(importedDb.id.startsWith("custom-") && importedDb.id !== "custom-imported-test",
         `custom-* export should import as a new local copy: ${importedDb.id}`);
@@ -5196,7 +5196,7 @@ async function main() {
           options: {},
           description: "纸墨测试主题",
           author: { name: "Dotweave" },
-          license: "Apache-2.0",
+          license: "MPL-2.0",
           version,
           tags: ["paper"],
         };
@@ -5359,7 +5359,7 @@ async function main() {
         base: "dark",
         description: "仓库测试主题",
         author: { name: "Dotweave", url: "https://github.com/phonedu" },
-        license: "Apache-2.0",
+        license: "MPL-2.0",
         version: "1.0.0",
         updatedAt: "2026-12-15",
         tags: ["test"],
@@ -5380,7 +5380,7 @@ async function main() {
             base: "dark",
             description: "仓库测试主题",
             author: { name: "Dotweave", url: "https://github.com/phonedu" },
-            license: "Apache-2.0",
+            license: "MPL-2.0",
             tags: ["test"],
             path: "themes/repo-a/theme.json",
             preview: "themes/repo-a/preview.png",
@@ -5393,7 +5393,7 @@ async function main() {
             base: "dark",
             description: XSS_DESCRIPTION,
             author: { name: "Dotweave" },
-            license: "Apache-2.0",
+            license: "MPL-2.0",
             path: "themes/repo-b/theme.json",
             preview: null,
             updatedAt: "2026-12-15",

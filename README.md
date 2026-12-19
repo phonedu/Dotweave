@@ -4,7 +4,7 @@
 
 **跨设备的像素画与逐帧动画编辑器**
 
-[![License](https://img.shields.io/badge/license-Apache--2.0-3b82f6.svg)](LICENSE)
+[![License](https://img.shields.io/badge/license-MPL--2.0-3b82f6.svg)](LICENSE)
 [![Release](https://img.shields.io/badge/release-v0.1.9-56a8ff.svg)](https://github.com/phonedu/Dotweave/releases)
 [![Rust + WASM](https://img.shields.io/badge/Rust-WASM-orange.svg)](https://www.rust-lang.org/)
 [![Platforms](https://img.shields.io/badge/platforms-Web%20%7C%20Windows%20%7C%20Linux%20%7C%20Android-555.svg)](https://github.com/phonedu/Dotweave/releases)
@@ -101,7 +101,7 @@ npm run build:android    # Android arm64 自签 APK（需签名环境与 Android
 ├─ docs/                   # 公开文档与截图资源
 ├─ .github/workflows/      # CI 与 Release 流水线
 ├─ package.json            # 脚本与门禁入口
-└─ LICENSE / NOTICE        # Apache-2.0
+└─ LICENSE / NOTICE        # MPL-2.0
 ```
 
 ## 数据与格式
@@ -126,8 +126,10 @@ Dotweave 由个人维护。如果这个项目对你有帮助，可以通过爱�
 [![支持 Dotweave](https://img.shields.io/badge/%E7%88%B1%E5%8F%91%E7%94%B5-%E6%94%AF%E6%8C%81%20Dotweave-946ce6.svg)](https://afdian.com/a/dotweave)
 
 - 爱发电主页：<https://afdian.com/a/dotweave>
-- 赞助不改变本项目的 Apache-2.0 许可，也不购买功能排期或路线图控制权；感谢每一份支持。
+- 赞助不改变本项目的 MPL-2.0 许可，也不购买功能排期或路线图控制权；感谢每一份支持。
 
 ## 许可
 
-Apache License 2.0，见 [LICENSE](LICENSE) 与 [NOTICE](NOTICE)。Copyright 2026 phonedu。第三方组件许可见 [THIRD_PARTY.md](THIRD_PARTY.md)，项目来源说明见 [PROVENANCE.md](PROVENANCE.md)。
+Mozilla Public License 2.0（MPL-2.0），见 [LICENSE](LICENSE) 与 [NOTICE](NOTICE)。Copyright 2026 phonedu。第三方组件许可见 [THIRD_PARTY.md](THIRD_PARTY.md)，项目来源说明见 [PROVENANCE.md](PROVENANCE.md)。
+
+历史版本：v0.1.0–v0.1.9 曾以 Apache License 2.0 发布，既有副本继续适用其原许可；自本次变更起的新版本与 `main` 使用 MPL-2.0。

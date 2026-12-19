@@ -103,7 +103,7 @@ function sanitizeMetadata(raw) {
     if (!license || license.length > 64) throw new Error('主题许可必须是 SPDX 字符串');
     out.license = license;
   } else if (hasRepoMetadata) {
-    out.license = 'Apache-2.0';
+    out.license = 'MPL-2.0';
   }
   if (raw.version != null) {
     if (typeof raw.version !== 'string') throw new Error('主题版本必须是语义化版本（如 1.0.0）');

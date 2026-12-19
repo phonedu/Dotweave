@@ -91,7 +91,7 @@ export function parseRepoIndex(raw) {
       authorUrl = item.author.url.trim();
       if (!/^https:\/\/\S+$/i.test(authorUrl) || authorUrl.length > 300) continue;
     }
-    let license = 'Apache-2.0';
+    let license = 'MPL-2.0';
     if (item.license != null) {
       if (typeof item.license !== 'string') continue;
       license = item.license.trim();
