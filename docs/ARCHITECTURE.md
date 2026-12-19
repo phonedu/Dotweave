@@ -2,6 +2,8 @@
 
 Dotweave = **Rust 核心（WASM） + 原生 ES module Web 壳**，同一 Web 壳交付为 Web/PWA、Tauri v2 桌面壳（Windows/Linux）与 Android APK。核心与 UI 分离：UI 只发命令、读快照/事件；所有编辑经命令总线进入唯一文档模型。
 
+**设计理念：文档编辑「一切皆命令」。** GUI、快捷键、命令面板与未来的脚本/CLI/AI 应共用同一套命令面，而不是为每个入口单独写修改路径；当前文档编辑命令总线已落地，壳层动作与外部消费者尚未全部收编，这一理念目前是部分实现。
+
 ```text
 外壳层（Web/PWA；Tauri 桌面/Android 壳；CLI）
   只发命令、订阅事件、读合成帧

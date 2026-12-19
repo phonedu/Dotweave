@@ -13,6 +13,8 @@
 
 <sub>Local-first, cross-device pixel art and frame-by-frame animation editor for Web/PWA, desktop and Android.</sub>
 
+设计理念是「文档编辑一切皆命令」：GUI、快捷键、命令面板与未来的脚本/CLI/AI 共用一套命令面；当前文档编辑已落地命令总线，壳层动作与外部消费者仍在逐步接入。
+
 </div>
 
 ## 预览
