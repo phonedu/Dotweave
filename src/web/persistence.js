@@ -49,7 +49,7 @@ import {
 } from './chrome.js';
 import { fitView, refreshCanvas } from './render.js';
 import { schedulePush, markRemoteAdopted } from './sync/index.js';
-import { Session } from './pkg/pixel_wasm.js';
+import init, { Session } from './pkg/pixel_wasm.js';
 import { createProjectUuid, importAsepriteProject } from './aseprite-persistence.js';
 import { PREF_KEYS, getJSON, getString, setJSON, setString } from './prefs.js';
 import {
@@ -120,6 +120,7 @@ function renderProjectThumb(el, data) {
 async function ensureProjectThumbnail(rec, el) {
   if (!rec || !el || rec.thumbnail) return;
   try {
+    await init();
     const openDoc = state.docs.find((doc) => doc.projectId === rec.id);
     let data = null;
     if (openDoc?.session) {
@@ -737,6 +738,7 @@ export async function openBytes(
     allowDirty = false,
   } = {}
 ) {
+  await init();
   if (mode === 'replace') {
     const reason = replaceBlockReason({ allowDirty });
     if (reason) {
@@ -1015,6 +1017,7 @@ export async function importRemoteProject({ bytes, key, sha, hash }) {
 }
 
 export async function openStoredProject(id) {
+  await startupSessionGate;
   // Already open: activate instead of duplicating the tab.
   const existing = state.docs.find((doc) => doc.projectId === id);
   if (existing) {
@@ -1140,6 +1143,12 @@ function openProjectActionDialog({
 
 let projectsHomeMode = false;
 let projectsExpanded = false;
+let startupSessionGate = Promise.resolve();
+
+/** Serialize Home actions behind the startup session load. */
+export function setStartupSessionGate(promise) {
+  startupSessionGate = promise || Promise.resolve();
+}
 
 export async function openProjectsDialog(options = {}) {
   bindProjectMenuDismiss();
@@ -1165,6 +1174,15 @@ export async function openProjectsDialog(options = {}) {
   if (heroKicker) heroKicker.textContent = '继续上次';
   const moreStart = $('#projects-more');
   if (moreStart) moreStart.hidden = true;
+  dialog.classList.add('home');
+  if (closeRow) closeRow.hidden = projectsHomeMode;
+  $('#projects-new').onclick = () => {
+    dialog.hidden = true;
+    dialog.dispatchEvent(new CustomEvent('projects-new', { bubbles: true, detail: { fromHome: true } }));
+  };
+  $('#projects-cancel').onclick = () => {
+    dialog.hidden = true;
+  };
 
   let projects = null;
   try {
@@ -1293,6 +1311,7 @@ export async function openProjectsDialog(options = {}) {
         message: '只改本地显示名；projectId 与内容不变。',
         name: rec.name || '未命名',
         onConfirm: async (next) => {
+          await startupSessionGate;
           if (open) {
             renameActiveDoc(next);
             if (!(await autosave())) throw new Error('保存失败，未改名');
@@ -1304,6 +1323,7 @@ export async function openProjectsDialog(options = {}) {
       }));
       action('复制', '', async () => {
         try {
+          await startupSessionGate;
           const full = await store.loadProject(rec.id);
           if (!full) throw new Error('工程记录已不存在');
           const session = Session.from_bytes(full.bytes);
@@ -1326,6 +1346,7 @@ export async function openProjectsDialog(options = {}) {
         confirmLabel: '删除',
         danger: true,
         onConfirm: async () => {
+          await startupSessionGate;
           // See deleteActiveProject: drain saves before deleting, and only
           // discard tabs after the record is gone so a failed IDB delete
           // leaves the editor intact.
@@ -1387,17 +1408,8 @@ export async function openProjectsDialog(options = {}) {
     }
   }
 
-  dialog.classList.add('home');
   const homeShell = dialog.querySelector('.home-shell');
   if (homeShell) homeShell.scrollTop = 0;
-  if (closeRow) closeRow.hidden = projectsHomeMode;
-  $('#projects-new').onclick = () => {
-    dialog.hidden = true;
-    dialog.dispatchEvent(new CustomEvent('projects-new', { bubbles: true, detail: { fromHome: true } }));
-  };
-  $('#projects-cancel').onclick = () => {
-    dialog.hidden = true;
-  };
   dialog.hidden = false;
 }
 

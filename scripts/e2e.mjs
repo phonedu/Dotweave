@@ -642,6 +642,41 @@ async function main() {
       assert((await page.evaluate(() => window.__pt.session().canvas_width())) === 64, "default canvas");
     });
 
+    await runStep("Home is the first visible screen on a normal launch", async () => {
+      const hctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+      const hp = await hctx.newPage();
+      const errs = [];
+      hp.on("pageerror", (error) => errs.push(String(error)));
+      try {
+        await hp.goto(`${base}/`, { waitUntil: "domcontentloaded" });
+        const first = await hp.evaluate(() => {
+          const dialog = document.querySelector("#projects-dialog");
+          const app = document.querySelector("#app");
+          const cs = getComputedStyle(dialog);
+          const rect = dialog.getBoundingClientRect();
+          return {
+            visible: !dialog.hidden && cs.display !== "none",
+            home: dialog.classList.contains("home"),
+            covers: rect.left <= 0 && rect.top <= 0 && rect.width >= innerWidth && rect.height >= innerHeight,
+            opaque: cs.backgroundColor !== "rgba(0, 0, 0, 0)" && cs.backgroundColor !== "transparent",
+            inert: app.inert,
+          };
+        });
+        assert(first.visible && first.home && first.covers && first.opaque && first.inert,
+          `Home was not the first opaque screen: ${JSON.stringify(first)}`);
+        await hp.waitForFunction(
+          () => /新建或导入第一个工程/.test(document.querySelector("#home-hero-name").textContent),
+          undefined,
+          { timeout: 10000 }
+        );
+        await hp.locator("#projects-new").click();
+        assert(await hp.locator("#new-dialog").isVisible(), "Home New button did not work before the list filled");
+        assert(errs.length === 0, `page errors on Home launch: ${errs.join("; ")}`);
+      } finally {
+        await hctx.close();
+      }
+    });
+
     await runStep("pencil stroke changes the hash and undo restores it", async () => {
       const before = await page.evaluate(() => window.__pt.session().content_hash());
       const box = await page.locator("#view").boundingBox();

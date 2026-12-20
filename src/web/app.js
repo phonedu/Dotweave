@@ -141,6 +141,7 @@ import {
   openFile,
   openProjectsDialog,
   openLastProject,
+  setStartupSessionGate,
   showRecovery,
   exportProject,
   exportPngFlow,
@@ -3243,6 +3244,7 @@ function wire() {
       toast('画布尺寸需为 1–1024');
       return;
     }
+    await bootSessionGate;
     localStorage.setItem(NEW_SIZE_KEY, JSON.stringify({ w, h }));
     closeNewDialog();
     $('#projects-dialog').hidden = true;
@@ -4139,18 +4141,24 @@ if (DEBUG) {
   };
 }
 
+let bootSessionGate = Promise.resolve();
+
 async function boot() {
   initDesktop();
-  await init();
   initSync();
   setStatusListener(updateSyncSettings);
   // The head cache already painted the saved custom theme; reconcile the
   // IndexedDB copy in the background instead of gating the whole shell on it.
   void initTheme();
   initLayout();
+  const debugOpen = new URLSearchParams(location.search).get('debug') === '1';
+  const draft = loadDraft();
+  // The Home screen is visible in the initial HTML, so it paints before any
+  // script or wasm work. Only debug and exit-draft boots reveal the editor.
+  const showHomeFirst = !debugOpen && !draft;
+  if (!showHomeFirst) $('#projects-dialog').hidden = true;
   initModalFocus();
   wire();
-  const debugOpen = new URLSearchParams(location.search).get('debug') === '1';
   const timelineDefault = getJSON(PREF_KEYS.timelineDefault, false) === true;
   setTimelineOpen(debugOpen || timelineDefault);
   if (debugOpen) {
@@ -4167,41 +4175,53 @@ async function boot() {
     if (timelineOpen()) setTimelineOpen(true);
   });
   document.title = `Dotweave · ${BUILD}`;
-  let loaded = false;
-  try {
-    loaded = await openLastProject();
-  } catch (e) {
-    console.error(e);
-  }
-  let snap = null;
-  if (loaded) {
-    state.lastSavedAt = state.lastLoadedAt;
-    state.saveStatus = { status: 'saved', error: null };
-    updateSaveStatus();
-  } else {
-    await newDocument(64, 64);
-    const last = localStorage.getItem(LAST_PROJECT_KEY);
-    if (last) {
-      try {
-        snap = await store.latestSnapshot(last);
-      } catch { /* snapshots are best-effort */ }
+  const homeLoad = showHomeFirst ? openProjectsDialog({ home: true }) : null;
+  if (homeLoad) homeLoad.catch((e) => console.error(e));
+  const sessionTask = (async () => {
+    await init();
+    let loaded = false;
+    try {
+      loaded = await openLastProject();
+    } catch (e) {
+      console.error(e);
     }
-  }
+    let snap = null;
+    if (loaded) {
+      state.lastSavedAt = state.lastLoadedAt;
+      state.saveStatus = { status: 'saved', error: null };
+      updateSaveStatus();
+    } else {
+      await newDocument(64, 64);
+      const last = localStorage.getItem(LAST_PROJECT_KEY);
+      if (last) {
+        try {
+          snap = await store.latestSnapshot(last);
+        } catch { /* snapshots are best-effort */ }
+      }
+    }
 
-  // An exit draft is newer than both the saved record and any snapshot.
-  const draft = loadDraft();
-  if (draft) {
-    showRecovery(draft, `上次退出时有未保存的草稿（${formatStamp(draft.savedAt)}）`);
-  } else if (snap) {
-    showRecovery(
-      snap,
-      `工程「${snap.name || '未命名'}」读取失败；发现 ${formatStamp(snap.savedAt)} 的快照`
-    );
-  }
-  updateStatus();
+    // An exit draft is newer than both the saved record and any snapshot.
+    if (draft) {
+      showRecovery(draft, `上次退出时有未保存的草稿（${formatStamp(draft.savedAt)}）`);
+    } else if (snap) {
+      if (homeLoad) {
+        try { await homeLoad; } catch { /* reported above */ }
+      }
+      $('#projects-dialog').hidden = true;
+      showRecovery(
+        snap,
+        `工程「${snap.name || '未命名'}」读取失败；发现 ${formatStamp(snap.savedAt)} 的快照`
+      );
+    }
+    updateStatus();
+    return { snap };
+  })();
+  bootSessionGate = sessionTask;
+  setStartupSessionGate(sessionTask);
+  const { snap } = await sessionTask;
 
-  if (!debugOpen && !draft && !snap) {
-    try { await openProjectsDialog({ home: true }); } catch (e) { console.error(e); }
+  if (showHomeFirst && !snap && homeLoad) {
+    try { await homeLoad; } catch (e) { console.error(e); }
   }
 
   // Pull only when the local copy is clean (no exit draft) and the remote
