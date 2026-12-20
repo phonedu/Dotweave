@@ -4700,11 +4700,14 @@ async function main() {
     await runStep("high zoom checkerboard stays aligned to canvas pixels across pan", async () => {
       await page.setViewportSize({ width: 1280, height: 800 });
       await newCanvas(page, 512, 512, "checker-zoom");
+      const previousGrid = await page.evaluate(() => window.__pt.ui.grid);
+      const previousZoom = await page.evaluate(() => window.__pt.ui.zoom);
       const probe = (originX, originY) => page.evaluate(({ originX, originY }) => {
         const session = window.__pt.session();
         const ui = window.__pt.ui;
         const view = document.querySelector("#view");
         ui.zoom = 5;
+        ui.grid = false;
         const w = session.canvas_width() * ui.zoom;
         const h = session.canvas_height() * ui.zoom;
         ui.panX = originX - (view.clientWidth - w) / 2;
@@ -4719,6 +4722,26 @@ async function main() {
           const y = Math.floor((r.y + dy) * dpr);
           return [...ctx.getImageData(x, y, 1, 1).data].slice(0, 3).join(",");
         };
+        const cellInk = (col, row) => {
+          const x = Math.floor((r.x + col * cell + 2) * dpr);
+          const y = Math.floor((r.y + row * cell + 2) * dpr);
+          return [...ctx.getImageData(x, y, 1, 1).data].slice(0, 3).join(",");
+        };
+        const edgeCross = (() => {
+          // Walk one pixel row across the first vertical boundary; every
+          // pixel must equal one of the two cell colors (no blended gradient).
+          const y = Math.floor((r.y + 2) * dpr);
+          const x0 = Math.floor((r.x + cell - 3) * dpr);
+          const x1 = Math.ceil((r.x + cell + 3) * dpr);
+          const row = [...ctx.getImageData(x0, y, Math.max(1, x1 - x0), 1).data];
+          const a = cellInk(0, 0);
+          const b = cellInk(1, 0);
+          for (let i = 0; i < row.length; i += 4) {
+            const px = [row[i], row[i + 1], row[i + 2]].join(",");
+            if (px !== a && px !== b) return false;
+          }
+          return a !== b;
+        })();
         return {
           bg: session.background_color(),
           a1: sample(2, 2),
@@ -4726,6 +4749,8 @@ async function main() {
           b1: sample(cell + 2, 2),
           b2: sample(cell * 2 - 3, 2),
           rowB: sample(2, cell + 2),
+          pairPx: sample(cell + 1, 2),
+          edgeCross,
         };
       }, { originX, originY });
       const one = await probe(60, 20);
@@ -4734,11 +4759,16 @@ async function main() {
       assert(one.b1 === one.b2, `checker cell 1 is not uniform across 4 canvas px: ${JSON.stringify(one)}`);
       assert(one.a1 !== one.b1, `checker cells did not alternate: ${JSON.stringify(one)}`);
       assert(one.rowB === one.b1, `checker rows did not alternate: ${JSON.stringify(one)}`);
+      // Every pixel across the cell boundary must be one of the two cell
+      // colors; a smoothed/scaled pattern blends them into a third color.
+      assert(one.pairPx === one.b1 && one.edgeCross,
+        `checker cell boundary is not a hard edge (smooth scaling): ${JSON.stringify(one)}`);
       const two = await probe(67, 23);
       assert(two.a1 === one.a1 && two.b1 === one.b1,
         `checker did not stay anchored to the canvas after pan: ${JSON.stringify([one, two])}`);
       assert(two.a1 === two.a2 && two.b1 === two.b2 && two.rowB === one.rowB,
         `checker lost 4 canvas-pixel alignment after pan: ${JSON.stringify(two)}`);
+      await page.evaluate(({ grid, zoom }) => { window.__pt.ui.grid = grid; window.__pt.ui.zoom = zoom; window.__pt.refreshCanvas(); }, { grid: previousGrid, zoom: previousZoom });
     });
 
     await runStep("theme modes switch, persist and follow the system", async () => {

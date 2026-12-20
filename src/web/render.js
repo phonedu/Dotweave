@@ -100,7 +100,6 @@ export function fitView() {
   ui.panY = -insets.bottom / 2;
 }
 
-let checker = null;
 let checkerColors = null;
 
 // Canvas overlays read the same tokens as the chrome. The checker pattern is a
@@ -114,7 +113,6 @@ function checkerPair() {
 
 export function invalidateTheme() {
   checkerColors = null;
-  checker = null;
   invalidateThemeTokens();
 }
 
@@ -171,58 +169,40 @@ function gridStroke() {
     : `rgba(255,255,255,${strong ? '.34' : '.16'})`;
 }
 
-function checkerTile() {
-  if (checker) return checker;
-  const c = document.createElement('canvas');
-  c.width = 2;
-  c.height = 2;
-  const g = c.getContext('2d');
-  g.fillStyle = checkerPair().b;
-  g.fillRect(0, 0, 2, 2);
-  g.fillStyle = checkerPair().a;
-  g.fillRect(0, 0, 1, 1);
-  g.fillRect(1, 1, 1, 1);
-  checker = c;
-  return c;
-}
-
-/**
- * Paint the checker in canvas space. A pattern's default origin is the
- * viewport, so the pattern transform must pin its origin to (r.x, r.y) and
- * scale one tile pixel to one 4-pixel canvas cell. Otherwise panning/zooming
- * moves the grid but leaves the checker fixed to the viewport.
- */
 function paintChecker(r, cell) {
-  const pattern = vctx.createPattern(checkerTile(), 'repeat');
-  if (pattern?.setTransform && typeof DOMMatrix === 'function') {
-    pattern.setTransform(new DOMMatrix([cell, 0, 0, cell, r.x, r.y]));
-    vctx.imageSmoothingEnabled = false;
-    vctx.fillStyle = pattern;
-    vctx.fillRect(r.x, r.y, r.w, r.h);
-    return;
-  }
-  // Fallback for browsers without CanvasPattern.setTransform: only paint the
-  // visible cells, still anchored to the canvas origin.
-  const x0 = Math.max(r.x, 0);
-  const y0 = Math.max(r.y, 0);
-  const x1 = Math.min(r.x + r.w, viewCanvas.clientWidth);
-  const y1 = Math.min(r.y + r.h, viewCanvas.clientHeight);
-  if (x0 >= x1 || y0 >= y1) return;
-  const col0 = Math.floor((x0 - r.x) / cell);
-  const col1 = Math.ceil((x1 - r.x) / cell);
-  const row0 = Math.floor((y0 - r.y) / cell);
-  const row1 = Math.ceil((y1 - r.y) / cell);
-  for (let row = row0; row < row1; row++) {
-    for (let col = col0; col < col1; col++) {
-      const left = Math.max(x0, r.x + col * cell);
-      const top = Math.max(y0, r.y + row * cell);
-      const right = Math.min(x1, r.x + (col + 1) * cell);
-      const bottom = Math.min(y1, r.y + (row + 1) * cell);
-      if (right <= left || bottom <= top) continue;
-      vctx.fillStyle = (row + col) % 2 === 0 ? checkerPair().a : checkerPair().b;
-      vctx.fillRect(left, top, right - left, bottom - top);
+  // Fill each cell directly in device pixels. Scaling a CanvasPattern makes
+  // some browsers and WebViews smooth the board at high zoom; fractional
+  // fillRect bounds can also anti-alias cell edges. Whole-pixel scanlines
+  // keep every checker cell a hard-edged rectangle anchored to the canvas
+  // origin, so it follows panning and the 4-pixel grid.
+  const dpr = window.devicePixelRatio || 1;
+  const dx0 = Math.round(Math.max(r.x, 0) * dpr);
+  const dy0 = Math.round(Math.max(r.y, 0) * dpr);
+  const dx1 = Math.round(Math.min(r.x + r.w, viewCanvas.clientWidth) * dpr);
+  const dy1 = Math.round(Math.min(r.y + r.h, viewCanvas.clientHeight) * dpr);
+  if (dx0 >= dx1 || dy0 >= dy1) return;
+  const originX = r.x * dpr;
+  const originY = r.y * dpr;
+  const cellPx = Math.max(1, cell * dpr);
+  const pair = checkerPair();
+  const tf = vctx.getTransform();
+  vctx.save();
+  vctx.setTransform(1, 0, 0, 1, 0, 0);
+  for (let dy = dy0; dy < dy1; dy++) {
+    const y = dy + 0.5;
+    const row = Math.floor((y - originY) / cellPx);
+    let dx = dx0;
+    while (dx < dx1) {
+      const col = Math.floor((dx + 0.5 - originX) / cellPx);
+      const boundary = originX + (col + 1) * cellPx;
+      const end = Math.min(dx1, Math.max(dx + 1, Math.ceil(boundary)));
+      vctx.fillStyle = ((row + col) & 1) === 0 ? pair.a : pair.b;
+      vctx.fillRect(dx, dy, end - dx, 1);
+      dx = end;
     }
   }
+  vctx.setTransform(tf);
+  vctx.restore();
 }
 
 // Display pipeline counters . Cheap to maintain and surfaced in the
