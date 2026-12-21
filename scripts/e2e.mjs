@@ -1820,6 +1820,14 @@ async function main() {
     await runStep("shape tools preview, commit, cancel and undo", async () => {
       await newCanvas(page, 24, 24, "shape-tools");
       await openTool(page, "rect");
+      const shapeMode = () => page.evaluate(() => ({
+        tool: window.__pt.ui.tool,
+        selection: window.__pt.ui.selection,
+        draft: window.__pt.ui.selectionDraft,
+      }));
+      const rectMode = await shapeMode();
+      assert(rectMode.tool === "rect" && !rectMode.selection && !rectMode.draft,
+        `rect tool did not stay a shape tool: ${JSON.stringify(rectMode)}`);
 
       // Preview while the pointer is still down: the outline must already be
       // visible before release, and the interior stays hollow.
@@ -1829,12 +1837,16 @@ async function main() {
       await page.mouse.down();
       await page.mouse.move(end.x, end.y, { steps: 6 });
       const preview = await page.evaluate(() => {
-        const rgba = window.__pt.session().rgba();
+        const session = window.__pt.session();
+        const rgba = session.rgba();
         let count = 0;
         for (let i = 3; i < rgba.length; i += 4) if (rgba[i] !== 0) count += 1;
-        return count;
+        const w = session.canvas_width();
+        const interior = rgba[((7 * w) + 8) * 4 + 3];
+        return { count, interior };
       });
-      assert(preview > 0, "shape preview was not visible during the drag");
+      assert(preview.count > 0, "shape preview was not visible during the drag");
+      assert(preview.interior === 0, "shape preview filled the interior (box/selection look)");
       await page.mouse.up();
 
       assert((await samplePixel(page, 0, 4, 4)) !== 0, "rect corner missing");
@@ -1843,13 +1855,20 @@ async function main() {
       await page.locator("#btn-undo").click();
       assert((await samplePixel(page, 0, 4, 4)) === 0, "undo did not remove the rect");
 
-      // Line and ellipse commit too.
+      // Line and ellipse commit too, and keep their tool state instead of
+      // falling back to a marquee/transform gesture.
       await openTool(page, "line");
+      const lineMode = await shapeMode();
+      assert(lineMode.tool === "line" && !lineMode.selection && !lineMode.draft,
+        `line tool did not stay a shape tool: ${JSON.stringify(lineMode)}`);
       await dragPixels(page, 1, 1, 9, 9);
       assert((await samplePixel(page, 0, 5, 5)) !== 0, "line did not paint its middle");
       await page.locator("#btn-undo").click();
 
       await openTool(page, "ellipse");
+      const ellipseMode = await shapeMode();
+      assert(ellipseMode.tool === "ellipse" && !ellipseMode.selection && !ellipseMode.draft,
+        `ellipse tool did not stay a shape tool: ${JSON.stringify(ellipseMode)}`);
       await dragPixels(page, 3, 3, 13, 13);
       assert((await samplePixel(page, 0, 8, 3)) !== 0, "ellipse top edge missing");
       assert((await samplePixel(page, 0, 8, 8)) === 0, "ellipse interior should be hollow");
