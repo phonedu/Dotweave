@@ -7,7 +7,7 @@
 // - createFakeWebDavServer: minimal WebDAV server for future provider tests
 //
 // Tests import these helpers directly; scripts/sync-matrix.test.mjs is the
-// reference usage and T-235/T-236 providers should extend it rather than copy.
+// reference usage and future providers should extend it rather than copy.
 
 import { SYNC_ERROR, SyncError } from '../src/web/sync/provider.js';
 
