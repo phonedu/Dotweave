@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="docs/assets/social-preview.png" alt="点织 Dotweave：跨设备像素画与逐帧动画编辑器" width="100%">
+
 # 点织 Dotweave
 
 **跨设备的像素画与逐帧动画编辑器**
@@ -13,17 +15,29 @@
 
 <sub>Local-first, cross-device pixel art and frame-by-frame animation editor for Web/PWA, desktop and Android.</sub>
 
-设计理念是「文档编辑一切皆命令」：GUI、快捷键、命令面板与未来的脚本/CLI/AI 共用一套命令面；当前文档编辑已落地命令总线，壳层动作与外部消费者仍在逐步接入。
+[下载最新版](https://github.com/phonedu/Dotweave/releases/latest) · [上手指南](docs/USER-GUIDE.md) · [功能与概念](docs/FEATURES.md) · [FAQ](docs/FAQ.md) · [支持项目](#支持项目)
 
 </div>
 
 ## 预览
 
-![Dotweave 编辑器演示](docs/assets/demo.gif)
+<p align="center">
+  <img src="docs/assets/demo.gif" alt="Dotweave 绘制与逐帧动画演示" width="720">
+</p>
 
 | 桌面编辑器 | 移动端 |
 |---|---|
 | ![桌面编辑器](docs/assets/screenshots/editor-desktop.png) | <img src="docs/assets/screenshots/editor-mobile.png" width="260" alt="移动端编辑器"> |
+
+| 导出与署名 | 主题与外观 |
+|---|---|
+| ![导出对话框](docs/assets/screenshots/export-dialog.png) | ![主题与外观](docs/assets/screenshots/theme-settings.png) |
+
+| 首页与工程库 | 新建工程 |
+|---|---|
+| ![首页与工程库](docs/assets/screenshots/home.png) | ![新建工程](docs/assets/screenshots/new-project.png) |
+
+以上均为真实界面截图；示例工程为「星点小鸟」。
 
 ## 功能亮点
 
@@ -46,11 +60,35 @@
 | Windows 10/11 x64 | `Dotweave_*_x64-setup.exe` | 未签名，currentUser 安装，内嵌 WebView2 bootstrapper |
 | Linux x64 | `Dotweave_*_amd64.deb` / `Dotweave_*_amd64.AppImage` | 未签名；需要 WebKitGTK 4.1 / GTK3 |
 | Android 7.0+ arm64 | `Dotweave_*_arm64.apk` | 自签 APK（v2），侧载安装，无应用商店包 |
-| Web/PWA | 自托管静态站点 | 见下方「快速开始」；离线需要 HTTPS 或 localhost |
+| Web/PWA | 自托管静态站点 | 见下方「开发与贡献」；离线需要 HTTPS 或 localhost |
 
-iPad/iPhone 使用 Web/PWA。桌面壳与 Android 壳不注册 Service Worker，前端资源随安装包内置，天然可离线。安装包签名与已知限制见 [docs/LIMITS.md](docs/LIMITS.md)。
+- **Windows / Linux / Android**：在 Releases 里按平台下载即可；Android 需要允许安装未知来源应用。
+- **iPad / iPhone**：使用 Web/PWA（需要自托管静态站点）。
+- 桌面壳与 Android 壳不注册 Service Worker，前端资源随安装包内置，天然可离线；安装包签名与已知限制见 [docs/LIMITS.md](docs/LIMITS.md)。
+- 第一次使用可以看 [上手指南](docs/USER-GUIDE.md)；数据位置、备份与跨设备见 [数据与同步](docs/DATA-AND-SYNC.md)。
 
-## 快速开始
+## 数据与格式
+
+- **`.pxproj`**：ZIP 容器，公开格式冻结在 `schemaVersion = 10`；图层、帧、Cel、标签、调色板、背景、作者字段与未知资源无损往返。详见 [docs/FORMAT.md](docs/FORMAT.md)。
+- **本机数据**：自动保存写入当前浏览器或桌面/Android 壳各自的本地 IndexedDB，三者数据目录互不共享；清除站点/应用数据或卸载会删除该壳的本机记录。详见 [docs/DATA-AND-SYNC.md](docs/DATA-AND-SYNC.md)。
+- **备份**：唯一完整、可跨设备/跨壳继续编辑的备份是导出的 `.pxproj`；PNG/GIF/APNG/精灵表只用于交付，不能还原图层与帧结构。
+
+## 文档
+
+| 想了解 | 从这里开始 |
+|---|---|
+| 上手使用、功能概念与 FAQ | [上手指南](docs/USER-GUIDE.md) · [功能与概念](docs/FEATURES.md) · [FAQ](docs/FAQ.md) |
+| 数据、备份、跨设备与恢复 | [数据与同步](docs/DATA-AND-SYNC.md) · [恢复与排障](docs/RECOVERY.md) · [已知限制](docs/LIMITS.md) |
+| 架构、文件格式与界面系统 | [架构](docs/ARCHITECTURE.md) · [文件格式](docs/FORMAT.md) · [UI 系统](docs/UI-SYSTEM.md) |
+| 主题仓库 | [Dotweave-themes](https://github.com/phonedu/Dotweave-themes)（打开设置外观页默认拉取安装；也可下载 `theme.json` 手动导入） |
+| 开发、扩展、测试与发布 | [贡献指南](CONTRIBUTING.md) · [扩展指南](docs/EXTENDING.md) · [测试与性能](docs/TESTING.md) · [发布](docs/RELEASING.md) |
+| 全部文档索引 | [docs/README.md](docs/README.md) |
+
+## 开发与贡献
+
+设计理念是「文档编辑一切皆命令」：GUI、快捷键、命令面板与未来的脚本/CLI/AI 共用一套命令面；当前文档编辑已落地命令总线，壳层动作与外部消费者仍在逐步接入。
+
+### 快速开始
 
 要求：Node.js 22、Rust 1.99.1（见 `rust-toolchain.toml`）、`wasm-pack`。
 
@@ -73,18 +111,7 @@ npm run build:android    # Android arm64 自签 APK（需签名环境与 Android
 
 不需要后端或数据库；任何能托管静态文件的 HTTPS 站点都能部署 Web/PWA。桌面/Android 的构建与签名细节见 [docs/RELEASING.md](docs/RELEASING.md)。
 
-## 文档
-
-| 想了解 | 从这里开始 |
-|---|---|
-| 上手使用、功能概念与 FAQ | [上手指南](docs/USER-GUIDE.md) · [功能与概念](docs/FEATURES.md) · [FAQ](docs/FAQ.md) |
-| 数据、备份、跨设备与恢复 | [数据与同步](docs/DATA-AND-SYNC.md) · [恢复与排障](docs/RECOVERY.md) · [已知限制](docs/LIMITS.md) |
-| 架构、文件格式与界面系统 | [架构](docs/ARCHITECTURE.md) · [文件格式](docs/FORMAT.md) · [UI 系统](docs/UI-SYSTEM.md) |
-| 主题仓库 | [Dotweave-themes](https://github.com/phonedu/Dotweave-themes)（打开设置外观页默认拉取安装；也可下载 `theme.json` 手动导入） |
-| 开发、扩展、测试与发布 | [贡献指南](CONTRIBUTING.md) · [扩展指南](docs/EXTENDING.md) · [测试与性能](docs/TESTING.md) · [发布](docs/RELEASING.md) |
-| 全部文档索引 | [docs/README.md](docs/README.md) |
-
-## 项目结构
+### 项目结构
 
 ```text
 .
@@ -106,13 +133,7 @@ npm run build:android    # Android arm64 自签 APK（需签名环境与 Android
 └─ LICENSE / NOTICE        # MPL-2.0
 ```
 
-## 数据与格式
-
-- **`.pxproj`**：ZIP 容器，公开格式冻结在 `schemaVersion = 10`；图层、帧、Cel、标签、调色板、背景、作者字段与未知资源无损往返。详见 [docs/FORMAT.md](docs/FORMAT.md)。
-- **本机数据**：自动保存写入当前浏览器或桌面/Android 壳各自的本地 IndexedDB，三者数据目录互不共享；清除站点/应用数据或卸载会删除该壳的本机记录。详见 [docs/DATA-AND-SYNC.md](docs/DATA-AND-SYNC.md)。
-- **备份**：唯一完整、可跨设备/跨壳继续编辑的备份是导出的 `.pxproj`；PNG/GIF/APNG/精灵表只用于交付，不能还原图层与帧结构。
-
-## 参与贡献
+### 参与贡献
 
 欢迎 bug 修复、安全问题和有明确需求的功能 PR；Issue/PR 使用中文或英文均可。
 
@@ -127,7 +148,16 @@ Dotweave 由个人维护。如果这个项目对你有帮助，可以通过爱�
 
 [![支持 Dotweave](https://img.shields.io/badge/%E7%88%B1%E5%8F%91%E7%94%B5-%E6%94%AF%E6%8C%81%20Dotweave-946ce6.svg)](https://afdian.com/a/dotweave)
 
-- 爱发电主页：<https://afdian.com/a/dotweave>
+<p align="center">
+  <a href="https://afdian.com/a/dotweave">
+    <img src="docs/assets/afdian-qr.png" width="160" alt="爱发电二维码：https://afdian.com/a/dotweave">
+  </a>
+</p>
+
+<p align="center">
+  扫码或打开 <a href="https://afdian.com/a/dotweave">https://afdian.com/a/dotweave</a>
+</p>
+
 - 赞助不改变本项目的 MPL-2.0 许可，也不购买功能排期或路线图控制权；感谢每一份支持。
 
 ## 许可
