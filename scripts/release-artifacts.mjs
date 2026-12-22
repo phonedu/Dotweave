@@ -11,7 +11,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const artifactPattern = /\.(exe|deb|AppImage|apk)$/;
+const artifactPattern = /\.(exe|deb|AppImage|apk|dmg)$/;
 
 function walk(dir, out = []) {
   if (!existsSync(dir)) return out;
@@ -46,7 +46,7 @@ function hashFile(file) {
 function writeSums(dir) {
   const names = flatArtifacts(dir);
   if (!names.length) {
-    console.error(`release-artifacts: no flat .exe/.deb/.AppImage/.apk artifacts found in ${dir}`);
+    console.error(`release-artifacts: no flat .exe/.deb/.AppImage/.apk/.dmg artifacts found in ${dir}`);
     process.exit(1);
   }
   const nested = walk(dir).filter((file) => path.dirname(file) !== dir && artifactPattern.test(path.basename(file)));

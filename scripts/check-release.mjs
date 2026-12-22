@@ -14,6 +14,7 @@ const pkg = parse("package.json");
 const conf = parse("src/crates/pixel-desktop/tauri.conf.json");
 const win = parse("src/crates/pixel-desktop/tauri.windows.conf.json");
 const linux = parse("src/crates/pixel-desktop/tauri.linux.conf.json");
+const macos = parse("src/crates/pixel-desktop/tauri.macos.conf.json");
 
 if (conf.version !== pkg.version) {
   errors.push(`tauri.conf.json version ${conf.version} != package.json version ${pkg.version}`);
@@ -53,6 +54,46 @@ if (!linuxTargets.includes("deb") || !linuxTargets.includes("appimage")) {
 const linuxDepends = linuxBundle.linux?.deb?.depends;
 if (Array.isArray(linuxDepends) && !linuxDepends.includes("libwebkit2gtk-4.1-0")) {
   errors.push("explicit deb depends must include libwebkit2gtk-4.1-0");
+}
+
+const macBundle = macos.bundle ?? {};
+if (JSON.stringify(macBundle.targets) !== JSON.stringify(["dmg"])) {
+  errors.push("tauri.macos.conf.json must target only dmg");
+}
+if (macBundle.macOS?.minimumSystemVersion !== "11.0") {
+  errors.push("macOS minimumSystemVersion must be 11.0");
+}
+if (macBundle.macOS?.signingIdentity !== "-") {
+  errors.push('macOS signingIdentity must be "-" (ad-hoc)');
+}
+
+const macWorkflowPath = ".github/workflows/macos-build.yml";
+if (!existsSync(path.join(root, macWorkflowPath))) {
+  errors.push(`missing ${macWorkflowPath}`);
+} else {
+  const wf = read(macWorkflowPath);
+  const needles = [
+    ["workflow_call:", "reusable workflow_call trigger"],
+    ["workflow_dispatch:", "manual workflow_dispatch trigger"],
+    ["macos-15", "Apple Silicon macOS runner"],
+    ["npm ci", "npm dependency install"],
+    ["npm run build:web", "web/WASM build"],
+    ["tauri.macos.conf.json", "macOS Tauri config"],
+    ["--bundles dmg", "DMG bundle target"],
+    ["actions/upload-artifact@v4", "DMG artifact upload"],
+    ["name: build-macos", "build-macos artifact name"],
+    ["src/target/release/bundle/dmg/*.dmg", "DMG artifact path"],
+  ];
+  for (const [needle, why] of needles) {
+    if (!wf.includes(needle)) errors.push(`${macWorkflowPath}: missing ${why} (${needle})`);
+  }
+  for (const forbidden of ["APPLE_CERTIFICATE", "APPLE_ID", "APPLE_PASSWORD", "notarytool", "stapler", "Developer ID"]) {
+    if (wf.includes(forbidden)) errors.push(`${macWorkflowPath}: forbidden Apple signing/notarization reference (${forbidden})`);
+  }
+}
+const releaseArtifactsSource = read("scripts/release-artifacts.mjs");
+if (!releaseArtifactsSource.includes("dmg")) {
+  errors.push("release-artifacts.mjs must collect .dmg artifacts");
 }
 
 const workflowPath = ".github/workflows/release.yml";

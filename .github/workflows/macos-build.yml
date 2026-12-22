@@ -1,0 +1,74 @@
+name: macOS build
+
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-macos:
+    name: macOS arm64 DMG
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.99.1
+          targets: wasm32-unknown-unknown
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "src -> target"
+
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-pack
+
+      - run: npm run build:web
+
+      - name: Build ad-hoc signed arm64 DMG
+        run: npm run tauri build -- --config src/crates/pixel-desktop/tauri.macos.conf.json --bundles dmg
+
+      - name: Verify arm64 DMG and ad-hoc signature
+        run: |
+          set -euo pipefail
+          DMG="$(find src/target/release/bundle/dmg -maxdepth 1 -name '*.dmg' -type f | head -n 1)"
+          if [ -z "$DMG" ]; then
+            echo "DMG not found" >&2
+            exit 1
+          fi
+          file "$DMG"
+          APP="$(find src/target/release/bundle/macos -maxdepth 2 -name '*.app' -type d | head -n 1)"
+          if [ -z "$APP" ]; then
+            echo "app bundle not found" >&2
+            exit 1
+          fi
+          BIN="$(find "$APP/Contents/MacOS" -maxdepth 1 -type f -perm -111 | head -n 1)"
+          if [ -z "$BIN" ]; then
+            echo "macOS binary not found" >&2
+            exit 1
+          fi
+          ARCHS="$(lipo -archs "$BIN")"
+          echo "archs: $ARCHS"
+          if [ "$ARCHS" != "arm64" ]; then
+            echo "expected arm64-only binary, got: $ARCHS" >&2
+            exit 1
+          fi
+          codesign -dv --verbose=4 "$APP" 2>&1 || true
+          codesign --verify --deep --strict "$APP"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: build-macos
+          path: src/target/release/bundle/dmg/*.dmg
+          if-no-files-found: error
