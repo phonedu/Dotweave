@@ -1,4 +1,4 @@
-//! T-204 acceptance matrix for `.aseprite` read-only import.
+//! Acceptance matrix for `.aseprite` read-only import.
 //!
 //! The public corpus (28 self-generated samples + 11 permissively licensed
 //! real samples) is checked sample-by-sample against its manifests:
