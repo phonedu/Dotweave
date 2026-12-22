@@ -36,7 +36,7 @@
 | 性能 | 1024²×64 处理延迟/帧率/字节/内存 | e2e 性能步骤、`cargo test --release --test performance` |
 | 发布产物 | NSIS/deb/AppImage/APK 打包、安装/卸载/启动、包元数据、签名与 SHA256SUMS、三段发布说明 | `npm run build:desktop`、`build:android`、`release:collect`、`release:notes`、`release:verify`、`check:release` |
 
-- `.aseprite` 只读导入夹具：`src/crates/pixel-io/tests/fixtures/aseprite/`（自生成有效/畸形样本 + manifest）与 `real/`（11 个公开许可真实样本 + 许可文本 + 来源/SHA-256/结构 manifest，进公开 CI 兼容性回归；验证命令 `node scripts/make-aseprite-fixtures.mjs --verify-real`）；官方 Aseprite EULA 样本只在本地参考，不入公库。
+- `.aseprite` 只读导入夹具与验收：`src/crates/pixel-io/tests/fixtures/aseprite/`（自生成有效/畸形样本 + manifest）与 `real/`（11 个公开许可真实样本 + 许可文本 + 来源/SHA-256/结构 manifest，进公开 CI 兼容性回归）；`tests/aseprite_acceptance.rs` 逐样本核对结构/loss/像素探针/重复导入 hash 与 `.pxproj` 往返（28 自生成 + 11 公开真实）；设置 `DOTWEAVE_ASEPRITE_PRIVATE_DIR` 可额外验收本地 30 个私有参考样本（不入公库、CI 不依赖）。验证命令 `node scripts/make-aseprite-fixtures.mjs --verify-real` / `--verify` 与 `cargo test -p pixel-io --test aseprite_acceptance`。**未与 Aseprite 应用做跨软件逐像素导出对照**；官方 Aseprite EULA 样本只在本地参考，不入公库。
 - 新功能/修复应附对应测试或 e2e 断言；改行为/格式/UI 同步文档。
 - 写入协议、文件路径/格式、数据安全改动交付前让另一个 AI 或维护者只读复核（blocking / important / nit，最多两轮）。
 

@@ -121,7 +121,16 @@ camelCase 字段：
 
 不包含：revision、UI 状态、路径、`projectId`、`author`、未识别 JSON extras。相同命令序列回放两次哈希一致；显示/主题/背景图/选区/视图不进哈希。
 
-## 10. 验证要求
+## 10. `.aseprite` 只读导入
+
+Dotweave 可从「设置 → 导入与存储 → 从文件导入工程 / PNG / Aseprite」读取 `.aseprite`（Aseprite 公开文件格式，不依赖 Aseprite/外部 CLI），转换为 `Document`（RGBA8、schema v10 不变、背景透明），并作为**新工程/新标签**打开；不写回 `.aseprite`。
+
+- **读取**：32-bit RGBA、16-bit 灰度（灰度+alpha → RGBA8）、8-bit 索引色（按调色板转 RGBA8，透明索引在非背景层 alpha=0）；normal 图层与图层组（child level 映射父组，组深 ≤8）；图层可见/锁定/不透明度/混合模式（Normal/Multiply/Screen/Overlay/Darken/Lighten 直接映射，其余映射 Normal 并记 loss）；raw / zlib Cel、Cel offset、跨帧链接 Cel；帧与帧时长（帧头 duration >0 覆盖 speed，0 回落 speed，仍为 0 用 100ms，>60000 clamp）；标签/方向/颜色；新旧与 legacy 调色板（最多保留前 32 色并记 loss）。
+- **不支持并显式记录 loss 或拒绝**：tilemap 图层/Cel、参考图层、索引色编辑、颜色配置 ICC 转换、切片/蒙版/User Data/外部文件/Cel Extra/未知 chunk 语义、tag repeat、无法解析的链接、调色板色块名称等；没有任何可用图层时返回可读错误。不支持的语义进入 loss report（`sourceFormat: "aseprite"`，按 code 聚合的 items），不静默丢弃。
+- **上限**：输入 ≤288 MiB、画布/单 Cel ≤1024×1024、≤64 帧、≤64 层、组深 ≤8、解码像素与解压总量 ≤288 MiB；超限整文件拒绝，不部分导入。导入后可用 `.pxproj` 无损保存。
+- **残余限制与验收**：写回、tilemap/参考图层导入、索引色编辑不支持；自动验收覆盖 28 自生成 + 11 公开许可真实样本，未在 Aseprite 应用内做跨软件逐像素渲染对照。完整边界见 [LIMITS.md](LIMITS.md)。
+
+## 11. 验证要求
 
 - 保存→打开、导出→导入→再画→再导出→再导入：结构与像素哈希一致；同一文档重复保存及重开再保存字节一致；非规范 `palette`/Cel 路径被拒绝。
 - 未知字段/未知 ZIP 资源/链接组/组块顺序/清空可选字段不复活。
