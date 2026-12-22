@@ -48,10 +48,15 @@ jobs:
             exit 1
           fi
           file "$DMG"
-          MOUNTPOINT="$(mktemp -d "$RUNNER_TEMP/dotweave-dmg.XXXXXX")"
-          trap 'hdiutil detach "$MOUNTPOINT" -quiet || true; rmdir "$MOUNTPOINT" || true' EXIT
-          hdiutil attach "$DMG" -nobrowse -readonly -mountpoint "$MOUNTPOINT" >/dev/null
-          APP="$(find "$MOUNTPOINT" -maxdepth 2 -name '*.app' -type d | head -n 1)"
+          VOLUME=""
+          trap '[ -n "$VOLUME" ] && hdiutil detach "$VOLUME" -quiet || true' EXIT
+          hdiutil attach "$DMG" -nobrowse -noautoopen -readonly >/dev/null
+          VOLUME="$(ls -d /Volumes/Dotweave* | tail -n 1)"
+          if [ -z "$VOLUME" ] || [ ! -d "$VOLUME" ]; then
+            echo "DMG volume not mounted" >&2
+            exit 1
+          fi
+          APP="$(find "$VOLUME" -maxdepth 2 -name '*.app' -type d | head -n 1)"
           if [ -z "$APP" ]; then
             echo "app bundle not found in DMG" >&2
             exit 1
