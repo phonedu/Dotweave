@@ -258,7 +258,8 @@ async function applyRemoteDocument(
   conflict = false,
   key = null,
   expectedSession = null,
-  expectedRevision = null
+  expectedRevision = null,
+  backendId = null
 ) {
   // The request belongs to one open document. Switching tabs or creating a
   // new document during the network wait must not let the pulled bytes land
@@ -303,7 +304,8 @@ async function applyRemoteDocument(
       remote.sha,
       remote.hash,
       undefined,
-      conflict ? 'conflict' : 'synced'
+      conflict ? 'conflict' : 'synced',
+      backendId
     );
   }
   return ok;
@@ -318,18 +320,24 @@ async function manualSync() {
   try {
     const expectedSession = state.session;
     const expectedRevision = state.session.revision();
+    const doc = activeDoc();
+    const dirty = Boolean(doc?.dirty || state.saveStatus?.status === 'saving');
     const out = await syncNow({
-      projectId: activeDoc()?.projectId,
+      projectId: doc?.projectId,
       name: currentName(),
       bytes: state.session.to_bytes(),
+      dirty,
     });
-    if (out.action === 'pull') {
+    if (out.action === 'deferred') {
+      toast('本地有未保存改动，请先保存或稍后再同步');
+    } else if (out.action === 'pull') {
       const ok = await applyRemoteDocument(
         out.remote,
         out.conflict,
         out.key,
         expectedSession,
-        expectedRevision
+        expectedRevision,
+        out.backendId || null
       );
       if (ok) {
         toast(out.conflict ? '已载入云端版本；本地改动已另存冲突副本' : '已拉取云端版本');
@@ -3309,6 +3317,11 @@ function wire() {
   const MAX_REFERENCE_BYTES = 20 * 1024 * 1024;
   const MAX_REFERENCE_EDGE = 8192;
 
+  function rememberReference() {
+    const doc = activeDoc();
+    if (doc) doc.reference = ui.reference;
+  }
+
   function syncReferenceControls() {
     const reference = ui.reference;
     const opacity = $('#reference-opacity');
@@ -3329,14 +3342,15 @@ function wire() {
     const hint = $('#reference-hint');
     if (hint) {
       hint.textContent = reference
-        ? `参考图：${reference.name}（仅显示，不导出；本次会话有效）`
-        : '参考图仅显示，不入画布/导出；本次会话有效。';
+        ? `参考图：${reference.name}（仅当前工程，不导出；本次会话有效）`
+        : '参考图仅当前工程、本次会话有效；不入画布或导出。';
     }
   }
 
   function removeReference() {
     if (ui.reference?.url) URL.revokeObjectURL(ui.reference.url);
     ui.reference = null;
+    rememberReference();
     syncReferenceControls();
     draw();
   }
@@ -3354,8 +3368,14 @@ function wire() {
       return;
     }
     const url = URL.createObjectURL(file);
+    const targetDoc = activeDoc();
     const image = new Image();
     image.onload = () => {
+      if (activeDoc() !== targetDoc) {
+        URL.revokeObjectURL(url);
+        toast('已切换工程，未添加参考图');
+        return;
+      }
       if (image.naturalWidth > MAX_REFERENCE_EDGE || image.naturalHeight > MAX_REFERENCE_EDGE) {
         URL.revokeObjectURL(url);
         toast(`参考图尺寸需在 ${MAX_REFERENCE_EDGE}px 以内`);
@@ -3363,6 +3383,7 @@ function wire() {
       }
       if (ui.reference?.url) URL.revokeObjectURL(ui.reference.url);
       ui.reference = { image, url, name: file.name, opacity: 100, visible: true };
+      rememberReference();
       syncReferenceControls();
       draw();
       toast(`已添加参考图 ${file.name}`);
@@ -3579,12 +3600,14 @@ function wire() {
   $('#reference-opacity').addEventListener('input', () => {
     if (!ui.reference) return;
     ui.reference.opacity = Number($('#reference-opacity').value);
+    rememberReference();
     $('#reference-opacity-value').textContent = String(ui.reference.opacity);
     draw();
   });
   $('#reference-visible').addEventListener('change', () => {
     if (!ui.reference) return;
     ui.reference.visible = $('#reference-visible').checked;
+    rememberReference();
     draw();
   });
   $('#canvas-resize').addEventListener('click', resizeCanvasFromDialog);
@@ -4242,7 +4265,8 @@ async function boot() {
           false,
           pulled.key,
           expectedSession,
-          expectedRevision
+          expectedRevision,
+          pulled.backendId || null
         );
       }
     } catch (e) {

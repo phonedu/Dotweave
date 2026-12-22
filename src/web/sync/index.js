@@ -1,8 +1,11 @@
-// Public sync module surface .
+// Public sync controller surface.
 //
 // Glue-free on purpose: this module moves bytes and reports status. The editor
 // decides when to push/pull and how to apply a pulled document. Every failure
 // becomes a status value; nothing here throws into the editing path.
+//
+// Baseline/state logic lives in state.js, pure decisions in core.js, provider
+// identity in backends.js; this module wires them to the legacy entry points.
 
 import {
   SYNC_ENABLED,
@@ -10,11 +13,31 @@ import {
   SYNC_MAX_BYTES,
   SYNC_CRED_KEY,
   SYNC_STATE_KEY,
+  SYNC_V2_STATE_KEY,
+  SYNC_V2_SECRETS_KEY,
   SYNC_PUSH_DEBOUNCE_MS,
   SYNC_PUSH_MIN_INTERVAL_MS,
+  SYNC_API_BASE,
+  SYNC_REMOTE_DIR,
 } from './config.js';
 import { createGiteeProvider } from './gitee.js';
 import { SYNC_ERROR, SyncError, isSyncError } from './provider.js';
+import { makeBackend } from './backends.js';
+import {
+  activeBackend,
+  deleteSecret,
+  loadSecrets,
+  loadState,
+  removeBackend,
+  saveSecrets,
+  saveV2State,
+  setActiveBackend,
+  setBaseline,
+  setLastRun,
+  storageOrNull,
+  upsertBackend,
+} from './state.js';
+import { conflictRemoteKey, isConflictRemoteKey, planProjectSync } from './core.js';
 
 let listener = null;
 let syncStatus = { phase: 'idle', message: '', at: 0 };
@@ -41,133 +64,6 @@ export function getStatus() {
   return { ...syncStatus };
 }
 
-function storageOrNull(storage) {
-  if (storage) return storage;
-  try {
-    return globalThis.localStorage || null;
-  } catch {
-    return null;
-  }
-}
-
-export function loadCredentials(storage) {
-  const box = storageOrNull(storage);
-  if (!box) return null;
-  try {
-    const raw = box.getItem(SYNC_CRED_KEY);
-    if (!raw) return null;
-    const cred = JSON.parse(raw);
-    if (!cred || !cred.repo || !cred.token) return null;
-    return { repo: cred.repo, token: cred.token };
-  } catch {
-    return null;
-  }
-}
-
-export function saveCredentials(cred, storage) {
-  const box = storageOrNull(storage);
-  if (!box) throw new SyncError(SYNC_ERROR.AUTH, '当前环境无法保存凭据');
-  if (!cred || !cred.repo || !cred.token) {
-    throw new SyncError(SYNC_ERROR.AUTH, '仓库与 token 都必须填写');
-  }
-  let previous = null;
-  try {
-    previous = JSON.parse(box.getItem(SYNC_CRED_KEY) || 'null');
-  } catch { /* ignore */ }
-  box.setItem(SYNC_CRED_KEY, JSON.stringify({ repo: cred.repo, token: cred.token }));
-  if (previous && previous.repo !== cred.repo) box.removeItem(SYNC_STATE_KEY);
-  setStatus('idle');
-}
-
-export function clearCredentials(storage) {
-  const box = storageOrNull(storage);
-  if (!box) return;
-  box.removeItem(SYNC_CRED_KEY);
-  box.removeItem(SYNC_STATE_KEY);
-  setStatus('unconfigured');
-}
-
-export function loadSyncState(storage) {
-  const box = storageOrNull(storage);
-  if (!box) return {};
-  try {
-    const raw = box.getItem(SYNC_STATE_KEY);
-    const parsed = raw ? JSON.parse(raw) : {};
-    return parsed && typeof parsed === 'object' ? parsed : {};
-  } catch {
-    return {};
-  }
-}
-
-export function saveSyncState(state, storage) {
-  const box = storageOrNull(storage);
-  if (!box) return false;
-  try {
-    box.setItem(SYNC_STATE_KEY, JSON.stringify(state || {}));
-    return true;
-  } catch {
-    // Quota/private mode: the project itself is still saved; callers that
-    // depend on the baseline (import) surface the failure.
-    return false;
-  }
-}
-
-function remember(projectId, value, storage) {
-  const all = loadSyncState(storage);
-  all[projectId] = { ...value, projectId };
-  return saveSyncState(all, storage);
-}
-
-/**
- * Sync state for a project, keyed by stable projectId .
- *
- * Pre-v5 state was keyed by `remoteKey(name)` and did not store the key. On
- * first use, migrate such an entry to the projectId and keep its remote key,
- * so a rename never creates a second file. Returns `{ key, entry }`; `entry`
- * is null when this project has never synced.
- */
-function stateFor(projectId, name, hash, storage) {
-  const all = loadSyncState(storage);
-  const direct = all[projectId];
-  if (direct) return { key: direct.key || projectId, entry: direct, all };
-
-  const legacyNameKey = remoteKey(name);
-  let storedKey = null;
-  let legacy = all[legacyNameKey] || null;
-  if (legacy) storedKey = legacyNameKey;
-  if (!legacy) {
-    for (const [key, value] of Object.entries(all)) {
-      if (value && value.name === name && !value.projectId) {
-        legacy = value;
-        storedKey = key;
-        break;
-      }
-    }
-  }
-  // A name match alone is not identity: only migrate when the bytes are the
-  // same. Otherwise a new "Untitled" would inherit another project's state and
-  // overwrite its remote file.
-  if (!legacy || !hash || legacy.hash !== hash) {
-    return { key: projectId, entry: null, all };
-  }
-
-  const entry = {
-    ...legacy,
-    key: legacy.key || storedKey,
-    projectId,
-    name,
-  };
-  delete all[storedKey];
-  all[projectId] = entry;
-  saveSyncState(all, storage);
-  return { key: entry.key, entry, all };
-}
-
-export function conflictId(key, device = 'device') {
-  const safeDevice = String(device).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 16) || 'device';
-  return `${key}-conflict-${safeDevice}`;
-}
-
 export function deviceId(storage) {
   const box = storageOrNull(storage);
   if (!box) return 'device';
@@ -184,8 +80,7 @@ export function deviceId(storage) {
   }
 }
 
-/** Legacy remote key = base64url(name). New syncs use the stable projectId;
- *  this helper only finds pre-v5 files so they can be adopted. */
+/** Legacy remote key = base64url(name). New syncs use the stable projectId. */
 export function remoteKey(name) {
   const text = String(name || 'Untitled').slice(0, 48);
   const bytes = new TextEncoder().encode(text);
@@ -194,41 +89,189 @@ export function remoteKey(name) {
   return (btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') || 'untitled').slice(0, 64);
 }
 
+/** Old device-suffixed conflict id; kept for compatibility checks/tests. */
+export function conflictId(key, device = 'device') {
+  const safeDevice = String(device).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 16) || 'device';
+  return `${key}-conflict-${safeDevice}`;
+}
+
 export async function hashBytes(bytes) {
   const digest = await crypto.subtle.digest('SHA-256', bytes);
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-function sameBytes(a, b) {
-  if (a.length !== b.length) return false;
-  for (let i = 0; i < a.length; i += 1) if (a[i] !== b[i]) return false;
-  return true;
+function tokenFor(secrets, backendId) {
+  const token = secrets?.backends?.[backendId]?.token;
+  return typeof token === 'string' && token ? token : null;
 }
 
-function providerFrom(cred) {
-  if (!cred) throw new SyncError(SYNC_ERROR.AUTH, '未配置 Gitee 仓库与 token');
-  if (SYNC_PROVIDER !== 'gitee') {
-    throw new SyncError(SYNC_ERROR.REMOTE, `未知同步提供方：${SYNC_PROVIDER}`);
+function providerFor(backend, token) {
+  if (!token) throw new SyncError(SYNC_ERROR.AUTH, '缺少访问令牌');
+  if (backend.provider === 'gitee') {
+    return createGiteeProvider({
+      repo: backend.config.repo,
+      token,
+      base: backend.config.base || SYNC_API_BASE,
+      remoteDir: backend.config.remoteDir || SYNC_REMOTE_DIR,
+    });
   }
-  return createGiteeProvider({ repo: cred.repo, token: cred.token });
+  throw new SyncError(SYNC_ERROR.INVALID, `未知同步提供方：${backend.provider}`);
 }
 
-async function getRemote(provider, key) {
+function contextFor(storage, backendId = null) {
+  const state = loadState(storage);
+  const backend = backendId ? state.backends?.[backendId] : activeBackend(state);
+  if (!backend) throw new SyncError(SYNC_ERROR.AUTH, '未配置同步仓库与令牌');
+  const secrets = loadSecrets(storage);
+  const token = tokenFor(secrets, backend.id);
+  if (!token) throw new SyncError(SYNC_ERROR.AUTH, '缺少访问令牌');
+  return { state, backend, secrets, token, provider: providerFor(backend, token) };
+}
+
+export function loadCredentials(storage) {
+  const state = loadState(storage);
+  const backend = activeBackend(state);
+  if (!backend) return null;
+  const secrets = loadSecrets(storage);
+  const token = tokenFor(secrets, backend.id);
+  if (!token) return null;
+  if (backend.provider === 'gitee') return { repo: backend.config.repo, token };
+  return { ...backend.config, token, provider: backend.provider };
+}
+
+export function saveCredentials(cred, storage) {
+  const box = storageOrNull(storage);
+  if (!box) throw new SyncError(SYNC_ERROR.AUTH, '当前环境无法保存凭据');
+  if (!cred || !cred.repo || !cred.token) {
+    throw new SyncError(SYNC_ERROR.AUTH, '仓库与 token 都必须填写');
+  }
+  const provider = cred.provider || SYNC_PROVIDER;
+  const backend = makeBackend(provider, {
+    repo: cred.repo,
+    base: cred.base,
+    remoteDir: cred.remoteDir,
+  });
+  const state = loadState(storage);
+  // Switching to another repository/backend must keep every old backend's
+  // baselines intact; only the new backend is added/switched to active.
+  const nextState = setActiveBackend(upsertBackend(state, backend), backend.id);
+  const secrets = loadSecrets(storage);
+  const nextSecrets = {
+    version: secrets.version,
+    backends: {
+      ...secrets.backends,
+      [backend.id]: { ...(secrets.backends?.[backend.id] || {}), token: cred.token },
+    },
+  };
+  if (!saveSecrets(nextSecrets, box) || !saveV2State(nextState, box)) {
+    throw new SyncError(SYNC_ERROR.STORAGE, '同步配置未能保存');
+  }
+  // Migration/legacy keys are no longer authoritative once v2 is saved.
   try {
-    return await provider.get(key);
-  } catch (error) {
-    if (isSyncError(error) && error.code === SYNC_ERROR.NOT_FOUND) return null;
-    throw error;
-  }
+    box.removeItem(SYNC_CRED_KEY);
+    box.removeItem(SYNC_STATE_KEY);
+  } catch { /* best-effort cleanup */ }
+  setStatus('idle');
 }
 
-async function uploadConflict(provider, key, bytes, device) {
-  const conflictKey = conflictId(key, device);
-  const existing = await getRemote(provider, conflictKey);
-  const out = existing
-    ? await provider.put(conflictKey, bytes, existing.sha)
-    : await provider.put(conflictKey, bytes, null);
-  return { key: conflictKey, sha: out.sha };
+export function clearCredentials(storage) {
+  const box = storageOrNull(storage);
+  if (!box) return;
+  const state = loadState(storage);
+  const activeId = state.activeBackendId;
+  if (activeId) {
+    saveV2State(removeBackend(state, activeId), box);
+    const secrets = loadSecrets(storage);
+    saveSecrets(deleteSecret(secrets, activeId), box);
+  }
+  try {
+    box.removeItem(SYNC_CRED_KEY);
+    box.removeItem(SYNC_STATE_KEY);
+  } catch { /* best-effort cleanup */ }
+  setStatus(activeBackend(loadState(storage)) ? 'idle' : 'unconfigured');
+}
+
+/** Compatibility view of the active backend's baselines in the old flat shape. */
+export function loadSyncState(storage) {
+  const state = loadState(storage);
+  const backend = activeBackend(state);
+  if (!backend) return {};
+  const out = {};
+  for (const [id, baseline] of Object.entries(backend.baselines || {})) {
+    out[id] = {
+      ...baseline,
+      key: baseline.remoteKey,
+      sha: baseline.remoteSha,
+      hash: baseline.contentHash,
+    };
+  }
+  return out;
+}
+
+export function saveSyncState(flat, storage) {
+  const state = loadState(storage);
+  const backend = activeBackend(state);
+  if (!backend) return false;
+  const baselines = {};
+  for (const [id, entry] of Object.entries(flat || {})) {
+    if (!entry || typeof entry !== 'object') continue;
+    const projectId = entry.projectId || id;
+    baselines[projectId] = {
+      projectId,
+      remoteKey: entry.key || entry.remoteKey || id,
+      remoteSha: entry.sha || entry.remoteSha || null,
+      contentHash: entry.hash || entry.contentHash || null,
+      name: entry.name || '',
+      syncedAt: Number(entry.syncedAt) || 0,
+      deviceId: entry.deviceId || '',
+    };
+  }
+  return saveV2State({
+    ...state,
+    backends: { ...state.backends, [backend.id]: { ...backend, baselines } },
+  }, storage);
+}
+
+export function configured(storage) {
+  if (!SYNC_ENABLED) return false;
+  const state = loadState(storage);
+  const backend = activeBackend(state);
+  if (!backend) return false;
+  return Boolean(tokenFor(loadSecrets(storage), backend.id));
+}
+
+export function configStatus(storage) {
+  const state = loadState(storage);
+  const backend = activeBackend(state);
+  return {
+    enabled: SYNC_ENABLED,
+    configured: Boolean(SYNC_ENABLED && backend && tokenFor(loadSecrets(storage), backend.id)),
+    provider: backend?.provider || SYNC_PROVIDER,
+    activeBackendId: backend?.id || null,
+    maxBytes: SYNC_MAX_BYTES,
+    phase: syncStatus.phase,
+  };
+}
+
+export function listBackends(storage) {
+  const state = loadState(storage);
+  const secrets = loadSecrets(storage);
+  return Object.values(state.backends || {}).map((backend) => ({
+    id: backend.id,
+    provider: backend.provider,
+    config: { ...backend.config },
+    active: backend.id === state.activeBackendId,
+    hasToken: Boolean(tokenFor(secrets, backend.id)),
+    baselineCount: Object.keys(backend.baselines || {}).length,
+  }));
+}
+
+export function activateBackend(backendId, storage) {
+  const state = loadState(storage);
+  if (!state.backends?.[backendId]) return false;
+  if (!saveV2State(setActiveBackend(state, backendId), storage)) return false;
+  setStatus('idle');
+  return true;
 }
 
 function describe(error) {
@@ -236,27 +279,87 @@ function describe(error) {
   return '同步失败';
 }
 
-export function configured(storage) {
-  return SYNC_ENABLED && Boolean(loadCredentials(storage));
+async function getRemoteInfo(provider, key) {
+  try {
+    const remote = await provider.get(key);
+    if (!remote) return null;
+    const hash = await hashBytes(remote.bytes);
+    return { ...remote, hash };
+  } catch (error) {
+    if (isSyncError(error) && error.code === SYNC_ERROR.NOT_FOUND) return null;
+    throw error;
+  }
 }
 
-export function configStatus(storage) {
+function baselineInfo(baseline) {
+  return baseline
+    ? {
+        remoteKey: baseline.remoteKey,
+        remoteSha: baseline.remoteSha,
+        contentHash: baseline.contentHash,
+      }
+    : null;
+}
+
+function saveRunAndBaseline(storage, _state, backendId, projectId, baseline, run) {
+  // Reload at write time: a backend switch or another project's save during
+  // the network await must not be overwritten by our stale snapshot.
+  const current = loadState(storage);
+  if (!current.backends?.[backendId]) return false;
+  let next = current;
+  if (baseline) next = setBaseline(next, backendId, projectId, baseline);
+  next = setLastRun(next, backendId, { at: Date.now(), ...run });
+  return saveV2State(next, storage);
+}
+
+function saveRunOnly(storage, _state, backendId, run) {
+  const current = loadState(storage);
+  if (!current.backends?.[backendId]) return false;
+  return saveV2State(setLastRun(current, backendId, { at: Date.now(), ...run }), storage);
+}
+
+function baselineRecord(projectId, remoteKeyValue, remoteSha, contentHash, name, storage) {
   return {
-    enabled: SYNC_ENABLED,
-    configured: Boolean(loadCredentials(storage)),
-    provider: SYNC_PROVIDER,
-    maxBytes: SYNC_MAX_BYTES,
-    phase: syncStatus.phase,
+    projectId,
+    remoteKey: remoteKeyValue,
+    remoteSha,
+    contentHash,
+    name: name || '',
+    syncedAt: Date.now(),
+    deviceId: deviceId(storage),
   };
 }
 
-/** List remote `projects/*.pxproj` files . Never throws into the shell. */
+async function resolveRemoteForProject({ provider, backend, projectId, name, localHash }) {
+  const baseline = backend.baselines?.[projectId] || null;
+  let remoteKeyValue = baseline?.remoteKey || projectId;
+  let remote = await getRemoteInfo(provider, remoteKeyValue);
+  if (!remote && !baseline) {
+    // Pre-v5 remotes were keyed by project name. Adopt one only when the bytes
+    // match, so a rename never creates a second orphan file.
+    const legacyKey = remoteKey(name);
+    if (legacyKey !== remoteKeyValue) {
+      const legacy = await getRemoteInfo(provider, legacyKey);
+      if (legacy) {
+        if (legacy.hash === localHash) {
+          remoteKeyValue = legacyKey;
+          remote = legacy;
+        } else {
+          return { baseline: null, remoteKey: remoteKeyValue, remote: null, legacyConflict: true };
+        }
+      }
+    }
+  }
+  return { baseline, remoteKey: remoteKeyValue, remote, legacyConflict: false };
+}
+
+/** List remote project files. Never throws into the shell. */
 export async function listRemote({ storage } = {}) {
   if (!configured(storage)) {
     return { ok: false, action: 'disabled', message: '未配置 Gitee 仓库与 token' };
   }
   try {
-    const provider = providerFrom(loadCredentials(storage));
+    const { provider } = contextFor(storage);
     setStatus('syncing', '正在读取云端列表');
     const files = await provider.list();
     setStatus('idle');
@@ -273,82 +376,180 @@ export async function fetchRemote(key, { storage } = {}) {
     return { ok: false, action: 'disabled', message: '未配置 Gitee 仓库与 token' };
   }
   try {
-    const provider = providerFrom(loadCredentials(storage));
+    const { provider, backend } = contextFor(storage);
     setStatus('syncing', '正在下载云端工程');
     const remote = await provider.get(key);
     const hash = await hashBytes(remote.bytes);
     setStatus('idle');
-    return { ok: true, bytes: remote.bytes, sha: remote.sha, hash };
+    return { ok: true, bytes: remote.bytes, sha: remote.sha, hash, backendId: backend.id };
   } catch (error) {
     setStatus('error', describe(error));
     return { ok: false, action: 'error', message: describe(error) };
   }
 }
 
-/** Mark a freshly imported remote as the synced baseline for this project.
- *  Returns false when the baseline could not be persisted. */
-export function markRemoteAdopted(projectId, name, key, sha, hash, storage) {
+function markBaseline(projectId, name, key, sha, hash, storage, phase, backendId = null) {
+  const state = loadState(storage);
+  const backend = backendId ? state.backends?.[backendId] : activeBackend(state);
+  if (!backend) {
+    setStatus('error', '同步基线未保存');
+    return false;
+  }
   const id = projectId || key;
-  const ok = remember(id, { key: key || id, sha, hash, name }, storage);
-  setStatus(ok ? 'synced' : 'error', ok ? '' : '同步基线未保存');
+  const next = setBaseline(
+    state,
+    backend.id,
+    id,
+    baselineRecord(id, key || id, sha, hash, name, storage)
+  );
+  const ok = saveV2State(
+    setLastRun(next, backend.id, { at: Date.now(), action: phase === 'synced' ? 'pulled' : phase, error: null }),
+    storage
+  );
+  setStatus(ok ? phase : 'error', ok ? '' : '同步基线未保存');
   return ok;
+}
+
+/** Mark a freshly imported remote as the synced baseline for this project. */
+export function markRemoteAdopted(projectId, name, key, sha, hash, storage, backendId = null) {
+  return markBaseline(projectId, name, key, sha, hash, storage, 'synced', backendId);
+}
+
+/** Mark a pulled/applied remote as the synced baseline. */
+export function markPulled(projectId, name, key, sha, hash, storage, phase = 'synced', backendId = null) {
+  return markBaseline(projectId, name, key, sha, hash, storage, phase, backendId);
+}
+
+/** The pulled bytes could not be applied; ask the user to sync again. */
+export function markSyncStale(message = '本地有未保存改动，请重新同步') {
+  setStatus('stale', message);
+}
+
+function staleForPlan(storage, state, backend, projectId, remoteKeyValue, plan) {
+  const messages = {
+    'remote-missing': '远端工程缺失，未自动重建；请手动处理',
+    deferred: '',
+  };
+  const message = messages[plan.reason] || messages[plan.action]
+    || (plan.action === 'remote-missing' ? messages['remote-missing'] : '云端已更新，请重试同步');
+  setStatus(plan.action === 'deferred' ? 'idle' : 'stale', plan.action === 'deferred' ? '' : message);
+  saveRunOnly(storage, state, backend.id, { action: plan.action, reason: plan.reason || '' });
+  return {
+    action: plan.action === 'deferred' ? 'deferred' : 'stale',
+    key: remoteKeyValue,
+    reason: plan.reason || plan.action,
+  };
+}
+
+async function conditionalUpload({
+  provider,
+  storage,
+  state,
+  backend,
+  id,
+  name,
+  bytes,
+  hash,
+  remoteKeyValue,
+  remoteSha,
+  hadBaseline,
+}) {
+  let out;
+  try {
+    out = await provider.put(remoteKeyValue, bytes, remoteSha);
+  } catch (error) {
+    if (!isSyncError(error) || error.code !== SYNC_ERROR.CONFLICT) throw error;
+    // Conditional write lost the race: re-read before deciding anything.
+    const fresh = await getRemoteInfo(provider, remoteKeyValue);
+    if (fresh && fresh.hash === hash) {
+      const saved = saveRunAndBaseline(
+        storage,
+        state,
+        backend.id,
+        id,
+        baselineRecord(id, remoteKeyValue, fresh.sha, hash, name, storage),
+        { action: hadBaseline ? 'none' : 'adopted', error: null }
+      );
+      setStatus(saved ? 'synced' : 'error', saved ? '' : '同步基线未保存');
+      return { action: hadBaseline ? 'none' : 'adopted', key: remoteKeyValue };
+    }
+    setStatus('stale', '云端已更新，请重新同步');
+    saveRunOnly(storage, state, backend.id, { action: 'stale', reason: 'conditional-conflict' });
+    return { action: 'stale', key: remoteKeyValue, reason: 'conditional-conflict' };
+  }
+  const saved = saveRunAndBaseline(
+    storage,
+    state,
+    backend.id,
+    id,
+    baselineRecord(id, remoteKeyValue, out.sha || null, hash, name, storage),
+    { action: 'pushed', error: null }
+  );
+  setStatus(saved ? 'synced' : 'error', saved ? '' : '同步基线未保存');
+  return { action: 'pushed', sha: out.sha, key: remoteKeyValue };
 }
 
 /** Create/update the remote file for a local project. Never pulls. */
 export async function pushOnly({ projectId, name, bytes }, { storage } = {}) {
   if (!configured(storage)) return { action: 'disabled' };
-  const provider = providerFrom(loadCredentials(storage));
+  const { state, backend, provider } = contextFor(storage);
   const id = projectId || remoteKey(name);
   const hash = await hashBytes(bytes);
-  const { key: storedKey, entry } = stateFor(id, name, hash, storage);
-  let key = storedKey;
   setStatus('syncing', '正在推送');
   try {
-    let remote = await getRemote(provider, key);
-    if (!remote && !entry) {
-      // Pre-v5 remotes were keyed by project name. Adopt one only when the
-      // bytes match, so a rename never creates a second orphan file.
-      const legacyKey = remoteKey(name);
-      if (legacyKey !== key) {
-        const legacy = await getRemote(provider, legacyKey);
-        if (legacy) {
-          if (sameBytes(legacy.bytes, bytes)) {
-            key = legacyKey;
-            remote = legacy;
-          } else {
-            setStatus('stale', '云端已有同名旧工程，需手动导入或另存');
-            return { action: 'stale', key };
-          }
-        }
-      }
+    const found = await resolveRemoteForProject({ provider, backend, projectId: id, name, localHash: hash });
+    if (found.legacyConflict) {
+      setStatus('stale', '云端已有同名旧工程，需手动导入或另存');
+      return { action: 'stale', key: found.remoteKey };
     }
-    if (!remote) {
-      const out = await provider.put(key, bytes, null);
-      remember(id, { key, sha: out.sha, hash, name }, storage);
-      setStatus('synced');
-      return { action: 'created', sha: out.sha, key };
+    const plan = planProjectSync({
+      projectId: id,
+      local: { hash },
+      remote: found.remote,
+      base: baselineInfo(found.baseline),
+      remoteKey: found.remoteKey,
+    });
+    if (plan.action === 'equal') {
+      const saved = saveRunAndBaseline(
+        storage,
+        state,
+        backend.id,
+        id,
+        baselineRecord(id, found.remoteKey, found.remote.sha, found.remote.hash || hash, name, storage),
+        { action: found.baseline ? 'none' : 'adopted', error: null }
+      );
+      setStatus(saved ? 'synced' : 'error', saved ? '' : '同步基线未保存');
+      return { action: found.baseline ? 'none' : 'adopted', key: found.remoteKey };
     }
-    if (!entry) {
-      if (sameBytes(remote.bytes, bytes)) {
-        remember(id, { key, sha: remote.sha, hash, name }, storage);
-        setStatus('synced');
-        return { action: 'adopted', key };
-      }
-      setStatus('stale', '云端已有同名工程，需手动同步');
-      return { action: 'stale', key };
+    if (plan.action === 'create') {
+      const out = await provider.put(found.remoteKey, bytes, null);
+      const saved = saveRunAndBaseline(
+        storage,
+        state,
+        backend.id,
+        id,
+        baselineRecord(id, found.remoteKey, out.sha || null, hash, name, storage),
+        { action: 'created', error: null }
+      );
+      setStatus(saved ? 'synced' : 'error', saved ? '' : '同步基线未保存');
+      return { action: 'created', sha: out.sha, key: found.remoteKey };
     }
-    if (entry.sha !== remote.sha) {
-      setStatus('stale', '云端已更新，需手动同步');
-      return { action: 'stale', key };
+    if (plan.action === 'upload') {
+      return await conditionalUpload({
+        provider,
+        storage,
+        state,
+        backend,
+        id,
+        name,
+        bytes,
+        hash,
+        remoteKeyValue: found.remoteKey,
+        remoteSha: found.remote.sha,
+        hadBaseline: Boolean(found.baseline),
+      });
     }
-    if (entry.hash === hash) {
-      setStatus('synced');
-      return { action: 'none', key };
-    }
-    const out = await provider.put(key, bytes, remote.sha);
-    remember(id, { key, sha: out.sha, hash, name }, storage);
-    setStatus('synced');
-    return { action: 'pushed', sha: out.sha, key };
+    return staleForPlan(storage, state, backend, id, found.remoteKey, plan);
   } catch (error) {
     setStatus('error', describe(error));
     throw error;
@@ -357,89 +558,120 @@ export async function pushOnly({ projectId, name, bytes }, { storage } = {}) {
 
 /** Manual/boot sync. Returns {action:'pull', key, remote, conflict} when the
  *  caller must apply the remote document, or a push result otherwise. */
-export async function syncNow({ projectId, name, bytes }, { storage } = {}) {
+export async function syncNow({ projectId, name, bytes, dirty = false }, { storage } = {}) {
   if (!configured(storage)) return { action: 'disabled' };
-  const provider = providerFrom(loadCredentials(storage));
+  const { state, backend, provider } = contextFor(storage);
   const id = projectId || remoteKey(name);
   const hash = await hashBytes(bytes);
-  const { key: storedKey, entry } = stateFor(id, name, hash, storage);
-  let key = storedKey;
   setStatus('syncing', '正在同步');
   try {
-    let remote = await getRemote(provider, key);
-    if (!remote && !entry) {
-      const legacyKey = remoteKey(name);
-      if (legacyKey !== key) {
-        const legacy = await getRemote(provider, legacyKey);
-        if (legacy) {
-          if (sameBytes(legacy.bytes, bytes)) {
-            key = legacyKey;
-            remote = legacy;
-          } else {
-            setStatus('stale', '云端已有同名旧工程，需手动导入或另存');
-            return { action: 'stale', key };
-          }
-        }
-      }
+    const found = await resolveRemoteForProject({ provider, backend, projectId: id, name, localHash: hash });
+    if (found.legacyConflict) {
+      setStatus('stale', '云端已有同名旧工程，需手动导入或另存');
+      saveRunOnly(storage, state, backend.id, { action: 'stale', reason: 'legacy-name-conflict' });
+      return { action: 'stale', key: found.remoteKey };
     }
-    if (!remote) {
-      const out = await provider.put(key, bytes, null);
-      remember(id, { key, sha: out.sha, hash, name }, storage);
-      setStatus('synced');
-      return { action: 'created', sha: out.sha, key };
+    const plan = planProjectSync({
+      projectId: id,
+      local: { hash, dirty },
+      remote: found.remote,
+      base: baselineInfo(found.baseline),
+      remoteKey: found.remoteKey,
+    });
+    if (plan.action === 'equal') {
+      const baseline = baselineRecord(
+        id,
+        found.remoteKey,
+        found.remote.sha,
+        found.remote.hash || hash,
+        name,
+        storage
+      );
+      const saved = saveRunAndBaseline(
+        storage,
+        state,
+        backend.id,
+        id,
+        baseline,
+        { action: found.baseline ? 'none' : 'adopted', error: null }
+      );
+      setStatus(saved ? 'synced' : 'error', saved ? '' : '同步基线未保存');
+      return { action: found.baseline ? 'none' : 'adopted', key: found.remoteKey };
     }
-
-    const remoteHash = await hashBytes(remote.bytes);
-    if (entry && entry.sha === remote.sha) {
-      if (entry.hash === hash) {
-        setStatus('synced');
-        return { action: 'none', key };
-      }
-      const out = await provider.put(key, bytes, remote.sha);
-      remember(id, { key, sha: out.sha, hash, name }, storage);
-      setStatus('synced');
-      return { action: 'pushed', sha: out.sha, key };
+    if (plan.action === 'create') {
+      const out = await provider.put(found.remoteKey, bytes, null);
+      const saved = saveRunAndBaseline(
+        storage,
+        state,
+        backend.id,
+        id,
+        baselineRecord(id, found.remoteKey, out.sha || null, hash, name, storage),
+        { action: 'created', error: null }
+      );
+      setStatus(saved ? 'synced' : 'error', saved ? '' : '同步基线未保存');
+      return { action: 'created', sha: out.sha, key: found.remoteKey };
     }
-
-    if (entry && entry.sha !== remote.sha && entry.hash === hash) {
+    if (plan.action === 'upload') {
+      return await conditionalUpload({
+        provider,
+        storage,
+        state,
+        backend,
+        id,
+        name,
+        bytes,
+        hash,
+        remoteKeyValue: found.remoteKey,
+        remoteSha: found.remote.sha,
+        hadBaseline: Boolean(found.baseline),
+      });
+    }
+    if (plan.action === 'download') {
       setStatus('pulled');
       return {
         action: 'pull',
-        key,
-        remote: { bytes: remote.bytes, sha: remote.sha, hash: remoteHash },
+        key: found.remoteKey,
+        backendId: backend.id,
+        remote: {
+          bytes: found.remote.bytes,
+          sha: found.remote.sha,
+          hash: found.remote.hash,
+        },
         conflict: false,
       };
     }
-
-    if (entry && entry.sha !== remote.sha) {
-      await uploadConflict(provider, key, bytes, deviceId(storage));
-      setStatus('conflict', '已上传冲突副本，载入云端版本');
-      return {
-        action: 'pull',
-        key,
-        remote: { bytes: remote.bytes, sha: remote.sha, hash: remoteHash },
-        conflict: true,
-      };
-    }
-
-    if (!entry) {
-      if (sameBytes(remote.bytes, bytes)) {
-        remember(id, { key, sha: remote.sha, hash, name }, storage);
-        setStatus('synced');
-        return { action: 'adopted', key };
+    if (plan.action === 'conflict') {
+      const conflictKeyValue = plan.conflictKey;
+      let existing = null;
+      try {
+        existing = await getRemoteInfo(provider, conflictKeyValue);
+      } catch (error) {
+        if (!isSyncError(error) || error.code !== SYNC_ERROR.NOT_FOUND) throw error;
       }
-      await uploadConflict(provider, key, bytes, deviceId(storage));
-      setStatus('conflict', '云端已有同名工程；本地版本已另存冲突副本');
+      if (!existing) {
+        await provider.put(conflictKeyValue, bytes, null);
+      } else if (existing.hash !== hash) {
+        await provider.put(conflictKeyValue, bytes, existing.sha);
+      }
+      const message = plan.reason === 'first-contact-different'
+        ? '云端已有同名工程；本地版本已另存冲突副本'
+        : '已上传冲突副本，载入云端版本';
+      setStatus('conflict', message);
+      saveRunOnly(storage, state, backend.id, { action: 'conflict', conflictKey: conflictKeyValue });
       return {
         action: 'pull',
-        key,
-        remote: { bytes: remote.bytes, sha: remote.sha, hash: remoteHash },
+        key: found.remoteKey,
+        backendId: backend.id,
         conflict: true,
+        conflictKey: conflictKeyValue,
+        remote: {
+          bytes: found.remote.bytes,
+          sha: found.remote.sha,
+          hash: found.remote.hash,
+        },
       };
     }
-
-    setStatus('synced');
-    return { action: 'none', key };
+    return staleForPlan(storage, state, backend, id, found.remoteKey, plan);
   } catch (error) {
     setStatus('error', describe(error));
     throw error;
@@ -447,39 +679,48 @@ export async function syncNow({ projectId, name, bytes }, { storage } = {}) {
 }
 
 /** Boot-time pull only when the remote changed and the local copy is clean. */
-export async function pullIfRemoteNewer({ projectId, name, hash }, { storage } = {}) {
+export async function pullIfRemoteNewer({ projectId, name, hash } = {}, { storage } = {}) {
   if (!configured(storage)) return { action: 'disabled' };
-  const provider = providerFrom(loadCredentials(storage));
+  const { state, backend, provider } = contextFor(storage);
   const id = projectId || remoteKey(name);
-  const { key, entry } = stateFor(id, name, hash, storage);
-  if (!entry) return { action: 'none' };
+  const baseline = backend.baselines?.[id] || null;
+  if (!baseline) return { action: 'none' };
   try {
-    const remote = await getRemote(provider, key);
-    if (!remote || remote.sha === entry.sha) return { action: 'none' };
-    if (entry.hash !== hash) return { action: 'local-dirty' };
-    const remoteHash = await hashBytes(remote.bytes);
-    setStatus('pulled');
-    return {
-      action: 'pull',
-      key,
-      remote: { bytes: remote.bytes, sha: remote.sha, hash: remoteHash },
-      conflict: false,
-    };
+    const remote = await getRemoteInfo(provider, baseline.remoteKey || id);
+    if (!remote || remote.sha === baseline.remoteSha) return { action: 'none' };
+    if (baseline.contentHash && hash !== baseline.contentHash) return { action: 'local-dirty' };
+    const plan = planProjectSync({
+      projectId: id,
+      local: { hash },
+      remote,
+      base: baselineInfo(baseline),
+      remoteKey: baseline.remoteKey || id,
+    });
+    if (plan.action === 'download') {
+      setStatus('pulled');
+      return {
+        action: 'pull',
+        key: baseline.remoteKey || id,
+        backendId: backend.id,
+        remote: { bytes: remote.bytes, sha: remote.sha, hash: remote.hash },
+        conflict: false,
+      };
+    }
+    if (plan.action === 'equal') {
+      saveRunAndBaseline(
+        storage,
+        state,
+        backend.id,
+        id,
+        baselineRecord(id, baseline.remoteKey || id, remote.sha, remote.hash, name, storage),
+        { action: 'none', error: null }
+      );
+    }
+    return { action: 'none' };
   } catch (error) {
     setStatus('error', describe(error));
     return { action: 'error' };
   }
-}
-
-export function markPulled(projectId, name, key, sha, hash, storage, phase = 'synced') {
-  const id = projectId || remoteKey(name);
-  remember(id, { key: key || id, sha, hash, name }, storage);
-  setStatus(phase);
-}
-
-/** The pulled bytes could not be applied; ask the user to sync again. */
-export function markSyncStale(message = '本地有未保存改动，请重新同步') {
-  setStatus('stale', message);
 }
 
 export function schedulePush(job, { storage } = {}) {
@@ -520,4 +761,13 @@ export function init() {
   return { enabled: Boolean(cred), configured: Boolean(cred) };
 }
 
-export { SYNC_ENABLED, SYNC_ERROR, SyncError, isSyncError };
+export {
+  SYNC_ENABLED,
+  SYNC_ERROR,
+  SyncError,
+  isSyncError,
+  conflictRemoteKey,
+  isConflictRemoteKey,
+  SYNC_V2_STATE_KEY,
+  SYNC_V2_SECRETS_KEY,
+};

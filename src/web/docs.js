@@ -54,6 +54,7 @@ export function createDoc(session, fields = {}) {
     recordUpdatedAt: fields.recordUpdatedAt ?? null,
     lastSavedAt: fields.lastSavedAt ?? 0,
     view: null,
+    reference: null,
   };
   state.docs.push(doc);
   return doc;
@@ -70,6 +71,16 @@ export function storeActiveView() {
  * and captures it); otherwise the stored view is restored.
  */
 export function activateDoc(doc, { fresh = false } = {}) {
+  const previous = activeDoc();
+  if (previous && previous !== doc) previous.reference = ui.reference;
+  if (previous === doc && fresh) {
+    const old = doc.reference || ui.reference;
+    if (old?.url) {
+      try { URL.revokeObjectURL(old.url); } catch { /* ignore */ }
+    }
+    doc.reference = null;
+    ui.reference = null;
+  }
   state.activeDocId = doc.id;
   state.session = doc.session;
   state.cw = doc.session.canvas_width();
@@ -90,9 +101,11 @@ export function activateDoc(doc, { fresh = false } = {}) {
     ui.swatch = 0;
     ui.selection = null;
     ui.onion = false;
+    ui.reference = null;
     // zoom/pan are set by fitView in the caller for a fresh document.
   } else {
     applyView(doc.view);
+    ui.reference = doc.reference || null;
   }
 }
 
@@ -101,8 +114,13 @@ export function removeDoc(doc) {
   const index = state.docs.indexOf(doc);
   if (index < 0) return null;
   state.docs.splice(index, 1);
+  if (doc.reference?.url) {
+    try { URL.revokeObjectURL(doc.reference.url); } catch { /* ignore */ }
+  }
+  doc.reference = null;
   if (state.activeDocId !== doc.id) return null;
   state.activeDocId = null;
+  ui.reference = null;
   return state.docs[Math.min(index, state.docs.length - 1)] || null;
 }
 

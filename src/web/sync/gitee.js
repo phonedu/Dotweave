@@ -166,5 +166,18 @@ export function createGiteeProvider({
     if (!res.ok) throw errorFor(res.status, '删除');
   }
 
-  return { list, get, put, remove, repo, dir: remoteDir };
+  async function probe() {
+    await list();
+    return { ok: true };
+  }
+
+  const capabilities = Object.freeze({
+    conditionalWrite: true,
+    list: true,
+    remove: true,
+    maxBytes,
+    provider: 'gitee',
+  });
+
+  return { list, get, put, remove, probe, capabilities, repo, dir: remoteDir };
 }

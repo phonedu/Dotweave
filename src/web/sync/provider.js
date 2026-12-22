@@ -11,6 +11,8 @@ export const SYNC_ERROR = Object.freeze({
   NOT_FOUND: 'not-found',
   NETWORK: 'network',
   REMOTE: 'remote',
+  INVALID: 'invalid',
+  STORAGE: 'storage',
 });
 
 export class SyncError extends Error {

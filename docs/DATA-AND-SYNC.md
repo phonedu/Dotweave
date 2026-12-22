@@ -13,7 +13,7 @@
 
 每个壳/浏览器各自拥有 IndexedDB 数据库 `pixeltool`：`projects`、`projectMeta`、`snapshots`、`themes`、`themeAssets`。`pixeltool` 是历史内部标识，为兼容本机旧数据保留，不影响产品显示名称。
 
-localStorage（每个壳/origin 各自一份）：`pixeltool:last`、`pixeltool:theme`、`pixeltool:themeCache`、`pixeltool:themeHcDeleted`、`pixeltool:sync:cred`、`pixeltool:sync:state`、`pixeltool:trace-ledger`、`lossAck:import-png` 等偏好与同步状态。浏览器清除站点数据，或桌面/Android 清除应用数据/卸载，会删除该壳的本机工程、快照、主题与同步凭据；先导出。卸载桌面/Android 不会删除之前保存到系统文件夹的 `.pxproj`。
+localStorage（每个壳/origin 各自一份）：`pixeltool:last`、`pixeltool:theme`、`pixeltool:themeCache`、`pixeltool:themeHcDeleted`、`pixeltool:sync:v2:state`（每后端基线与上次结果，不含令牌）、`pixeltool:sync:v2:secrets`（本机后端凭据）、`pixeltool:sync:device`、`pixeltool:trace-ledger`、`lossAck:import-png` 等偏好与同步状态；旧版 `pixeltool:sync:cred`/`pixeltool:sync:state` 首次读取时迁移一次。浏览器清除站点数据，或桌面/Android 清除应用数据/卸载，会删除该壳的本机工程、快照、主题与同步凭据；先导出。卸载桌面/Android 不会删除之前保存到系统文件夹的 `.pxproj`。
 
 ## 跨设备
 
@@ -32,7 +32,7 @@ Android/iPad 的文件选择器可能不返回无 MIME 的 `.pxproj`：导出名
 - 远端布局：`projects/<projectId>.pxproj`；`projectId` 存在 manifest 中，改名只改显示名/内容哈希，不改远端 key。
 - 推送：保存后约 3 秒自动推送当前工程；Gitee Contents API；单工程上限 2 MiB（超限只保存本机并提示）。
 - 拉取：启动时若远端更新且本地无未同步改动则自动拉取；其余由“立即同步”触发。拉取前若正在绘制/保存/有未保存改动会取消并提示，不用远端覆盖当前编辑。
-- 冲突：本地与远端都改过时，本地上传为“远端冲突副本”，当前载入远端版本，不静默覆盖。
+- 冲突：本地与远端都改过时，本地上传为按内容 hash 前 8 位确定命名的远端冲突副本（`<projectId>-conflict-<hash8>.pxproj`，不参与普通工程认领），当前载入远端版本，不静默覆盖。
 - 旧按名文件：旧版按工程名命名的远端文件首次同步按字节认领；内容不同则停在“云端已更新”，不新建、不静默覆盖。
 - 云端列表/导入：设置 → 刷新列表读取 `projects/`（key 与大小）；导入下载并作为新标签打开，沿用文件内 `projectId` 与名称；已打开/已在本机只激活。
 - 限制：只同步当前工程；关闭标签不后台同步；只在应用打开时运行；凭据与状态存当前壳/浏览器的 localStorage（无加密、壳间不共享），可清除/在 Gitee 撤销令牌。离线时不推送，恢复联网后下一次保存或立即同步补推。

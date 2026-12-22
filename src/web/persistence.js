@@ -950,7 +950,7 @@ export async function openFile(file) {
  * has a local record), activate it instead of duplicating/overwriting. On a
  * fresh import, seed the sync state so the next push is a no-op.
  */
-export async function importRemoteProject({ bytes, key, sha, hash }) {
+export async function importRemoteProject({ bytes, key, sha, hash, backendId }) {
   // Decode once: the Session built here is handed to `adoptSession` on the
   // fresh-import path (a legal 2 MiB file can decode to hundreds of MiB).
   let session;
@@ -1027,7 +1027,7 @@ export async function importRemoteProject({ bytes, key, sha, hash }) {
 
   // Seed the baseline before the save schedules a push; keeping the actual
   // remote key prevents a pre-v5 file from being replaced by a new one.
-  const seeded = markRemoteAdopted(doc.projectId, doc.name, key, sha, hash);
+  const seeded = markRemoteAdopted(doc.projectId, doc.name, key, sha, hash, undefined, backendId);
   if (!seeded) toast('同步基线未保存；下次推送可能新建云端文件');
   const ok = await autosave(true);
   return ok ? doc : null;

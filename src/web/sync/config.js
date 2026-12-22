@@ -19,3 +19,6 @@ export const SYNC_MAX_CONFLICT_COPIES = 3;
 
 export const SYNC_CRED_KEY = 'pixeltool:sync:cred';
 export const SYNC_STATE_KEY = 'pixeltool:sync:state';
+export const SYNC_V2_STATE_KEY = 'pixeltool:sync:v2:state';
+export const SYNC_V2_SECRETS_KEY = 'pixeltool:sync:v2:secrets';
+export const SYNC_STATE_VERSION = 2;

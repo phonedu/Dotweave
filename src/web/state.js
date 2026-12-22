@@ -22,7 +22,7 @@ export const DRAFT_MAX_BYTES = 1024 * 1024;
 export const DRAFT_KEY = 'pixeltool:draft';
 export const LAST_PROJECT_KEY = 'pixeltool:last';
 // Shown in the tab title so a stale cached build is obvious at a glance.
-export const BUILD = '20261222.2';
+export const BUILD = '20261222.4';
 export const DEBUG = new URLSearchParams(location.search).has('debug');
 
 export const ui = {
@@ -38,7 +38,7 @@ export const ui = {
   sampleCurrentLayer: false,
   symmetry: 'none', // none | vertical | horizontal | both (canvas centre)
   grid: true, // pixel grid at >=400%; display only
-  reference: null, // {image, url, name, opacity, visible}; session-only overlay
+  reference: null, // {image, url, name, opacity, visible}; per-project, session-only overlay
   fg: [0, 0, 0, 255],
   bg: [255, 255, 255, 255],
   activeColor: 'fg',

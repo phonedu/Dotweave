@@ -2813,11 +2813,13 @@ async function main() {
           /云端样本/.test(await page.locator("#doc-tab-list .doc-tab.active").textContent()),
           "imported tab name is wrong"
         );
-        const state = await page.evaluate(() =>
-          JSON.parse(localStorage.getItem("pixeltool:sync:state") || "{}")
-        );
-        assert(state[id] && state[id].key === "cloud-1", "import did not seed the sync state");
-        assert(state[id].sha === "s-cloud", "import did not record the remote sha");
+        const state = await page.evaluate((projectId) => {
+          const raw = JSON.parse(localStorage.getItem("pixeltool:sync:v2:state") || "{}");
+          const backend = raw.backends?.[raw.activeBackendId];
+          return backend?.baselines?.[projectId] || null;
+        }, id);
+        assert(state && state.remoteKey === "cloud-1", "import did not seed the sync state");
+        assert(state.remoteSha === "s-cloud", "import did not record the remote sha");
 
         // Importing the same remote again activates the open tab, no duplicate.
         const docCount = await page.evaluate(() => window.__pt.docs().length);
@@ -2840,6 +2842,8 @@ async function main() {
         await page.evaluate(() => {
           localStorage.removeItem("pixeltool:sync:cred");
           localStorage.removeItem("pixeltool:sync:state");
+          localStorage.removeItem("pixeltool:sync:v2:state");
+          localStorage.removeItem("pixeltool:sync:v2:secrets");
         });
       }
     });
@@ -6613,6 +6617,32 @@ async function main() {
         (await page.evaluate(() => window.__pt.ui.reference.opacity)) === 40,
         "reference opacity did not update"
       );
+      const refDocId = await page.evaluate(() => window.__pt.activeDocId());
+      const refProjectId = await page.evaluate(() => window.__pt.session().project_id());
+      await page.locator("#canvas-cancel").click();
+      await page.locator("#doc-new-tab").click();
+      await page.waitForFunction((id) => window.__pt.activeDocId() !== id && window.__pt.docs().length === 2, refDocId);
+      assert(
+        (await page.evaluate(() => window.__pt.ui.reference)) === null,
+        "reference image leaked into a new project"
+      );
+      await page.locator("#doc-tab-list .doc-tab-main").first().click();
+      await page.waitForFunction((id) => window.__pt.activeDocId() === id, refDocId);
+      const keptReference = await page.evaluate(() => ({
+        projectId: window.__pt.session().project_id(),
+        opacity: window.__pt.ui.reference?.opacity,
+        name: window.__pt.ui.reference?.name,
+      }));
+      assert(
+        keptReference.projectId === refProjectId
+          && keptReference.opacity === 40
+          && keptReference.name === "reference.png",
+        `reference image was not kept per project: ${JSON.stringify(keptReference)}`
+      );
+      await page.locator("#doc-tab-list .doc-tab").nth(1).locator(".doc-tab-close").click();
+      await page.waitForFunction((id) => window.__pt.activeDocId() === id && window.__pt.docs().length === 1, refDocId);
+      await openMore(page);
+      await page.locator("#btn-canvas").click();
       await page.locator("#reference-visible").uncheck();
       assert(
         !(await page.evaluate(() => window.__pt.ui.reference.visible)),
