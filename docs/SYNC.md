@@ -64,10 +64,11 @@
 
 ## 测试
 
-- `npm run test:sync` 运行 `scripts/sync-provider.test.mjs` 与 `scripts/sync-core.test.mjs`，覆盖：
+- `npm run test:sync` 运行 `scripts/sync-provider.test.mjs`、`scripts/sync-core.test.mjs` 与 `scripts/sync-matrix.test.mjs`，覆盖：
   - Gitee provider 请求/条件写/错误映射/大小上限/路径安全；
   - `core.js` 三态决策表、首次接触、冲突 hash key、冲突副本不认领、远端缺失/本地删除/脏文档守卫、后端规划；
   - v2 状态读写、旧单后端迁移（含畸形旧凭据与写入失败保留旧键）、后端切换保留基线、换 token 保留后端、移除后端回退；
-  - 切换后端同内容认领不重复上传、条件写冲突后的重读/基线推进、并发切换后端时基线写回原后端、`deferred`、云导入/拉取的 `backendId` 透传。
+  - 切换后端同内容认领不重复上传、条件写冲突后的重读/基线推进、并发切换后端时基线写回原后端、`deferred`、云导入/拉取的 `backendId` 透传；
+  - 测试矩阵（`scripts/sync-test-support.mjs` 提供内存 storage/provider、fake Gitee HTTP 与 fake WebDAV 条件服务器）：provider 能力契约（条件写/缺失/超限/断网/返回副本）、WebDAV `MKCOL`/`PUT`/`If-Match`/`If-None-Match`/ETag/`PROPFIND`、首同步只创建一次与预览、双设备拉取后编辑收敛、双设备冲突副本确定 key、陈旧 sha 条件写不推进基线、删除守卫不发远端删除、断网失败基线不变可重试、切换后端同内容认领并保留两边基线。
 - 测试全部使用内存 storage 与 fake `fetch`/fake provider，不触碰真实工程或真实令牌；`scripts/e2e.mjs` 只验证 Gitee 设置/云列表导入与状态衔接。
-- 新增 provider 时应先补 provider 契约测试，再复用 core/state 测试基座；涉及数据安全/协议变更时交付前做只读检查。
+- 新增 provider 时应先补 provider 契约测试，再复用 `sync-test-support.mjs` 的内存/fake HTTP/WebDAV 基座与矩阵测试；涉及数据安全/协议变更时交付前做只读检查。
