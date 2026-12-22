@@ -40,8 +40,8 @@ npm run release:verify
 
 - 症状：`release.yml` 调用的 reusable `build-macos` 在 GitHub 获取 `macos-15` runner 阶段超时，job 变为 `cancelled`，随后 `Checksums, notes and GitHub Release` 被跳过；Windows/Linux/Android 构建仍可成功。这是 runner 容量问题，不是 DMG 构建或签名失败。
 - 先运行 `gh workflow run macos-build.yml --ref main`，等待独立 `macOS build` workflow 成功并产出 `build-macos` artifact。
-- 若 tag 的 Release run 只有 macOS 失败、其他平台 job 已成功，可用 release job 的相同脚本手工补齐：把 `build-windows`、`build-linux`、`build-android`（来自 Release run）与 `build-macos`（来自独立 run）下载到临时 `dist/`，扁平化目录后依次运行 `node scripts/release-artifacts.mjs sums dist`、`node scripts/release-artifacts.mjs verify dist`、`node scripts/release-notes.mjs --out dist/RELEASE_NOTES.md`，再创建/更新 GitHub Release。
-- 上传大资产遇到连接重置时重试 `gh release upload`；优先创建 draft、逐个上传并核对全部资产（含 `RELEASE_NOTES.md` 与 `SHA256SUMS`）后再执行 `gh release edit --draft=false --title ... --notes-file ...`，避免发布半成品。
+- 若 tag 的 Release run 只有 macOS 失败、其他平台 job 已成功，可用 release job 的相同脚本手工补齐：把 `build-windows`、`build-linux`、`build-android`（来自 Release run）与 `build-macos`（来自独立 run）下载到临时 `dist/`，扁平化目录后依次运行 `node scripts/release-artifacts.mjs aliases dist`、`node scripts/release-artifacts.mjs sums dist`、`node scripts/release-artifacts.mjs verify dist`、`node scripts/release-notes.mjs --out dist/RELEASE_NOTES.md`，再创建/更新 GitHub Release。
+- 上传大资产遇到连接重置时重试 `gh release upload --clobber`；优先创建 draft、逐个上传并核对全部资产（含稳定别名、带版本文件、`RELEASE_NOTES.md` 与 `SHA256SUMS`）后再执行 `gh release edit --draft=false --title ... --notes-file ...`，避免发布半成品；上传失败时 draft 保留可重跑。
 
 ## 发布前检查单
 
@@ -76,4 +76,4 @@ npm run release:verify
 - 回滚发布：部署上一构建并递增 `CACHE`；跨 schema 回滚可能被旧构建拒绝新文件。
 - 桌面壳与安装包：Tauri v2 `pixel-desktop` 加载现有 Web 与 WASM core；Windows 出未签名 NSIS 安装包（currentUser，内嵌 WebView2 bootstrapper），Linux x64 出 `.deb` 与 `.AppImage`（需 WebKitGTK 4.1/GTK3，AppImage 需 `chmod +x`），Android 出 arm64 自签 APK（keystore/口令只放仓外与 CI secrets，不上架、无自动更新），macOS 11+ 出 Apple Silicon ad-hoc 未公证 DMG；未做 Windows/Linux 代码签名、Developer ID/公证/应用商店、自动更新、文件关联/托盘/多窗口与 iOS 安装包，macOS 不支持 Intel/universal。
 - Android 签名：本地设置 `ANDROID_KEYSTORE_PATH`、`ANDROID_KEY_PASSWORD`、`ANDROID_KEY_ALIAS`（或 `gen/android/keystore.properties`，已 gitignore）；CI 使用 secrets `ANDROID_KEY_BASE64`、`ANDROID_KEY_PASSWORD`（secret 解码到 `$RUNNER_TEMP`）。丢失 keystore 将无法覆盖升级已安装应用。
-- 发布流水线：`.github/workflows/release.yml` 在 `v*` tag 构建 Windows/Linux/Android 产物，`release-artifacts.mjs` 生成/校验 `SHA256SUMS`，`release-notes.mjs` 校验并输出 `docs/release-notes/v<version>.md`（固定三段：变更 / 安装 / 已知限制），随后用 `gh release create/upload` 发布。
+- 发布流水线：`.github/workflows/release.yml` 在 `v*` tag 构建 Windows/Linux/Android 产物；`release-artifacts.mjs aliases` 为带版本产物生成稳定别名（`Dotweave-windows-x64-setup.exe`、`Dotweave-macos-arm64.dmg`、`Dotweave-linux-x64.deb`、`Dotweave-linux-x64.AppImage`、`Dotweave-android-arm64.apk`，供 `releases/latest/download/<name>` 固定直链使用），并生成/校验包含别名与带版本文件的 `SHA256SUMS`；`release-notes.mjs` 校验并输出 `docs/release-notes/v<version>.md`（固定三段：变更 / 安装 / 已知限制），随后先用 `gh release create --draft`/`gh release upload --clobber` 建草稿并重试上传，核对 `dist/` 与 GitHub 资产清单及 SHA256SUMS 全部一致后再 `gh release edit --draft=false` 公开；上传失败保留草稿可重跑。

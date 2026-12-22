@@ -95,6 +95,17 @@ const releaseArtifactsSource = read("scripts/release-artifacts.mjs");
 if (!releaseArtifactsSource.includes("dmg")) {
   errors.push("release-artifacts.mjs must collect .dmg artifacts");
 }
+for (const suffix of [
+  "-windows-x64-setup.exe",
+  "-macos-arm64.dmg",
+  "-linux-x64.deb",
+  "-linux-x64.AppImage",
+  "-android-arm64.apk",
+]) {
+  if (!releaseArtifactsSource.includes(suffix)) {
+    errors.push(`release-artifacts.mjs must define stable alias suffix ${suffix}`);
+  }
+}
 const releaseNotesSource = read("scripts/release-notes.mjs");
 for (const [needle, why] of [
   ["Gatekeeper", "macOS Gatekeeper guidance"],
@@ -134,10 +145,16 @@ if (!existsSync(path.join(root, workflowPath))) {
     ["apksigner", "APK signature verification"],
     ["needs: [verify, build-windows, build-linux, build-android, build-macos]", "release needs all gates"],
     ["Flatten artifact layout", "artifact flatten step"],
+    ["node scripts/release-artifacts.mjs aliases dist", "stable alias generation step"],
     ["node scripts/release-artifacts.mjs sums dist", "SHA256SUMS generation"],
     ["node scripts/release-artifacts.mjs verify dist", "SHA256SUMS verification"],
     ["node scripts/release-notes.mjs --out dist/RELEASE_NOTES.md", "release notes generation"],
     ["gh release create", "GitHub release creation"],
+    ["gh release create \"$tag\" --draft", "draft-first GitHub release creation"],
+    ["Upload and verify release assets", "asset upload/verification step"],
+    ["--clobber", "retryable asset upload"],
+    ["diff -u", "release asset list comparison"],
+    ["--draft=false", "publish only after asset verification"],
     ["libwebkit2gtk-4.1-dev", "Linux build dependencies"],
     ["npm ci", "npm dependency install"],
   ];

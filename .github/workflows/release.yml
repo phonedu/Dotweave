@@ -248,6 +248,9 @@ jobs:
           find dist -mindepth 2 -type f -exec mv -t dist {} +
           find dist -mindepth 1 -type d -empty -delete
 
+      - name: Generate stable alias artifacts
+        run: node scripts/release-artifacts.mjs aliases dist
+
       - name: Generate SHA256SUMS
         run: node scripts/release-artifacts.mjs sums dist
 
@@ -263,15 +266,62 @@ jobs:
           path: dist/*
           if-no-files-found: error
 
-      - name: Create or update GitHub Release
+      - name: Create or update draft GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="${GITHUB_REF_NAME}"
           title="$(node -p "require('./src/crates/pixel-desktop/tauri.conf.json').productName") $tag"
           if gh release view "$tag" >/dev/null 2>&1; then
-            gh release upload "$tag" dist/* --clobber
             gh release edit "$tag" --title "$title" --notes-file dist/RELEASE_NOTES.md
+            echo "reusing existing release $tag (draft or published)"
           else
-            gh release create "$tag" dist/* --title "$title" --notes-file dist/RELEASE_NOTES.md --verify-tag
+            gh release create "$tag" --draft --title "$title" --notes-file dist/RELEASE_NOTES.md --verify-tag
+            echo "created draft release $tag"
+          fi
+
+      - name: Upload and verify release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          for file in dist/*; do
+            name="$(basename "$file")"
+            uploaded=0
+            for attempt in 1 2 3 4; do
+              if gh release upload "$tag" "$file" --clobber; then
+                uploaded=1
+                break
+              fi
+              echo "upload of $name failed (attempt $attempt); retrying" >&2
+              sleep $((attempt * 5))
+            done
+            if [ "$uploaded" -ne 1 ]; then
+              echo "failed to upload $name; leaving draft release $tag in place" >&2
+              exit 1
+            fi
+          done
+          expected="$(mktemp)"
+          actual="$(mktemp)"
+          (cd dist && ls -1 | LC_ALL=C sort) > "$expected"
+          gh release view "$tag" --json assets --jq '.assets[].name' | LC_ALL=C sort > "$actual"
+          echo "expected assets:"; cat "$expected"
+          echo "assets on GitHub:"; cat "$actual"
+          if ! diff -u "$expected" "$actual"; then
+            echo "release assets on GitHub do not match dist/; refusing to publish $tag" >&2
+            exit 1
+          fi
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          title="$(node -p "require('./src/crates/pixel-desktop/tauri.conf.json').productName") $tag"
+          if [ "$(gh release view "$tag" --json isDraft --jq '.isDraft')" = "true" ]; then
+            gh release edit "$tag" --draft=false --title "$title" --notes-file dist/RELEASE_NOTES.md
+            echo "published release $tag"
+          else
+            gh release edit "$tag" --title "$title" --notes-file dist/RELEASE_NOTES.md
+            echo "release $tag was already published; refreshed title/notes"
           fi

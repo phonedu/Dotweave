@@ -3,6 +3,7 @@
 //
 // Usage:
 //   node scripts/release-artifacts.mjs collect [--out dist]
+//   node scripts/release-artifacts.mjs aliases <dir>
 //   node scripts/release-artifacts.mjs sums <dir>
 //   node scripts/release-artifacts.mjs verify <dir>
 import { createHash } from "node:crypto";
@@ -12,6 +13,17 @@ import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const artifactPattern = /\.(exe|deb|AppImage|apk|dmg)$/;
+const conf = JSON.parse(readFileSync(path.join(root, "src", "crates", "pixel-desktop", "tauri.conf.json"), "utf8"));
+const product = String(conf.productName || "Dotweave");
+// Versioned build outputs keep their exact names for old links and checksums;
+// these stable aliases make releases/latest/download/<name> a fixed URL.
+const stableAliases = [
+  { suffix: "_x64-setup.exe", alias: `${product}-windows-x64-setup.exe` },
+  { suffix: "_aarch64.dmg", alias: `${product}-macos-arm64.dmg` },
+  { suffix: "_amd64.deb", alias: `${product}-linux-x64.deb` },
+  { suffix: "_amd64.AppImage", alias: `${product}-linux-x64.AppImage` },
+  { suffix: "_arm64.apk", alias: `${product}-android-arm64.apk` },
+];
 
 function walk(dir, out = []) {
   if (!existsSync(dir)) return out;
@@ -41,6 +53,30 @@ function hashFile(file) {
   const hash = createHash("sha256");
   hash.update(readFileSync(file));
   return hash.digest("hex");
+}
+
+function stableAlias(name) {
+  if (!name.startsWith(`${product}_`)) return null;
+  for (const { suffix, alias } of stableAliases) {
+    if (name.endsWith(suffix) && name.length > product.length + 1 + suffix.length) return alias;
+  }
+  return null;
+}
+
+function writeAliases(dir) {
+  const names = flatArtifacts(dir);
+  let wrote = 0;
+  for (const name of names) {
+    const alias = stableAlias(name);
+    if (!alias || alias === name) continue;
+    const source = path.join(dir, name);
+    const target = path.join(dir, alias);
+    if (existsSync(target) && hashFile(target) === hashFile(source)) continue;
+    copyFileSync(source, target);
+    wrote += 1;
+  }
+  console.log(`release-artifacts: ${wrote ? `wrote ${wrote} stable alias(es)` : "stable aliases already up to date"}`);
+  return wrote;
 }
 
 function writeSums(dir) {
@@ -137,7 +173,19 @@ if (command === "collect") {
     if (!statSync(file).isFile()) continue;
     copyFileSync(file, path.join(out, name));
   }
+  writeAliases(out);
   writeSums(out);
+} else if (command === "aliases") {
+  const dir = path.resolve(root, args[1] ?? "dist");
+  if (!existsSync(dir)) {
+    console.error(`release-artifacts: directory not found: ${dir}`);
+    process.exit(1);
+  }
+  if (!flatArtifacts(dir).length) {
+    console.error(`release-artifacts: no flat artifacts found in ${dir}`);
+    process.exit(1);
+  }
+  writeAliases(dir);
 } else if (command === "sums") {
   const dir = path.resolve(root, args[1] ?? "dist");
   writeSums(dir);
@@ -145,6 +193,6 @@ if (command === "collect") {
   const dir = path.resolve(root, args[1] ?? "dist");
   verifySums(dir);
 } else {
-  console.error("Usage: release-artifacts.mjs collect [--out dist] | sums <dir> | verify <dir>");
+  console.error("Usage: release-artifacts.mjs collect [--out dist] | aliases <dir> | sums <dir> | verify <dir>");
   process.exit(1);
 }
