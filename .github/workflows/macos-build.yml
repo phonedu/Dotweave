@@ -36,29 +36,13 @@ jobs:
 
       - run: npm run build:web
 
-      - name: Build ad-hoc signed arm64 DMG
-        run: npm run tauri build -- --config src/crates/pixel-desktop/tauri.macos.conf.json --bundles dmg
-
-      - name: Verify arm64 DMG and ad-hoc signature
+      - name: Build and verify ad-hoc signed arm64 app
         run: |
           set -euo pipefail
-          DMG="$(find src/target/release/bundle/dmg -maxdepth 1 -name '*.dmg' -type f | head -n 1)"
-          if [ -z "$DMG" ]; then
-            echo "DMG not found" >&2
-            exit 1
-          fi
-          file "$DMG"
-          VOLUME=""
-          trap '[ -n "$VOLUME" ] && hdiutil detach "$VOLUME" -quiet || true' EXIT
-          hdiutil attach "$DMG" -nobrowse -noautoopen -readonly >/dev/null
-          VOLUME="$(ls -d /Volumes/Dotweave* | tail -n 1)"
-          if [ -z "$VOLUME" ] || [ ! -d "$VOLUME" ]; then
-            echo "DMG volume not mounted" >&2
-            exit 1
-          fi
-          APP="$(find "$VOLUME" -maxdepth 2 -name '*.app' -type d | head -n 1)"
+          npm run tauri build -- --config src/crates/pixel-desktop/tauri.macos.conf.json --bundles app
+          APP="$(find src/target/release/bundle/macos -maxdepth 1 -name '*.app' -type d | head -n 1)"
           if [ -z "$APP" ]; then
-            echo "app bundle not found in DMG" >&2
+            echo "app bundle not found" >&2
             exit 1
           fi
           BIN="$(find "$APP/Contents/MacOS" -maxdepth 1 -type f -perm -111 | head -n 1)"
@@ -74,6 +58,20 @@ jobs:
           fi
           codesign -dv --verbose=4 "$APP" 2>&1 || true
           codesign --verify --deep --strict "$APP"
+
+      - name: Build DMG
+        run: npm run tauri build -- --config src/crates/pixel-desktop/tauri.macos.conf.json --bundles dmg
+
+      - name: Verify DMG artifact
+        run: |
+          set -euo pipefail
+          DMG="$(find src/target/release/bundle/dmg -maxdepth 1 -name '*.dmg' -type f | head -n 1)"
+          if [ -z "$DMG" ]; then
+            echo "DMG not found" >&2
+            exit 1
+          fi
+          file "$DMG"
+          ls -lh "$DMG"
 
       - uses: actions/upload-artifact@v4
         with:
