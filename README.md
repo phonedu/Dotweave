@@ -64,7 +64,7 @@
 | Web/PWA | 自托管静态站点 | 见下方「开发与贡献」；离线需要 HTTPS 或 localhost |
 
 - **Windows / Linux / Android**：在 Releases 里按平台下载即可；Android 需要允许安装未知来源应用。
-- **macOS**：仅支持 Apple Silicon（M 系列，macOS 11+），不提供 Intel/x86_64 或 universal 包。下载 `Dotweave_*_aarch64.dmg` 后拖入 Applications；应用为 ad-hoc 签名、未做 Apple 公证，首次打开若被 Gatekeeper 拦截：macOS 15+ 在「系统设置 → 隐私与安全性」点「仍要打开」；旧版可右键应用选「打开」；仍被拦时可在终端执行 `xattr -dr com.apple.quarantine /Applications/Dotweave.app`（每用户通常一次，更新后可能再次提示）。不提供应用商店包与自动更新；上传 itch.io 时使用同一 DMG 并附同样说明。
+- **macOS**：仅支持 Apple Silicon（M 系列，macOS 11+），不提供 Intel/x86_64 或 universal 包。下载 `Dotweave_*_aarch64.dmg` 后拖入 Applications；应用为 ad-hoc 签名、未做 Apple 公证，首次打开若被 Gatekeeper 拦截：macOS 15+ 在「系统设置 → 隐私与安全性」点「仍要打开」；旧版可右键应用选「打开」；仍被拦时可在终端执行 `xattr -dr com.apple.quarantine /Applications/Dotweave.app`（每用户通常一次，更新后可能再次提示）。不提供应用商店包与自动更新；itch.io 页面使用同一 DMG，并注明仅 Apple Silicon、ad-hoc 未公证与上述 Gatekeeper 放行步骤。
 - **iPad / iPhone**：使用 Web/PWA（需要自托管静态站点）。
 - 桌面壳与 Android 壳不注册 Service Worker，前端资源随安装包内置，天然可离线；安装包签名与已知限制见 [docs/LIMITS.md](docs/LIMITS.md)。
 - 第一次使用可以看 [上手指南](docs/USER-GUIDE.md)；数据位置、备份与跨设备见 [数据与同步](docs/DATA-AND-SYNC.md)。
