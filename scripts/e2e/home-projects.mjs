@@ -1,0 +1,364 @@
+import { readFileSync, existsSync, writeFileSync, rmSync } from "node:fs";
+import { deflateRawSync, deflateSync } from "node:zlib";
+import os from "node:os";
+import path from "node:path";
+import * as harness from "./harness.mjs";
+
+const {
+ROOT, WEB, DB_VERSION, MIME, serve, assert, passed, runStep, waitSession, PNG_CRC_TABLE, pngCrc32, makeTestPng, ASEPRITE_FIXTURES, asepriteFixture, openMore, openSettingsImport, newCanvas, drawStroke, saveNow, waitToast, frameIds, layerInfo, assertGroupBlock, frameDurations, setNumberField, samplePixel, pointForPixel, pngPixel, dragPixels, openPlaybackSettings, openTool, selectToolMode, clickCanvasPixel, rgbaAt, exportedPngBytes, setForegroundHex, readEditorDb, CRC_TABLE, crc32, buildZip, pngChunk, rgbaPng, readStoredZip, pngWithDeclaredSize, jpegWithDeclaredSize, webpWithDeclaredSize, hostileProject, importEvil,
+} = harness;
+
+export async function run(ctx) {
+  const { page, browser, context, base, repoMock, externalRequests, pageErrors } = ctx;
+
+    await runStep("header is one 48px row with Home and inline tab rename", async () => {
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await newCanvas(page, 16, 16, "header");
+      const desktop = await page.evaluate(() => {
+        const bar = document.querySelector("#topbar").getBoundingClientRect();
+        const home = document.querySelector("#btn-home").getBoundingClientRect();
+        const tabs = document.querySelector("#doc-tabs").getBoundingClientRect();
+        return {
+          height: bar.height,
+          stageTop: parseFloat(getComputedStyle(document.querySelector("#stage")).top),
+          home: { w: home.width, h: home.height },
+          tabsInside: tabs.top >= bar.top && tabs.bottom <= bar.bottom,
+          saveState: getComputedStyle(document.querySelector("#topbar-save-state")).display,
+          palette: getComputedStyle(document.querySelector("#btn-palette-top")).display,
+        };
+      });
+      assert(desktop.height === 48, `header height is ${desktop.height}`);
+      assert(desktop.stageTop === 48, `stage starts at ${desktop.stageTop}`);
+      assert(desktop.home.w >= 32 && desktop.tabsInside, "Home or tabs are not in the header row");
+      assert(desktop.saveState !== "none" && desktop.palette !== "none", "header status controls missing");
+
+      await page.locator("#btn-home").click();
+      await page.waitForFunction(() => !document.querySelector("#projects-dialog").hidden);
+      assert(await page.locator("#projects-dialog").isVisible(), "Home button did not open the project library");
+      const modalFocus = await page.evaluate(() => ({
+        appInert: document.querySelector("#app").inert,
+        inside: document.querySelector("#projects-dialog").contains(document.activeElement),
+      }));
+      assert(modalFocus.appInert && modalFocus.inside, "Home did not take focus or inert the editor");
+      for (let i = 0; i < 20; i += 1) await page.keyboard.press("Tab");
+      assert(await page.evaluate(() => document.querySelector("#projects-dialog").contains(document.activeElement)),
+        "Tab escaped the Home dialog");
+      await page.evaluate(() => document.querySelector("#projects-cancel").click());
+      await page.waitForFunction(() => document.querySelector("#projects-dialog").hidden);
+      assert(!(await page.evaluate(() => document.querySelector("#app").inert)), "editor stayed inert after Home closed");
+
+      const active = page.locator(".doc-tab.active .doc-tab-main");
+      await active.dblclick();
+      await page.locator(".doc-tab-input").fill("角色行走");
+      await page.keyboard.press("Enter");
+      await page.waitForTimeout(120);
+      assert((await page.locator(".doc-tab.active .name").textContent()) === "角色行走",
+        "inline tab rename did not stick");
+
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.waitForTimeout(200);
+      const phone = await page.evaluate(() => {
+        const bar = document.querySelector("#topbar").getBoundingClientRect();
+        const home = document.querySelector("#btn-home").getBoundingClientRect();
+        const tabs = document.querySelector("#doc-tabs").getBoundingClientRect();
+        return {
+          height: bar.height,
+          home: home.height,
+          tabsInside: tabs.top >= bar.top && tabs.bottom <= bar.bottom,
+          saveState: getComputedStyle(document.querySelector("#topbar-save-state")).display,
+          save: getComputedStyle(document.querySelector("#btn-save")).display,
+        };
+      });
+      assert(phone.height === 48 && phone.home >= 40, "phone header is not a 48px row");
+      assert(phone.tabsInside, "phone tabs fall outside the header row");
+      assert(phone.saveState === "none" && phone.save === "none", "phone header keeps desktop-only controls");
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await page.waitForTimeout(120);
+    });
+    await runStep("project gallery renders saved thumbnails", async () => {
+      await newCanvas(page, 16, 16, "thumb");
+      await page.locator('[data-tool="pencil"]').click();
+      await clickCanvasPixel(page, 4, 4);
+      await saveNow(page);
+      await page.locator("#btn-home").click();
+      await page.waitForFunction(() => !document.querySelector("#projects-dialog").hidden);
+      await page.waitForFunction(() => document.querySelector(".project-thumb img"));
+      const thumb = await page.evaluate(() => {
+        const img = document.querySelector(".project-thumb img");
+        return { src: img?.src.slice(0, 22), width: img?.getBoundingClientRect().width || 0 };
+      });
+      assert(thumb.src.startsWith("data:image/png"), `thumbnail src is ${thumb.src}`);
+      assert(thumb.width > 0, "thumbnail has no rendered width");
+      await page.evaluate(() => document.querySelector("#projects-cancel").click());
+      await page.waitForFunction(() => document.querySelector("#projects-dialog").hidden);
+    });
+    await runStep("importing a .pxproj twice creates independent identities", async () => {
+      await newCanvas(page, 16, 16, "identity-export");
+      await page.locator('[data-tool="pencil"]').click();
+      await clickCanvasPixel(page, 2, 2);
+      await saveNow(page);
+      const sourceId = await page.evaluate(() => window.__pt.session().project_id());
+      assert(sourceId, "saved document has no project id");
+      const bytes = await page.evaluate(() => Array.from(window.__pt.session().to_bytes()));
+      const file = path.join(os.tmpdir(), `px-identity-${process.pid}.pxproj`);
+      writeFileSync(file, Buffer.from(bytes));
+
+      const fresh = await browser.newContext({ acceptDownloads: true, serviceWorkers: "block" });
+      try {
+        const imported = await fresh.newPage();
+        imported.on("pageerror", (error) => pageErrors.push(`import: ${String(error)}`));
+        await imported.goto(`${base}/?debug=1`);
+        await waitSession(imported);
+        await imported.locator("#btn-home").click();
+        await imported.waitForSelector("#projects-dialog:not([hidden])");
+        await imported.evaluate(() => window.__openSettings("storage"));
+        await imported.locator("#settings-import").click();
+        await imported.setInputFiles("#file-input", file);
+        await imported.waitForFunction(
+          (expected) => window.__pt.session().project_id() !== expected,
+          sourceId,
+          { timeout: 10000 }
+        );
+        const firstId = await imported.evaluate(() => window.__pt.session().project_id());
+        assert(firstId && firstId !== sourceId, "file import reused the source identity");
+
+        await imported.locator("#file-input").setInputFiles(file);
+        await imported.waitForFunction(
+          (expected) => window.__pt.session().project_id() !== expected,
+          firstId,
+          { timeout: 10000 }
+        );
+        const secondId = await imported.evaluate(() => window.__pt.session().project_id());
+        assert(secondId !== firstId, "second import reused the first import's identity");
+
+        await imported.locator("#btn-home").click();
+        await imported.waitForSelector("#projects-dialog:not([hidden])");
+        assert(
+          (await imported.locator(".project-card").count()) >= 2,
+          "imports did not produce two local records"
+        );
+      } finally {
+        await fresh.close();
+        rmSync(file, { force: true });
+      }
+      assert(
+        (await page.evaluate(() => window.__pt.session().project_id())) === sourceId,
+        "source document identity changed"
+      );
+    });
+    await runStep("project gallery lists, continues and creates projects", async () => {
+      await newCanvas(page, 16, 16, "gallery");
+      await page.locator('[data-tool="pencil"]').click();
+      await clickCanvasPixel(page, 2, 2);
+      await saveNow(page);
+
+      await page.locator("#btn-home").click();
+      await page.waitForSelector("#projects-dialog:not([hidden])");
+      assert(
+        /工程库/.test(await page.locator("#projects-title").textContent()),
+        "gallery title missing"
+      );
+      assert((await page.locator(".project-card").count()) >= 1, "gallery has no project cards");
+      assert(!(await page.locator("#projects-continue").isHidden()), "continue button is hidden");
+      const heroLayout = await page.evaluate(() => {
+        const hero = document.querySelector("#home-hero").getBoundingClientRect();
+        const name = document.querySelector("#home-hero-name").getBoundingClientRect();
+        const button = document.querySelector("#projects-continue").getBoundingClientRect();
+        const row = document.querySelector(".home-hero-title-row");
+        return {
+          height: hero.height,
+          buttonRightOfName: button.left >= name.right - 1,
+          sameRow: Math.abs((button.top + button.bottom) / 2 - (name.top + name.bottom) / 2) <= 12,
+          fits: row.scrollWidth <= row.clientWidth + 1,
+        };
+      });
+      assert(heroLayout.height <= 132, `home hero is ${heroLayout.height}px, expected compact <=132px`);
+      assert(heroLayout.buttonRightOfName && heroLayout.sameRow,
+        `continue button is not beside the project name: ${JSON.stringify(heroLayout)}`);
+      assert(heroLayout.fits, `home hero title row overflows: ${JSON.stringify(heroLayout)}`);
+
+      await page.locator("#projects-continue").click();
+      await waitSession(page);
+      assert(await page.locator("#projects-dialog").isHidden(), "gallery did not close");
+
+      await page.locator("#btn-home").click();
+      await page.waitForSelector("#projects-dialog:not([hidden])");
+      await page.locator("#projects-new").click();
+      await page.locator("#new-width").fill("20");
+      await page.locator("#new-height").fill("20");
+      await page.locator("#new-create").click();
+      await page.waitForFunction(() => window.__pt.session().canvas_width() === 20);
+      assert(await page.locator("#projects-dialog").isHidden(), "new did not close the gallery");
+
+      await saveNow(page);
+      await page.locator("#btn-home").click();
+      await page.waitForSelector("#projects-dialog:not([hidden])");
+      await page.locator(".project-card").first().click();
+      await waitSession(page);
+      assert(await page.locator("#projects-dialog").isHidden(), "card did not close the gallery");
+
+      // Phone: the gallery sheet stays on screen.
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.waitForTimeout(150);
+      await page.locator("#btn-home").click();
+      await page.waitForSelector("#projects-dialog:not([hidden])");
+      const fit = await page.evaluate(() => {
+        const sheet = document.querySelector("#projects-dialog .gallery").getBoundingClientRect();
+        return { left: sheet.left, right: sheet.right, width: window.innerWidth };
+      });
+      assert(fit.left >= 0 && fit.right <= fit.width + 1, "gallery overflows a phone");
+      await page.evaluate(() => document.querySelector("#projects-cancel").click());
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await page.waitForTimeout(120);
+    });
+    await runStep("cloud list imports a remote project and aligns sync state", async () => {
+      // Build the remote project in a fresh context so its id is not local here.
+      const source = await browser.newContext({ acceptDownloads: true, serviceWorkers: "block" });
+      let bytes;
+      let id;
+      const remoteName = "云端样本";
+      try {
+        const src = await source.newPage();
+        src.on("pageerror", (error) => pageErrors.push(`cloud-src: ${String(error)}`));
+        await src.goto(`${base}/?debug=1`);
+        await waitSession(src);
+        await newCanvas(src, 16, 16, "cloud-source");
+        await src.locator("#doc-name").fill(remoteName);
+        await src.locator("#doc-name").evaluate((el) =>
+          el.dispatchEvent(new Event("change", { bubbles: true }))
+        );
+        await src.locator('[data-tool="pencil"]').click();
+        await clickCanvasPixel(src, 3, 4);
+        await saveNow(src);
+        id = await src.evaluate(() => window.__pt.session().project_id());
+        assert(id, "source project has no id");
+        bytes = await src.evaluate(() => Array.from(window.__pt.session().to_bytes()));
+      } finally {
+        await source.close();
+      }
+
+      const base64 = Buffer.from(bytes).toString("base64");
+      const requests = [];
+      const routePattern = "**/api/v5/repos/owner/repo/contents/projects**";
+      await page.route(routePattern, async (route) => {
+        const request = route.request();
+        const url = request.url();
+        const method = request.method();
+        requests.push({ url, method });
+        if (method === "GET" && url.endsWith("/contents/projects")) {
+          await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify([
+              { type: "file", name: "cloud-1.pxproj", sha: "s-cloud", size: bytes.length },
+            ]),
+          });
+          return;
+        }
+        if (method === "GET" && url.endsWith("/cloud-1.pxproj")) {
+          await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({ content: base64, sha: "s-cloud", size: bytes.length }),
+          });
+          return;
+        }
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({ sha: "s-cloud" }),
+        });
+      });
+
+      try {
+        await page.evaluate(() => window.__openSettings("sync"));
+        await page.waitForSelector("#settings-dialog:not([hidden])");
+        await page.locator("#cloud-refresh").click();
+        assert(
+          /未配置/.test(await page.locator("#cloud-list").textContent()),
+          "unconfigured cloud list should say so"
+        );
+        await page.locator("#sync-repo").fill("owner/repo");
+        await page.locator("#sync-token").fill("token");
+        await page.locator("#sync-save").click();
+        await page.locator("#cloud-refresh").click();
+        await page.waitForSelector(".cloud-row");
+        assert(
+          /cloud-1/.test(await page.locator(".cloud-row .cloud-key").textContent()),
+          "cloud list did not show the remote key"
+        );
+
+        const writesBefore = requests.filter((r) => r.method !== "GET").length;
+        await page.locator(".cloud-row button").click();
+        await page.waitForFunction(
+          (expected) => window.__pt.session().project_id() === expected,
+          id,
+          { timeout: 15000 }
+        );
+        assert(
+          (await page.evaluate(() => window.__pt.session().document_name())) === remoteName,
+          "imported document name is wrong"
+        );
+        assert(
+          /云端样本/.test(await page.locator("#doc-tab-list .doc-tab.active").textContent()),
+          "imported tab name is wrong"
+        );
+        const state = await page.evaluate((projectId) => {
+          const raw = JSON.parse(localStorage.getItem("pixeltool:sync:v2:state") || "{}");
+          const backend = raw.backends?.[raw.activeBackendId];
+          return backend?.baselines?.[projectId] || null;
+        }, id);
+        assert(state && state.remoteKey === "cloud-1", "import did not seed the sync state");
+        assert(state.remoteSha === "s-cloud", "import did not record the remote sha");
+
+        // Importing the same remote again activates the open tab, no duplicate.
+        const docCount = await page.evaluate(() => window.__pt.docs().length);
+        await page.evaluate(() => window.__openSettings("sync"));
+        await page.waitForSelector("#settings-dialog:not([hidden])");
+        await page.locator("#cloud-refresh").click();
+        await page.waitForSelector(".cloud-row");
+        await page.locator(".cloud-row button").click();
+        await waitToast(page, "已打开");
+        assert(
+          (await page.evaluate(() => window.__pt.docs().length)) === docCount,
+          "duplicate import added a tab"
+        );
+
+        await page.waitForTimeout(3600);
+        const writesAfter = requests.filter((r) => r.method !== "GET").length;
+        assert(writesAfter === writesBefore, "import immediately pushed the same bytes back");
+      } finally {
+        await page.unroute(routePattern);
+        await page.evaluate(() => {
+          localStorage.removeItem("pixeltool:sync:cred");
+          localStorage.removeItem("pixeltool:sync:state");
+          localStorage.removeItem("pixeltool:sync:v2:state");
+          localStorage.removeItem("pixeltool:sync:v2:secrets");
+        });
+      }
+    });
+    await runStep("corrupt PNG import is rejected without breaking the editor", async () => {
+      // Skip the import loss dialog for this check.
+      await page.evaluate(() => localStorage.setItem("lossAck:import-png", "1"));
+      await openSettingsImport(page);
+      await page.setInputFiles("#file-input", {
+        name: "broken.png",
+        mimeType: "image/png",
+        buffer: Buffer.from("not a png at all"),
+      });
+      await page.waitForFunction(
+        () => /无法导入 PNG/.test(document.querySelector("#toast").textContent),
+        undefined,
+        { timeout: 10000 }
+      );
+
+      const before = await page.evaluate(() => window.__pt.session().content_hash());
+      const box = await page.locator("#view").boundingBox();
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(box.x + box.width / 2 + 10, box.y + box.height / 2 + 10, { steps: 3 });
+      await page.mouse.up();
+      const after = await page.evaluate(() => window.__pt.session().content_hash());
+      assert(after !== before, "app stopped accepting edits after a rejected PNG");
+    });
+}

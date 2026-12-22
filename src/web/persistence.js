@@ -58,6 +58,16 @@ import {
 } from './aseprite-persistence.js';
 import { PREF_KEYS, getJSON, getString, setJSON, setString } from './prefs.js';
 import {
+  EXPORT_FORMATS,
+  EXPORT_PRESETS,
+  EXPORT_RANGES,
+  exportFileNames,
+  exportFrameIndices,
+  exportTraceError,
+  safeBaseName,
+  spriteSheetSize,
+} from './export-policy.js';
+import {
   appendTraceEntry,
   authorMetadata,
   buildWatermarkOverlay,
@@ -1683,8 +1693,6 @@ export async function exportProject() {
 }
 
 const EXPORT_PREFS_KEY = PREF_KEYS.exportPrefs;
-const EXPORT_FORMATS = ['png', 'gif', 'apng', 'sheet'];
-const EXPORT_RANGES = ['current', 'all', 'tag'];
 
 function loadExportPrefs() {
   try {
@@ -1719,36 +1727,23 @@ function saveExportPrefs() {
   }
 }
 
-function safeBaseName(value, fallback = 'dotweave') {
-  const cleaned = String(value || '')
-    .replace(/\.(png|gif|apng|json|zip|pxproj)$/i, '')
-    .replace(/[\\/:*?"<>|]/g, '_')
-    .replace(/\s+/g, ' ')
-    .trim();
-  return cleaned || fallback;
-}
-
 /** Frame indices in document order for the dialog's range choice. */
 function exportIndices() {
   if (!state.session) return [ui.frame];
   const frames = JSON.parse(state.session.frames_json());
-  const range = $('#export-range').value;
-  if (range === 'current') return [ui.frame];
-  if (range === 'all') return frames.map((_, index) => index);
-  let tag = null;
+  let tags = [];
   try {
-    tag = JSON.parse(state.session.tags_json()).find((item) => item.id === $('#export-tag').value);
+    tags = JSON.parse(state.session.tags_json());
   } catch {
-    tag = null;
+    tags = [];
   }
-  if (!tag) return [ui.frame];
-  const from = frames.findIndex((frame) => frame.id === tag.from);
-  const to = frames.findIndex((frame) => frame.id === tag.to);
-  if (from < 0 || to < 0) return [ui.frame];
-  return Array.from(
-    { length: Math.abs(to - from) + 1 },
-    (_, index) => Math.min(from, to) + index
-  );
+  return exportFrameIndices({
+    frames,
+    tags,
+    range: $('#export-range').value,
+    activeFrame: ui.frame,
+    tagId: $('#export-tag').value,
+  });
 }
 
 function refreshExportTags() {
@@ -1786,12 +1781,17 @@ function updateExportInfo() {
   let width = state.cw * scale;
   let height = state.ch * scale;
   if (format === 'sheet') {
-    const columns = Math.max(1, Math.min(count, Number($('#export-columns').value) || 1));
-    const spacing = Math.max(0, Number($('#export-spacing').value) || 0);
-    const margin = Math.max(0, Number($('#export-margin').value) || 0);
-    const rows = Math.ceil(count / columns);
-    width = margin * 2 + columns * width + (columns - 1) * spacing;
-    height = margin * 2 + rows * height + (rows - 1) * spacing;
+    const size = spriteSheetSize({
+      width: state.cw,
+      height: state.ch,
+      count,
+      scale,
+      columns: $('#export-columns').value,
+      spacing: $('#export-spacing').value,
+      margin: $('#export-margin').value,
+    });
+    width = size.width;
+    height = size.height;
   }
   let note = '';
   if (format === 'gif') note = ' · GIF 仅有 1-bit 透明与 256 色，半透明/多色会降级';
@@ -1829,13 +1829,7 @@ function updateExportAuthorHint() {
 }
 
 export function applyExportPreset(preset) {
-  const map = {
-    publish: { watermark: true, metadata: true, trace: false },
-    deliver: { watermark: false, metadata: true, trace: false },
-    trace: { watermark: false, metadata: true, trace: true },
-    archive: { watermark: false, metadata: true, trace: false },
-  };
-  const choice = map[preset];
+  const choice = EXPORT_PRESETS[preset];
   if (!choice) return;
   $('#export-watermark').checked = choice.watermark;
   $('#export-metadata').checked = choice.metadata;
@@ -1872,7 +1866,7 @@ export function openExportDialog() {
     $('#export-background').value = prefs.background;
   }
   $('#export-loop').checked = prefs.loop !== false;
-  if (['publish', 'deliver', 'trace', 'archive'].includes(prefs.preset)) {
+  if (Object.keys(EXPORT_PRESETS).includes(prefs.preset)) {
     $('#export-preset').value = prefs.preset;
   }
   $('#export-metadata').checked = prefs.metadata !== false;
@@ -1926,12 +1920,9 @@ export async function runExport() {
   let traceSet = false;
   const traceOn = $('#export-trace').checked;
   if (traceOn) {
-    if (format === 'gif') {
-      toast('GIF 不支持追踪 ID：请用 PNG、APNG 或精灵表');
-      return;
-    }
-    if (background) {
-      toast('追踪 ID 需要透明背景：请把导出背景改为“透明”');
+    const traceError = exportTraceError({ traceOn, format, backgroundDocument: background });
+    if (traceError) {
+      toast(traceError);
       return;
     }
     if (!exportTraceId) exportTraceId = newTraceId();
@@ -1972,7 +1963,7 @@ export async function runExport() {
     let exportedFile = '';
     if (format === 'png') {
       const bytes = state.session.export_png_ex(ui.frame, scale, background);
-      exportedFile = `${base}@${scale}x.png`;
+      [exportedFile] = exportFileNames('png', base, scale);
       if (!(await download(bytes, exportedFile, 'image/png'))) return;
       toast(`已导出 PNG（${scale}×）`);
     } else if (format === 'gif' || format === 'apng') {
@@ -1985,8 +1976,7 @@ export async function runExport() {
       const bytes = format === 'gif'
         ? state.session.export_animation_gif(JSON.stringify(options))
         : state.session.export_animation_apng(JSON.stringify(options));
-      const ext = format === 'gif' ? 'gif' : 'apng';
-      exportedFile = `${base}.${ext}`;
+      [exportedFile] = exportFileNames(format, base);
       if (!(await download(bytes, exportedFile, format === 'gif' ? 'image/gif' : 'image/apng'))) return;
       toast(format === 'gif'
         ? '已导出 GIF（半透明/超过 256 色可能降级）'
@@ -2002,12 +1992,13 @@ export async function runExport() {
       };
       const png = state.session.export_sprite_sheet_png(JSON.stringify(options));
       const json = state.session.export_sprite_sheet_json(JSON.stringify(options));
-      exportedFile = `${base}.png`;
+      const [sheetPngFile, sheetJsonFile] = exportFileNames('sheet', base);
+      exportedFile = sheetPngFile;
       if (!(await download(png, exportedFile, 'image/png'))) return;
       let jsonSaved = false;
       let jsonError = null;
       try {
-        jsonSaved = await download(json, `${base}.json`, 'application/json');
+        jsonSaved = await download(json, sheetJsonFile, 'application/json');
       } catch (e) {
         jsonError = e;
       }

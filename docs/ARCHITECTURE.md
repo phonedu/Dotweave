@@ -47,7 +47,7 @@ IO/存储层（pixel-io + Web storage/sync）
 | `chrome.js` / `timeline.js` / `layer-tree.js` / `bridge.js` / `glyphs.js` | 面板/图层/颜色/状态；时间轴矩阵/帧/标签/播放/洋葱；图层树；事件桥；图标 |
 | `selection.js` | 选区建立/变换/移动/同步与 transform box |
 | `input.js` | 指针/滚轮/键盘手势、平移缩放、笔/触控仲裁、快捷键 |
-| `persistence.js` / `storage.js` / `docs.js` / `zip.js` | 自动保存/导入导出/快照恢复/草稿；IndexedDB；多标签文档；ZIP |
+| `persistence.js` / `export-policy.js` / `storage.js` / `docs.js` / `zip.js` | 自动保存/导入导出/快照恢复/草稿；无 DOM 导出策略（文件名/帧范围/精灵表尺寸/追踪校验）；IndexedDB；多标签文档；ZIP |
 | `author.js` | 作者档案、可见署名、导出元数据与追踪 ID/台账 |
 | `desktop.js` | Tauri 壳桥接：拦截文件选择、原生打开/保存命令、Android base64 JSON 保存回退、窗口标题同步；浏览器保持下载 fallback |
 | `commands.js` | 壳层命令注册表、快捷键绑定、命令面板 |
