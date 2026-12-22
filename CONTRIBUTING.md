@@ -37,7 +37,7 @@ cargo fmt --all -- --check
 | `check:public-face` | 禁止内部流程词、内部编号、私有文档路径、旧品牌/设备型号与代码注释中的过程日期 |
 | `check:web` | JS 语法、manifest/图标/主题色、Service Worker 资产清单、HTML 引用 |
 | `check:ui-doc` / `check:ui-raw` | 令牌名单与 `tokens.css` 一致；CSS 不得写裸颜色/圆角字面量 |
-| `test:sync` | 同步 provider 逻辑单测 |
+| `test:sync` | 同步核心/状态/provider 单测（三态决策、迁移、冲突与后端切换；见 [docs/SYNC.md](docs/SYNC.md)） |
 | `check:commands` | 壳层（web/wasm/cli）不得绕过命令总线直接改文档 |
 | `check:rust` | `cargo fmt/clippy/build/test` + WASM target check |
 
@@ -47,13 +47,14 @@ cargo fmt --all -- --check
 
 - `src/crates/`：Rust core、渲染、格式、工具、wasm 门面与 `pixel-desktop`（Tauri v2 桌面壳）。详见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。
 - `src/web/`：原生 ES module Web/PWA 壳。新增模块要加入 `sw.js` 的 `ASSETS`，并通过 `check:web`。
-- `docs/`：公开用户与开发文档。行为/格式/UI/门禁变化时同一提交更新对应文档（见 [docs/README.md](docs/README.md)）。
+- `docs/`：公开用户与开发文档。文档分类与维护规则见 [docs/README.md](docs/README.md)；行为/格式/UI/门禁变化时同一提交更新对应文档。
 - `scripts/`：门禁、验收与本地服务。不要引入依赖真实作品数据的 fixture。
 - 生成物 `src/web/pkg/`、`target/`、`node_modules/`、`dist/` 不入库。
 
 ## 如何继续开发
 
-- 先读 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) 与 [docs/EXTENDING.md](docs/EXTENDING.md)；数据/格式改动先读 [docs/FORMAT.md](docs/FORMAT.md)。
+- 使用 AI 编码代理时先读 [AGENTS.md](AGENTS.md)；它汇总了硬约束、门禁与公开仓库边界。
+- 先读 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) 与 [docs/EXTENDING.md](docs/EXTENDING.md)；数据/格式改动先读 [docs/FORMAT.md](docs/FORMAT.md)；同步改动先读 [docs/SYNC.md](docs/SYNC.md)。
 - 新命令必须走 `Edit` 枚举与 `Editor::dispatch`，并在 `pixel-core` 加回放/撤销测试；壳层只发命令。
 - 修改 `.pxproj` schema 时必须明确版本策略（当前公开基线只接受 `schemaVersion = 10`，非当前版本明确拒绝；格式冻结后升版必须写迁移与旧工程打开测试），并更新 `docs/FORMAT.md`。
 - 新 UI 面板/组件先使用 `tokens.css` 中的 token 与已有原语，遵守 [docs/UI-SYSTEM.md](docs/UI-SYSTEM.md)。

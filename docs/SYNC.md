@@ -1,0 +1,73 @@
+# 同步模块（开发者说明）
+
+本页给维护者/贡献者说明 `src/web/sync/` 的模型、状态与测试边界；用户可见行为与边界见 [DATA-AND-SYNC.md](DATA-AND-SYNC.md) 与 [LIMITS.md](LIMITS.md)。
+
+## 当前范围
+
+- 当前界面只暴露 **Gitee Contents API** 单后端同步当前工程（`projects/<projectId>.pxproj`，单文件上限 2 MiB）。
+- 同步核心已按 v2 多后端状态设计：每个后端独立保存基线和上次结果，切换后端不丢旧基线；新增后端（如 GitHub Contents/WebDAV/S3）复用同一核心与 provider 契约。
+- 同步是**整文件、非实时、不自动合并**：冲突保留副本；删除不自动传播；首同步不静默覆盖；只在应用打开时运行。
+- 只同步已保存的 `.pxproj` 工程记录；不同步主题、界面偏好、本地作者档案、缩略图、撤销历史或草稿。
+
+## 身份与远端布局
+
+- **工程身份**：`.pxproj` manifest 内的 `projectId`（1–64 位 ASCII 字母/数字/`_`/`-`）；改名不改远端 key、不新建远端文件。
+- **内容指纹**：整份 `.pxproj` 字节的 SHA-256 十六进制；任何字节变化（包括作者字段）视为同一工程的内容更新。
+- **远端修订**：provider 返回的 `sha`/ETag（Gitee 为 Contents API 的文件 sha）；用于条件写，不以时间判断冲突。
+- **远端路径**：`projects/<projectId>.pxproj`；旧版按工程名命名的文件仅在字节相同时被认领，不静默覆盖。
+- **冲突副本**：`projects/<projectId>-conflict-<本地内容 hash 前 8 位>.pxproj`；冲突 key 不参与普通 `projectId` 认领与全量扫描，避免循环同步。
+
+## 本地状态
+
+| localStorage key | 内容 |
+|---|---|
+| `pixeltool:sync:v2:state` | `{ version: 2, activeBackendId, backends }`；每后端 `config`、`baselines`（按 `projectId`）与 `lastRun`，**不含令牌** |
+| `pixeltool:sync:v2:secrets` | 每后端令牌（当前仍为 localStorage 明文，壳/浏览器之间不共享；系统安全存储尚未实现） |
+| `pixeltool:sync:device` | 本机随机设备短 ID，仅写基线元数据 |
+
+- `backendId` 由 provider + 连接身份确定性生成（当前为 `gitee:<owner/repo>`；非默认 base/remoteDir 会附加到 ID），不含令牌；换令牌保持同一后端，换仓库/目录得到新后端并保留旧基线。
+- 旧版 `pixeltool:sync:cred` / `pixeltool:sync:state` 首次读取时迁移为一个后端；新状态持久化成功后才清理旧键，迁移失败保留旧键。格式错误的旧凭据不会阻断启动或清除流程。
+- 基线字段：`projectId`、`remoteKey`、`remoteSha`、`contentHash`、`name`、`syncedAt`、`deviceId`；时间只用于展示/诊断，不参与冲突判断。
+
+## 模块拆分
+
+| 文件 | 职责 |
+|---|---|
+| `config.js` | 常量、旧/新 localStorage key、默认限制 |
+| `provider.js` | 错误码（`auth`/`too-large`/`conflict`/`not-found`/`network`/`remote`/`invalid`/`storage`）与 `SyncError` |
+| `gitee.js` | Gitee Contents API provider：`list/get/put(key, bytes, sha)/remove/probe/capabilities` |
+| `backends.js` | 后端配置校验与确定性 `backendId` |
+| `state.js` | v2 状态/凭据读写、旧单后端迁移、按后端基线与 `lastRun` |
+| `core.js` | 无副作用整文件决策、冲突 key、守卫与后端级规划 |
+| `index.js` | 控制器门面：组合 provider + state + core，保留旧导出以兼容设置页/自动保存/拉取 |
+
+`core.js` 不访问 DOM、`fetch` 或 storage；provider 只移动字节，不解释业务；控制器负责把计划落到条件写与基线。
+
+## 决策与守卫
+
+| 本地 | 远端 | 基线 | 动作 |
+|---|---|---|---|
+| 有，与远端同 hash | 有 | 任意 | `equal`（首次接触则认领基线，不写远端） |
+| 有，仅本地变 | 有，sha 与基线一致 | 有 | `upload`（条件写带旧 sha） |
+| 有，仅远端变 | 有，sha 与基线不同 | 有 | `download`（本地无未保存改动时） |
+| 有，双方都变且不同 | 有 | 有 | `conflict`（先上传确定命名的冲突副本，再拉取远端版本） |
+| 有 | 无 | 有 | `remote-missing` 守卫：不自动重建、不删除本地 |
+| 有 | 无 | 无 | `create`（首次上传） |
+| 无 | 有 | 有 | `local-deleted` 守卫：不自动删除远端、不自动复活 |
+| 无 | 有 | 无 | 首次接触：远端优先，预览/确认后导入为新本地记录 |
+| 有，与远端不同 | 有 | 无 | 首次接触冲突：保留双方，不静默覆盖 |
+| 本地有未保存改动 | 任意 | 任意 | `deferred`：不覆盖编辑中的文档 |
+
+- **删除**：核心不调用 provider `remove` 自动删除远端；本地删除工程不会删除远端文件。
+- **条件写冲突**：`put` 返回冲突（如 Gitee 400/409/412）时重新读远端再分类；只有读回确认成功才推进基线。
+- **并发**：同步等待期间切换后端或保存其他工程不会用旧快照覆盖状态；基线/上次结果按发起同步的 `backendId` 写回，即使期间切换了 active 后端。
+
+## 测试
+
+- `npm run test:sync` 运行 `scripts/sync-provider.test.mjs` 与 `scripts/sync-core.test.mjs`，覆盖：
+  - Gitee provider 请求/条件写/错误映射/大小上限/路径安全；
+  - `core.js` 三态决策表、首次接触、冲突 hash key、冲突副本不认领、远端缺失/本地删除/脏文档守卫、后端规划；
+  - v2 状态读写、旧单后端迁移（含畸形旧凭据与写入失败保留旧键）、后端切换保留基线、换 token 保留后端、移除后端回退；
+  - 切换后端同内容认领不重复上传、条件写冲突后的重读/基线推进、并发切换后端时基线写回原后端、`deferred`、云导入/拉取的 `backendId` 透传。
+- 测试全部使用内存 storage 与 fake `fetch`/fake provider，不触碰真实工程或真实令牌；`scripts/e2e.mjs` 只验证 Gitee 设置/云列表导入与状态衔接。
+- 新增 provider 时应先补 provider 契约测试，再复用 core/state 测试基座；涉及数据安全/协议变更时交付前做只读检查。
