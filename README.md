@@ -7,9 +7,9 @@
 **跨设备的像素画与逐帧动画编辑器**
 
 [![License](https://img.shields.io/badge/license-MPL--2.0-3b82f6.svg)](LICENSE)
-[![Release](https://img.shields.io/badge/release-v0.1.9-56a8ff.svg)](https://github.com/phonedu/Dotweave/releases)
+[![Release](https://img.shields.io/badge/release-v0.1.10-56a8ff.svg)](https://github.com/phonedu/Dotweave/releases)
 [![Rust + WASM](https://img.shields.io/badge/Rust-WASM-orange.svg)](https://www.rust-lang.org/)
-[![Platforms](https://img.shields.io/badge/platforms-Web%20%7C%20Windows%20%7C%20Linux%20%7C%20Android-555.svg)](https://github.com/phonedu/Dotweave/releases)
+[![Platforms](https://img.shields.io/badge/platforms-Web%20%7C%20Windows%20%7C%20Linux%20%7C%20macOS%20%7C%20Android-555.svg)](https://github.com/phonedu/Dotweave/releases)
 
 本地优先、无账号、无后端、无遥测。核心用 Rust 编写并编译为 WebAssembly，同一份 `.pxproj` 可编辑工程可在 Web/PWA、Windows/Linux 桌面与 Android 上继续编辑。
 
@@ -58,11 +58,13 @@
 | 平台 | 产物 | 说明 |
 |---|---|---|
 | Windows 10/11 x64 | `Dotweave_*_x64-setup.exe` | 未签名，currentUser 安装，内嵌 WebView2 bootstrapper |
+| macOS 11+ Apple Silicon | `Dotweave_*_aarch64.dmg` | 仅 Apple Silicon（M 系列）；ad-hoc 签名、未公证，首次启动需 Gatekeeper 放行 |
 | Linux x64 | `Dotweave_*_amd64.deb` / `Dotweave_*_amd64.AppImage` | 未签名；需要 WebKitGTK 4.1 / GTK3 |
 | Android 7.0+ arm64 | `Dotweave_*_arm64.apk` | 自签 APK（v2），侧载安装，无应用商店包 |
 | Web/PWA | 自托管静态站点 | 见下方「开发与贡献」；离线需要 HTTPS 或 localhost |
 
 - **Windows / Linux / Android**：在 Releases 里按平台下载即可；Android 需要允许安装未知来源应用。
+- **macOS**：仅支持 Apple Silicon（M 系列，macOS 11+），不提供 Intel/x86_64 或 universal 包。下载 `Dotweave_*_aarch64.dmg` 后拖入 Applications；应用为 ad-hoc 签名、未做 Apple 公证，首次打开若被 Gatekeeper 拦截：macOS 15+ 在「系统设置 → 隐私与安全性」点「仍要打开」；旧版可右键应用选「打开」；仍被拦时可在终端执行 `xattr -dr com.apple.quarantine /Applications/Dotweave.app`（每用户通常一次，更新后可能再次提示）。不提供应用商店包与自动更新；上传 itch.io 时使用同一 DMG 并附同样说明。
 - **iPad / iPhone**：使用 Web/PWA（需要自托管静态站点）。
 - 桌面壳与 Android 壳不注册 Service Worker，前端资源随安装包内置，天然可离线；安装包签名与已知限制见 [docs/LIMITS.md](docs/LIMITS.md)。
 - 第一次使用可以看 [上手指南](docs/USER-GUIDE.md)；数据位置、备份与跨设备见 [数据与同步](docs/DATA-AND-SYNC.md)。

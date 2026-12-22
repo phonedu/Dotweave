@@ -43,6 +43,16 @@ const requiredHints = [
   ["keystore", "self-signed Android signing note"],
   ["未知应用", "Android sideload permission hint"],
 ];
+// v0.1.9 predates the macOS package; next releases must include its guidance.
+if (version !== "0.1.9") {
+  requiredHints.push(
+    ["macOS", "macOS install section"],
+    ["Apple Silicon", "Apple Silicon-only note"],
+    ["aarch64.dmg", "macOS arm64 DMG artifact"],
+    ["Gatekeeper", "Gatekeeper first-launch guidance"],
+    ["xattr", "macOS quarantine removal hint"],
+  );
+}
 const missingHints = requiredHints.filter(([needle]) => !body.includes(needle));
 if (missingHints.length) {
   console.error(`release-notes: missing required guidance: ${missingHints.map(([, why]) => why).join("; ")}`);

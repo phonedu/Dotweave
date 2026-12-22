@@ -19,7 +19,7 @@
 当前范围聚焦跨设备像素画与逐帧动画的完整闭环；其他能力见 [ROADMAP.md](../ROADMAP.md) 与 [LIMITS.md](LIMITS.md)。
 
 **支持哪些平台？**
-Windows/Linux 可用桌面壳与安装包（未签名，见发布说明）；Android 可用自签 arm64 APK 侧载，iPad/iPhone 继续用 PWA；浏览器/PWA 离线安装需要 HTTPS，桌面/Android 壳离线资源随安装包内置。应用商店包不提供。
+Windows/Linux 可用桌面壳与安装包（未签名，见发布说明）；macOS 11+ 提供 Apple Silicon（M 系列）ad-hoc 未公证 DMG（首次启动需 Gatekeeper 放行，不提供 Intel/universal 包）；Android 可用自签 arm64 APK 侧载，iPad/iPhone 继续用 PWA；浏览器/PWA 离线安装需要 HTTPS，桌面/Android 壳离线资源随安装包内置。应用商店包与自动更新不提供。
 
 **如何继续开发？**
 从 [ARCHITECTURE.md](ARCHITECTURE.md)、[EXTENDING.md](EXTENDING.md)、[FORMAT.md](FORMAT.md) 与 [TESTING.md](TESTING.md) 开始；环境与提交规则见 [CONTRIBUTING.md](../CONTRIBUTING.md)。

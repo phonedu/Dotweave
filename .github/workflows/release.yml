@@ -219,9 +219,14 @@ jobs:
           path: src/target/release/bundle/apk/*.apk
           if-no-files-found: error
 
+  build-macos:
+    name: macOS arm64 DMG
+    needs: verify
+    uses: ./.github/workflows/macos-build.yml
+
   release:
     name: Checksums, notes and GitHub Release
-    needs: [verify, build-windows, build-linux, build-android]
+    needs: [verify, build-windows, build-linux, build-android, build-macos]
     runs-on: ubuntu-latest
     permissions:
       contents: write

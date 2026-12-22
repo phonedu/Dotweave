@@ -23,7 +23,7 @@ Dotweave 是一个**跨设备的像素画与逐帧动画编辑器**：工程保�
 - **文件与交付**：`.pxproj` 往返、从设置导入 `.pxproj`/PNG/`.aseprite`（Aseprite 只读、新工程、loss report）、PNG 导出、GIF/APNG/精灵表 PNG+JSON、全部工程 ZIP 备份、作者档案/可见署名/元数据/追踪 ID（带失效边界）。
 - **外观与壳层**：桌面/窄屏响应式、触控与键盘、命令面板、固定三主题（跟随系统/深色/浅色）+ 可删除主题（高对比/自定义/应用内主题仓库默认拉取安装/更新，带作者/版本元数据）、工作区/首页背景、右手/左手布局；Web/PWA 离线（Service Worker），桌面/Android 壳资源内置离线。
 - **保存与同步**：当前浏览器/桌面壳/Android 壳各自 IndexedDB 自动保存/恢复快照/冲突副本；可选 Gitee 当前工程同步（凭据按壳/浏览器独立保存）。
-- **桌面与 Android 壳**：Tauri v2 `pixel-desktop` 复用现有 Web/WASM；桌面原生打开/保存对话框与原子写盘、禁 Service Worker；Android arm64 自签 APK 通过系统文件选择器 content URI 读写；Windows NSIS、Linux deb/AppImage 打包与 SHA256SUMS/发布说明。
+- **桌面与 Android 壳**：Tauri v2 `pixel-desktop` 复用现有 Web/WASM；桌面原生打开/保存对话框与原子写盘、禁 Service Worker；Android arm64 自签 APK 通过系统文件选择器 content URI 读写；Windows NSIS、Linux deb/AppImage、macOS 11+ Apple Silicon ad-hoc DMG 打包与 SHA256SUMS/发布说明。
 
 ## 适用 / 不适用
 

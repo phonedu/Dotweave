@@ -4,8 +4,10 @@
 
 ## 平台与交付
 
-- 交付形态：静态托管 **Web/PWA** + Windows x64 未签名 NSIS 安装包 + Linux x64 deb/AppImage（未签名）+ Android arm64 自签 APK；无应用商店包、自动安装更新、文件关联、托盘或多窗口；iOS 仅 PWA。
+- 交付形态：静态托管 **Web/PWA** + Windows x64 未签名 NSIS 安装包 + Linux x64 deb/AppImage（未签名）+ Android arm64 自签 APK + **macOS 11+ Apple Silicon ad-hoc DMG（未公证，仅 arm64）**；无应用商店包、自动安装更新、文件关联、托盘或多窗口；无 Intel/x86_64 或 universal macOS 包；iOS 仅 PWA。
 - Windows SmartScreen 可能警告、Windows 11 Smart App Control 可能拦截未签名安装包；Linux 需 `libwebkit2gtk-4.1-0`/GTK3，AppImage 需 `chmod +x`。
+- macOS 包为 ad-hoc 签名、未做 Apple Developer ID 与公证，首次启动可能被 Gatekeeper 拦截（macOS 15+「系统设置 → 隐私与安全性 → 仍要打开」、旧版右键打开，必要时 `xattr -dr com.apple.quarantine /Applications/Dotweave.app`，每用户通常一次）；不提供 Intel/universal 包与自动更新。
+- macOS DMG 由 GitHub Actions `macos-15`（arm64）构建并校验 arm64/ad-hoc 签名；尚未在实体 Apple Silicon 上人工验收首次启动、Gatekeeper 放行与绘制性能。
 - 桌面壳/Android 壳与浏览器 PWA 使用各自 origin/数据目录：本地工程库、主题/偏好和同步凭据互不共享，首次使用需用 `.pxproj` 迁移。
 - Android APK 仅 arm64（aarch64），自签 keystore 签名（APK Signature Scheme v2，minSdk 24/Android 7.0+）：必须用同一 keystore 才能覆盖升级，不上架、无自动更新；卸载或清除应用数据会丢本机工程。
 - 浏览器/PWA 离线安装需要 HTTPS 或 localhost；局域网 `http://` 可用于开发但不支持离线壳。桌面/Android 壳资源随安装包内置，不使用 Service Worker。

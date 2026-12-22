@@ -95,6 +95,15 @@ const releaseArtifactsSource = read("scripts/release-artifacts.mjs");
 if (!releaseArtifactsSource.includes("dmg")) {
   errors.push("release-artifacts.mjs must collect .dmg artifacts");
 }
+const releaseNotesSource = read("scripts/release-notes.mjs");
+for (const [needle, why] of [
+  ["Gatekeeper", "macOS Gatekeeper guidance"],
+  ["xattr", "macOS quarantine removal hint"],
+  ["Apple Silicon", "macOS architecture note"],
+  ["aarch64.dmg", "macOS arm64 DMG artifact hint"],
+]) {
+  if (!releaseNotesSource.includes(needle)) errors.push(`release-notes.mjs: missing ${why} (${needle})`);
+}
 
 const workflowPath = ".github/workflows/release.yml";
 if (!existsSync(path.join(root, workflowPath))) {
@@ -112,6 +121,8 @@ if (!existsSync(path.join(root, workflowPath))) {
     ["build-windows:", "Windows build job"],
     ["build-linux:", "Linux build job"],
     ["build-android:", "Android build job"],
+    ["build-macos:", "macOS build job"],
+    ["uses: ./.github/workflows/macos-build.yml", "reusable macOS workflow call"],
     ["npm run build:desktop", "desktop build command"],
     ["npm run build:android", "Android build command"],
     ["src/target/release/bundle/nsis/*.exe", "NSIS artifact path"],
@@ -121,7 +132,7 @@ if (!existsSync(path.join(root, workflowPath))) {
     ["secrets.ANDROID_KEY_BASE64", "Android keystore secret"],
     ["secrets.ANDROID_KEY_PASSWORD", "Android keystore password secret"],
     ["apksigner", "APK signature verification"],
-    ["needs: [verify, build-windows, build-linux, build-android]", "release needs all gates"],
+    ["needs: [verify, build-windows, build-linux, build-android, build-macos]", "release needs all gates"],
     ["Flatten artifact layout", "artifact flatten step"],
     ["node scripts/release-artifacts.mjs sums dist", "SHA256SUMS generation"],
     ["node scripts/release-artifacts.mjs verify dist", "SHA256SUMS verification"],
@@ -132,6 +143,9 @@ if (!existsSync(path.join(root, workflowPath))) {
   ];
   for (const [needle, why] of needles) {
     if (!wf.includes(needle)) errors.push(`${workflowPath}: missing ${why} (${needle})`);
+  }
+  for (const forbidden of ["APPLE_CERTIFICATE", "APPLE_ID", "APPLE_PASSWORD", "notarytool", "stapler", "Developer ID"]) {
+    if (wf.includes(forbidden)) errors.push(`${workflowPath}: forbidden Apple signing/notarization reference (${forbidden})`);
   }
 }
 

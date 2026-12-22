@@ -4,7 +4,7 @@
 
 | 标识 | 位置 | 规则 |
 |---|---|---|
-| 包版本 | `package.json` `version` | 当前 `0.1.9`；发布时手动维护 |
+| 包版本 | `package.json` `version` | 当前 `0.1.10`；发布时手动维护 |
 | 构建号 | `src/web/state.js` `BUILD` | `日期.序号`，显示在标签页标题，用于识别陈旧缓存 |
 | SW 缓存 | `src/web/sw.js` `CACHE` | 每次改壳文件必须递增；`activate` 清理旧缓存 |
 | 图标/manifest | `src/web/icon*`、`manifest.webmanifest` | `npm run check:web` 校验存在性、尺寸、主题色一致 |
@@ -22,6 +22,8 @@ npm run check:full
 # 桌面壳与安装包（Windows 需 WebView2，Linux 需 webkit2gtk/GTK 开发库）
 npm run check:desktop
 npm run build:desktop
+# macOS 11+ Apple Silicon（ad-hoc 未公证 DMG；在 macOS 上执行或由 GitHub Actions macos-15 运行）
+npm run tauri build -- --config src/crates/pixel-desktop/tauri.macos.conf.json --bundles dmg
 # Android 需 ANDROID_KEYSTORE_PATH/ANDROID_KEY_PASSWORD/ANDROID_KEY_ALIAS 与 Android SDK/NDK
 npm run build:android
 npm run release:collect
@@ -31,6 +33,9 @@ npm run release:verify
 
 `src/web/pkg` 由 wasm-pack 生成，不入库；静态托管即可运行，无服务端逻辑。
 
+- macOS 构建由 `.github/workflows/macos-build.yml` 提供：支持 `workflow_dispatch` 手动只产 `build-macos` artifact（不创建 Release），也由 `release.yml` 的 `build-macos` job 在 tag 时复用；runner 固定 `macos-15`（arm64），只产 `Dotweave_*_aarch64.dmg`，不写 Apple 账号/证书/公证 secrets。`release:collect`/`release:verify` 与 `SHA256SUMS` 已包含 `.dmg`。
+- 发布说明 `docs/release-notes/v<version>.md`（v0.1.9 之后的版本）必须包含 macOS 安装段、仅 Apple Silicon、ad-hoc 未公证、Gatekeeper 放行（含 `xattr`）与 `aarch64.dmg` 产物名；`release-notes` 脚本会强制校验这些提示。
+
 ## 发布前检查单
 
 1. `npm run check:full` 全绿。
@@ -39,7 +44,7 @@ npm run release:verify
 4. 改过格式 → 用当前版本文件做一次往返，确认确定性字节与旧开发版明确拒绝；并更新 `docs/FORMAT.md`。
 5. 公开面检查：无个人路径/设备型号/令牌/内部流程词；`gitleaks` 或等价工具扫历史；依赖许可更新 `THIRD_PARTY.md`。
 6. 更新 `CHANGELOG.md` 与 `docs/release-notes/v<version>.md`（三段）；提交与 tag 仅在维护者决定发布时创建。
-7. 发布构建：`npm run build:desktop` → `npm run release:collect` → `npm run release:notes` → `npm run release:verify`，确认安装/卸载与校验和。
+7. 发布构建：`npm run build:desktop` → `npm run release:collect` → `npm run release:notes` → `npm run release:verify`，确认安装/卸载与校验和；macOS 必须先在 Actions 运行 `macOS build` 的 `workflow_dispatch` 产出示意 DMG artifact，再打 tag 由 `release.yml` 自动重建并纳入 `SHA256SUMS`/Release。
 
 ## 托管要求
 
@@ -62,6 +67,6 @@ npm run release:verify
 - 工程格式带 `schemaVersion`；当前公开基线 v10 已随 0.1.0 冻结，读取只接受 v10，旧开发版 v1–v9 永久拒绝。当前版本内导出→导入无损且字节确定；未来升版必须提供迁移与 v10 旧工程打开测试。
 - 升级前先导出 `.pxproj`；回滚代码不会回滚本机应用数据（浏览器/桌面/Android 各自数据目录），必要时用导出备份重建。
 - 回滚发布：部署上一构建并递增 `CACHE`；跨 schema 回滚可能被旧构建拒绝新文件。
-- 桌面壳与安装包：Tauri v2 `pixel-desktop` 加载现有 Web 与 WASM core；Windows 出未签名 NSIS 安装包（currentUser，内嵌 WebView2 bootstrapper），Linux x64 出 `.deb` 与 `.AppImage`（需 WebKitGTK 4.1/GTK3，AppImage 需 `chmod +x`），Android 出 arm64 自签 APK（keystore/口令只放仓外与 CI secrets，不上架、无自动更新）；未做代码签名、应用商店、自动更新、文件关联/托盘/多窗口与 iOS 安装包。
+- 桌面壳与安装包：Tauri v2 `pixel-desktop` 加载现有 Web 与 WASM core；Windows 出未签名 NSIS 安装包（currentUser，内嵌 WebView2 bootstrapper），Linux x64 出 `.deb` 与 `.AppImage`（需 WebKitGTK 4.1/GTK3，AppImage 需 `chmod +x`），Android 出 arm64 自签 APK（keystore/口令只放仓外与 CI secrets，不上架、无自动更新），macOS 11+ 出 Apple Silicon ad-hoc 未公证 DMG；未做 Windows/Linux 代码签名、Developer ID/公证/应用商店、自动更新、文件关联/托盘/多窗口与 iOS 安装包，macOS 不支持 Intel/universal。
 - Android 签名：本地设置 `ANDROID_KEYSTORE_PATH`、`ANDROID_KEY_PASSWORD`、`ANDROID_KEY_ALIAS`（或 `gen/android/keystore.properties`，已 gitignore）；CI 使用 secrets `ANDROID_KEY_BASE64`、`ANDROID_KEY_PASSWORD`（secret 解码到 `$RUNNER_TEMP`）。丢失 keystore 将无法覆盖升级已安装应用。
 - 发布流水线：`.github/workflows/release.yml` 在 `v*` tag 构建 Windows/Linux/Android 产物，`release-artifacts.mjs` 生成/校验 `SHA256SUMS`，`release-notes.mjs` 校验并输出 `docs/release-notes/v<version>.md`（固定三段：变更 / 安装 / 已知限制），随后用 `gh release create/upload` 发布。

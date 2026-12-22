@@ -34,9 +34,10 @@
 | 格式往返/畸形 | `.pxproj`/PNG 往返、未知字段/资源、截断/炸弹/路径穿越/超限拒绝 | `pixel-io`、`pixel-wasm`、e2e |
 | 端到端 | 打开→画→保存→重开→导出→导入、双标签冲突、离线、主题/背景、导出、时间轴/图层/选区/画布/性能 | `scripts/e2e.mjs` |
 | 性能 | 1024²×64 处理延迟/帧率/字节/内存 | e2e 性能步骤、`cargo test --release --test performance` |
-| 发布产物 | NSIS/deb/AppImage/APK 打包、安装/卸载/启动、包元数据、签名与 SHA256SUMS、三段发布说明 | `npm run build:desktop`、`build:android`、`release:collect`、`release:notes`、`release:verify`、`check:release` |
+| 发布产物 | NSIS/deb/AppImage/APK/DMG 打包、安装/卸载/启动、包元数据、签名与 SHA256SUMS、三段发布说明 | `npm run build:desktop`、`build:android`、macOS workflow（`workflow_dispatch` 产 arm64 DMG artifact）、`release:collect`、`release:notes`、`release:verify`、`check:release` |
 
 - `.aseprite` 只读导入夹具与验收：`src/crates/pixel-io/tests/fixtures/aseprite/`（自生成有效/畸形样本 + manifest）与 `real/`（11 个公开许可真实样本 + 许可文本 + 来源/SHA-256/结构 manifest，进公开 CI 兼容性回归）；`tests/aseprite_acceptance.rs` 逐样本核对结构/loss/像素探针/重复导入 hash 与 `.pxproj` 往返（28 自生成 + 11 公开真实）；设置 `DOTWEAVE_ASEPRITE_PRIVATE_DIR` 可额外验收本地 30 个私有参考样本（不入公库、CI 不依赖）。验证命令 `node scripts/make-aseprite-fixtures.mjs --verify-real` / `--verify` 与 `cargo test -p pixel-io --test aseprite_acceptance`。**未与 Aseprite 应用做跨软件逐像素导出对照**；官方 Aseprite EULA 样本只在本地参考，不入公库。
+- macOS 发布：`.github/workflows/macos-build.yml` 的 `workflow_dispatch` 在 `macos-15` 构建 `Dotweave_*_aarch64.dmg` artifact，校验 `.app` 为 arm64 且 ad-hoc `codesign` 通过、日志无 Apple 账号/证书/公证；`release.yml` 的 tag 流水线复用同一 job 并纳入 `SHA256SUMS`/Release。`check:release` 静态校验 `tauri.macos.conf.json`、workflow、无 Apple secrets 与下一版本发布说明的 macOS 提示。实体 Apple Silicon 首次启动/Gatekeeper 仍随每次发布人工验收（当前未做实体机验收）。
 - 新功能/修复应附对应测试或 e2e 断言；改行为/格式/UI 同步文档。
 - 写入协议、文件路径/格式、数据安全改动交付前让另一个 AI 或维护者只读复核（blocking / important / nit，最多两轮）。
 
