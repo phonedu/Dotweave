@@ -2669,6 +2669,22 @@ async function main() {
       );
       assert((await page.locator(".project-card").count()) >= 1, "gallery has no project cards");
       assert(!(await page.locator("#projects-continue").isHidden()), "continue button is hidden");
+      const heroLayout = await page.evaluate(() => {
+        const hero = document.querySelector("#home-hero").getBoundingClientRect();
+        const name = document.querySelector("#home-hero-name").getBoundingClientRect();
+        const button = document.querySelector("#projects-continue").getBoundingClientRect();
+        const row = document.querySelector(".home-hero-title-row");
+        return {
+          height: hero.height,
+          buttonRightOfName: button.left >= name.right - 1,
+          sameRow: Math.abs((button.top + button.bottom) / 2 - (name.top + name.bottom) / 2) <= 12,
+          fits: row.scrollWidth <= row.clientWidth + 1,
+        };
+      });
+      assert(heroLayout.height <= 132, `home hero is ${heroLayout.height}px, expected compact <=132px`);
+      assert(heroLayout.buttonRightOfName && heroLayout.sameRow,
+        `continue button is not beside the project name: ${JSON.stringify(heroLayout)}`);
+      assert(heroLayout.fits, `home hero title row overflows: ${JSON.stringify(heroLayout)}`);
 
       await page.locator("#projects-continue").click();
       await waitSession(page);
