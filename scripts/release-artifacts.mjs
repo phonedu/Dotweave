@@ -7,7 +7,7 @@
 //   node scripts/release-artifacts.mjs sums <dir>
 //   node scripts/release-artifacts.mjs verify <dir>
 import { createHash } from "node:crypto";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -15,8 +15,9 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const artifactPattern = /\.(exe|deb|AppImage|apk|dmg)$/;
 const conf = JSON.parse(readFileSync(path.join(root, "src", "crates", "pixel-desktop", "tauri.conf.json"), "utf8"));
 const product = String(conf.productName || "Dotweave");
-// Versioned build outputs keep their exact names for old links and checksums;
-// these stable aliases make releases/latest/download/<name> a fixed URL.
+// Release assets are published only under these stable names so
+// releases/latest/download/<name> stays a fixed URL and no versioned duplicate
+// is ever uploaded next to it.
 const stableAliases = [
   { suffix: "_x64-setup.exe", alias: `${product}-windows-x64-setup.exe` },
   { suffix: "_aarch64.dmg", alias: `${product}-macos-arm64.dmg` },
@@ -63,20 +64,45 @@ function stableAlias(name) {
   return null;
 }
 
-function writeAliases(dir) {
+function stableAliasNames() {
+  return new Set(stableAliases.map((entry) => entry.alias));
+}
+
+function normalizeArtifacts(dir) {
   const names = flatArtifacts(dir);
-  let wrote = 0;
+  let renamed = 0;
   for (const name of names) {
     const alias = stableAlias(name);
-    if (!alias || alias === name) continue;
+    if (!alias) {
+      if (!stableAliasNames().has(name)) {
+        console.error(`release-artifacts: artifact ${name} has no stable alias mapping`);
+        process.exit(1);
+      }
+      continue;
+    }
+    if (alias === name) continue;
     const source = path.join(dir, name);
     const target = path.join(dir, alias);
-    if (existsSync(target) && hashFile(target) === hashFile(source)) continue;
-    copyFileSync(source, target);
-    wrote += 1;
+    if (existsSync(target)) {
+      if (hashFile(target) !== hashFile(source)) {
+        console.error(`release-artifacts: conflicting content for ${alias} and ${name}`);
+        process.exit(1);
+      }
+      rmSync(source);
+    } else {
+      renameSync(source, target);
+    }
+    renamed += 1;
   }
-  console.log(`release-artifacts: ${wrote ? `wrote ${wrote} stable alias(es)` : "stable aliases already up to date"}`);
-  return wrote;
+  const aliases = stableAliasNames();
+  for (const name of flatArtifacts(dir)) {
+    if (!aliases.has(name)) {
+      console.error(`release-artifacts: release assets must use stable alias names; unexpected ${name}`);
+      process.exit(1);
+    }
+  }
+  console.log(`release-artifacts: ${renamed ? `renamed ${renamed} artifact(s) to stable aliases` : "stable aliases already up to date"}`);
+  return renamed;
 }
 
 function writeSums(dir) {
@@ -88,6 +114,12 @@ function writeSums(dir) {
   const nested = walk(dir).filter((file) => path.dirname(file) !== dir && artifactPattern.test(path.basename(file)));
   if (nested.length) {
     console.error(`release-artifacts: nested artifacts must be flattened first: ${nested.map((f) => path.relative(dir, f)).join(", ")}`);
+    process.exit(1);
+  }
+  const aliases = stableAliasNames();
+  const unexpected = names.filter((name) => !aliases.has(name));
+  if (unexpected.length) {
+    console.error(`release-artifacts: SHA256SUMS only lists stable alias artifacts; unexpected ${unexpected.join(", ")}`);
     process.exit(1);
   }
   const lines = names.map((name) => `${hashFile(path.join(dir, name))}  ${name}`);
@@ -137,7 +169,12 @@ function verifySums(dir) {
     }
   }
   const present = flatArtifacts(dir);
+  const aliases = stableAliasNames();
   for (const name of present) {
+    if (!aliases.has(name)) {
+      console.error(`release-artifacts: release assets must use stable alias names; unexpected ${name}`);
+      failed += 1;
+    }
     if (!listed.has(name)) {
       console.error(`release-artifacts: artifact not listed in SHA256SUMS: ${name}`);
       failed += 1;
@@ -173,7 +210,7 @@ if (command === "collect") {
     if (!statSync(file).isFile()) continue;
     copyFileSync(file, path.join(out, name));
   }
-  writeAliases(out);
+  normalizeArtifacts(out);
   writeSums(out);
 } else if (command === "aliases") {
   const dir = path.resolve(root, args[1] ?? "dist");
@@ -185,7 +222,7 @@ if (command === "collect") {
     console.error(`release-artifacts: no flat artifacts found in ${dir}`);
     process.exit(1);
   }
-  writeAliases(dir);
+  normalizeArtifacts(dir);
 } else if (command === "sums") {
   const dir = path.resolve(root, args[1] ?? "dist");
   writeSums(dir);

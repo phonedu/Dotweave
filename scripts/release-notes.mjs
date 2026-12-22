@@ -48,7 +48,7 @@ if (version !== "0.1.9") {
   requiredHints.push(
     ["macOS", "macOS install section"],
     ["Apple Silicon", "Apple Silicon-only note"],
-    ["aarch64.dmg", "macOS arm64 DMG artifact"],
+    ["macos-arm64.dmg", "macOS arm64 DMG artifact"],
     ["Gatekeeper", "Gatekeeper first-launch guidance"],
     ["xattr", "macOS quarantine removal hint"],
   );

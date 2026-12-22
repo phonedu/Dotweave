@@ -13,6 +13,7 @@
 - `check:ui-doc`：`src/web/tokens.css` 的 `:root` 令牌与 `docs/UI-SYSTEM.md` 令牌清单一致，文档中出现的令牌都存在。
 - `check:ui-raw`：组件/屏幕 CSS 不得直接写颜色/圆角字面量，只能引用 token（允许 `0`/`50%`）。
 - `test:persistence`：`.aseprite` 导入持久化用例与无 DOM 导出策略单测（文件名清洗、帧范围/标签切片、精灵表尺寸、导出格式/文件名、追踪前置条件；`scripts/export-policy.test.mjs`）。
+- `test:release`：发布产物稳定别名规范化与重复防护单测（带版本名重命名为稳定别名、只允许稳定别名进入 `SHA256SUMS`、重复/未映射产物校验失败；`scripts/release-artifacts.test.mjs`）。
 - `test:sync`：同步核心、provider 与矩阵测试（三态决策/冲突 key/守卫、v2 多后端状态与旧单后端迁移、条件写冲突、后端切换保留基线与认领、旧 name-key 兼容；内存 provider/fake Gitee HTTP/fake WebDAV 条件请求，以及首同步/双设备收敛与冲突/断网重试/删除守卫/切换后端去重矩阵）。
 - `test:themes`：主题规则单元测试（固定/可删除解析、元数据校验与展示、对比度门槛）。
 - `test:theme-repo`：主题仓库客户端单元测试（id/url 白名单、索引解析、版本比较、拉取超时/大小/HTTP 错误、主题校验与对比度、预览 PNG 校验）。

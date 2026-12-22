@@ -53,7 +53,7 @@
 
 ## 下载与安装
 
-从 [GitHub Releases](https://github.com/phonedu/Dotweave/releases/latest) 获取对应平台的安装包、`SHA256SUMS` 与三段发布说明。下表是 `releases/latest/download/<文件名>` 固定直链（每个 Release 同时保留带版本号文件）：
+从 [GitHub Releases](https://github.com/phonedu/Dotweave/releases/latest) 获取对应平台的安装包、`SHA256SUMS` 与三段发布说明。下表是 `releases/latest/download/<文件名>` 固定直链（只发布稳定别名，不重复上传带版本号文件）：
 
 | 平台 | 下载 | 说明 |
 |---|---|---|

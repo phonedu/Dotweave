@@ -111,7 +111,7 @@ for (const [needle, why] of [
   ["Gatekeeper", "macOS Gatekeeper guidance"],
   ["xattr", "macOS quarantine removal hint"],
   ["Apple Silicon", "macOS architecture note"],
-  ["aarch64.dmg", "macOS arm64 DMG artifact hint"],
+  ["macos-arm64.dmg", "macOS arm64 DMG artifact hint"],
 ]) {
   if (!releaseNotesSource.includes(needle)) errors.push(`release-notes.mjs: missing ${why} (${needle})`);
 }
@@ -175,8 +175,17 @@ if (!existsSync(path.join(root, "scripts/release-notes.mjs"))) {
 try {
   const notes = execFileSync(process.execPath, ["scripts/release-notes.mjs"], { cwd: root, encoding: "utf8" });
   if (!notes.trim()) errors.push("release notes script produced empty output");
-  if (!notes.includes(`${conf.productName}_${pkg.version}_`)) {
-    errors.push(`release notes must name ${conf.productName}_${pkg.version}_* artifacts`);
+  for (const alias of [
+    `${conf.productName}-windows-x64-setup.exe`,
+    `${conf.productName}-macos-arm64.dmg`,
+    `${conf.productName}-linux-x64.deb`,
+    `${conf.productName}-linux-x64.AppImage`,
+    `${conf.productName}-android-arm64.apk`,
+  ]) {
+    if (!notes.includes(alias)) errors.push(`release notes must name stable alias ${alias}`);
+  }
+  if (notes.includes(`${conf.productName}_${pkg.version}_`)) {
+    errors.push("release notes must not reference versioned duplicate artifact names; use stable aliases only");
   }
 } catch (error) {
   errors.push(`release notes validation failed: ${String(error.stderr || error.message).trim()}`);

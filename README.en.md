@@ -51,7 +51,7 @@ Out of scope: accounts/cloud backend, real-time collaboration, non-pixel paintin
 
 ## Download and install
 
-Get installers, `SHA256SUMS` and three-part release notes from [GitHub Releases](https://github.com/phonedu/Dotweave/releases/latest). The links below are fixed `releases/latest/download/<file>` URLs; each release also keeps versioned copies.
+Get installers, `SHA256SUMS` and three-part release notes from [GitHub Releases](https://github.com/phonedu/Dotweave/releases/latest). The links below are fixed `releases/latest/download/<file>` URLs; releases publish one stable-named asset per platform, without versioned duplicate copies.
 
 | Platform | Download | Requirements / first launch |
 |---|---|---|
@@ -76,7 +76,7 @@ Get installers, `SHA256SUMS` and three-part release notes from [GitHub Releases]
 
 ### Linux
 
-- `.deb`: `sudo apt install ./Dotweave_*_amd64.deb`. Requires `libwebkit2gtk-4.1-0` and GTK3 (provided by Ubuntu 22.04/24.04 repositories).
+- `.deb`: `sudo apt install ./Dotweave-linux-x64.deb`. Requires `libwebkit2gtk-4.1-0` and GTK3 (provided by Ubuntu 22.04/24.04 repositories).
 - `.AppImage`: `chmod +x Dotweave-linux-x64.AppImage`, then run it. It also needs system `libwebkit2gtk-4.1-0`; if FUSE is unavailable, install `libfuse2` or run with `--appimage-extract-and-run`.
 
 ### Android
