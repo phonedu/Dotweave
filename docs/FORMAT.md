@@ -132,6 +132,8 @@ Dotweave 可从「设置 → 导入与存储 → 从文件导入工程 / PNG / A
 
 ## 11. 验证要求
 
+- 标准回归样本库：`src/crates/pixel-io/tests/fixtures/pxproj/`（自生成 v10 有效/畸形小样本 + `manifest.json`/`README.md`；生成/校验 `node scripts/make-pxproj-fixtures.mjs [--verify]`，测试 `tests/pxproj_fixtures.rs`）。
+
 - 保存→打开、导出→导入→再画→再导出→再导入：结构与像素哈希一致；同一文档重复保存及重开再保存字节一致；非规范 `palette`/Cel 路径被拒绝。
 - 未知字段/未知 ZIP 资源/链接组/组块顺序/清空可选字段不复活。
 - 畸形样本：截断 ZIP、超限条目/总量、路径穿越/绝对路径/重复 id、JSON 重复键、超大/截断 PNG、新版本拒绝、旧开发版 v1–v9 明确拒绝（不迁移）。

@@ -1,0 +1,475 @@
+{
+  "schemaVersion": 1,
+  "formatSchemaVersion": 10,
+  "note": "Self-generated .pxproj v10 fixtures for format regression tests. No real artwork or third-party assets are included.",
+  "generator": "scripts/make-pxproj-fixtures.mjs",
+  "samples": [
+    {
+      "file": "minimal.pxproj",
+      "kind": "valid",
+      "description": "4x4, one layer, one frame, one opaque/transparent patterned cel, palette metadata and projectId.",
+      "sha256": "771a37d8d2ff4fdca332ba17ad3e08342f110f55804bd04dd60ff34dd22d3ffa",
+      "bytes": 1184,
+      "expected": {
+        "name": "Minimal",
+        "width": 4,
+        "height": 4,
+        "backgroundColor": "#ffffffff",
+        "layers": 1,
+        "groups": 0,
+        "frames": 1,
+        "cels": 1,
+        "linkedCels": 0,
+        "tags": 0,
+        "paletteColors": 3,
+        "paletteName": "Minimal",
+        "paletteColumns": 3,
+        "author": null,
+        "projectId": "fixture-minimal",
+        "blendModes": [],
+        "features": [
+          "minimal",
+          "single-frame",
+          "palette-meta",
+          "project-id"
+        ],
+        "probes": [
+          {
+            "id": "C0",
+            "layer": "L1",
+            "frame": "F0",
+            "x": 0,
+            "y": 0,
+            "rgba": "#1f2f3dff"
+          }
+        ]
+      }
+    },
+    {
+      "file": "layers_groups_blends.pxproj",
+      "kind": "valid",
+      "description": "8x8, nested groups (G1 under G2), visible/locked/opacity/color labels and all six blend modes.",
+      "sha256": "9063332a651435fd147dbd0e1a908f8e9b4b989cbbd6f420cebd526a0137d5d2",
+      "bytes": 6788,
+      "expected": {
+        "name": "Layers & Groups",
+        "width": 8,
+        "height": 8,
+        "backgroundColor": "#202428ff",
+        "layers": 8,
+        "groups": 2,
+        "frames": 2,
+        "cels": 8,
+        "linkedCels": 0,
+        "tags": 0,
+        "paletteColors": 4,
+        "paletteName": null,
+        "paletteColumns": null,
+        "author": null,
+        "projectId": null,
+        "blendModes": [
+          "multiply",
+          "screen",
+          "overlay",
+          "darken",
+          "lighten"
+        ],
+        "features": [
+          "groups",
+          "nested-groups",
+          "blend-modes",
+          "layer-flags",
+          "color-labels",
+          "cel-offset"
+        ],
+        "probes": [
+          {
+            "id": "C0",
+            "layer": "L1",
+            "frame": "F0",
+            "x": 0,
+            "y": 0,
+            "rgba": "#3e5e7aff"
+          },
+          {
+            "id": "C1",
+            "layer": "L1",
+            "frame": "F1",
+            "x": 0,
+            "y": 0,
+            "rgba": "#5d8db7ff"
+          },
+          {
+            "id": "C2",
+            "layer": "L2",
+            "frame": "F0",
+            "x": 0,
+            "y": 0,
+            "rgba": "#7cbcf4ff"
+          },
+          {
+            "id": "C3",
+            "layer": "L3",
+            "frame": "F0",
+            "x": 0,
+            "y": 0,
+            "rgba": "#9beb31ff"
+          },
+          {
+            "id": "C4",
+            "layer": "L4",
+            "frame": "F0",
+            "x": 0,
+            "y": 0,
+            "rgba": "#ba1a6eff"
+          },
+          {
+            "id": "C5",
+            "layer": "L4",
+            "frame": "F1",
+            "x": 0,
+            "y": 0,
+            "rgba": "#d949abff"
+          },
+          {
+            "id": "C6",
+            "layer": "L5",
+            "frame": "F0",
+            "x": 0,
+            "y": 0,
+            "rgba": "#f878e8ff"
+          },
+          {
+            "id": "C7",
+            "layer": "L6",
+            "frame": "F1",
+            "x": 0,
+            "y": 0,
+            "rgba": "#17a725ff"
+          }
+        ]
+      }
+    },
+    {
+      "file": "frames_tags_animation.pxproj",
+      "kind": "valid",
+      "description": "6x4, four frames with varied durations, four tag directions, three cels (F3 intentionally empty).",
+      "sha256": "e67142be3873c46a59b355b48e26ad60b699ba9a14cda07c9bcc815508890772",
+      "bytes": 2775,
+      "expected": {
+        "name": "Frames & Tags",
+        "width": 6,
+        "height": 4,
+        "backgroundColor": "#00000000",
+        "layers": 1,
+        "groups": 0,
+        "frames": 4,
+        "cels": 3,
+        "linkedCels": 0,
+        "tags": 4,
+        "paletteColors": 2,
+        "paletteName": null,
+        "paletteColumns": null,
+        "author": null,
+        "projectId": null,
+        "blendModes": [],
+        "features": [
+          "multi-frame",
+          "frame-durations",
+          "tags",
+          "tag-directions",
+          "empty-frame"
+        ],
+        "probes": [
+          {
+            "id": "C0",
+            "layer": "L1",
+            "frame": "F0",
+            "x": 0,
+            "y": 0,
+            "rgba": "#55059fff"
+          },
+          {
+            "id": "C1",
+            "layer": "L1",
+            "frame": "F1",
+            "x": 0,
+            "y": 0,
+            "rgba": "#7434dcff"
+          },
+          {
+            "id": "C2",
+            "layer": "L1",
+            "frame": "F2",
+            "x": 0,
+            "y": 0,
+            "rgba": "#936319ff"
+          }
+        ]
+      }
+    },
+    {
+      "file": "linked_cels_offsets.pxproj",
+      "kind": "valid",
+      "description": "8x8, two linked cels sharing cels/links/pair.png with different offsets, plus negative and oversized cels.",
+      "sha256": "043e87a99f1cbb30246de2bd0f5148e4a23452258fa479f8b0d2230e48d7d6ca",
+      "bytes": 2718,
+      "expected": {
+        "name": "Linked Cels & Offsets",
+        "width": 8,
+        "height": 8,
+        "backgroundColor": "#00000000",
+        "layers": 2,
+        "groups": 0,
+        "frames": 2,
+        "cels": 4,
+        "linkedCels": 2,
+        "tags": 0,
+        "paletteColors": 2,
+        "paletteName": null,
+        "paletteColumns": null,
+        "author": null,
+        "projectId": null,
+        "blendModes": [],
+        "features": [
+          "linked-cels",
+          "negative-offset",
+          "oversized-cel",
+          "cel-outside-canvas"
+        ],
+        "probes": [
+          {
+            "id": "C0",
+            "layer": "L1",
+            "frame": "F0",
+            "x": 0,
+            "y": 0,
+            "rgba": "#8bdb01ff"
+          },
+          {
+            "id": "C1",
+            "layer": "L1",
+            "frame": "F1",
+            "x": 0,
+            "y": 0,
+            "rgba": "#8bdb01ff"
+          },
+          {
+            "id": "C2",
+            "layer": "L2",
+            "frame": "F0",
+            "x": 0,
+            "y": 0,
+            "rgba": "#aa0a3eff"
+          },
+          {
+            "id": "C3",
+            "layer": "L2",
+            "frame": "F1",
+            "x": 0,
+            "y": 0,
+            "rgba": "#c9397bff"
+          }
+        ]
+      }
+    },
+    {
+      "file": "extras_author_background.pxproj",
+      "kind": "valid",
+      "description": "4x2, author fields, alpha background, 32-color palette metadata, unknown manifest/palette fields and unknown ZIP assets.",
+      "sha256": "7db77c14e7e63864f924858f2266ff1087dad98d399c59791509c412c1074ccb",
+      "bytes": 2930,
+      "expected": {
+        "name": "Extras & Author",
+        "width": 4,
+        "height": 2,
+        "backgroundColor": "#12345678",
+        "layers": 1,
+        "groups": 0,
+        "frames": 2,
+        "cels": 2,
+        "linkedCels": 0,
+        "tags": 1,
+        "paletteColors": 32,
+        "paletteName": "Fixture Palette",
+        "paletteColumns": 8,
+        "author": "Fixture Author",
+        "projectId": "fixture-extras",
+        "blendModes": [],
+        "features": [
+          "author",
+          "background-alpha",
+          "palette-32",
+          "unknown-manifest-fields",
+          "unknown-palette-fields",
+          "unknown-zip-assets",
+          "project-id"
+        ],
+        "probes": [
+          {
+            "id": "C0",
+            "layer": "L1",
+            "frame": "F0",
+            "x": 0,
+            "y": 0,
+            "rgba": "#c1b163ff"
+          },
+          {
+            "id": "C1",
+            "layer": "L1",
+            "frame": "F1",
+            "x": 0,
+            "y": 0,
+            "rgba": "#e0e0a0ff"
+          }
+        ]
+      }
+    }
+  ],
+  "malformed": [
+    {
+      "file": "bad_schema_v9.pxproj",
+      "kind": "malformed",
+      "description": "Manifest declares older development schemaVersion 9; must be rejected without migration.",
+      "sha256": "c6cf14e084b6239dd20a15418af7e02ac80504e6c3aaa90f582653e7e704e0a2",
+      "bytes": 1183,
+      "expected": {
+        "kind": "InvalidArgument",
+        "contains": [
+          "unsupported schemaVersion 9",
+          "older development schema"
+        ]
+      }
+    },
+    {
+      "file": "bad_schema_v11.pxproj",
+      "kind": "malformed",
+      "description": "Manifest declares future schemaVersion 11; must be rejected as newer than this build.",
+      "sha256": "8b138ecdbbd5480b20da83bc636903886e267ebfe8ac32a55bebcd26d73585d3",
+      "bytes": 1184,
+      "expected": {
+        "kind": "InvalidArgument",
+        "contains": [
+          "unsupported schemaVersion 11",
+          "newer than this build"
+        ]
+      }
+    },
+    {
+      "file": "duplicate_manifest_key.pxproj",
+      "kind": "malformed",
+      "description": "Manifest JSON repeats the name key; strict JSON parsing must reject duplicate keys.",
+      "sha256": "8ec6e9fd00bee29929424ed7596579992f3ed6f3564abd864e4cd2e04db3ccd4",
+      "bytes": 1207,
+      "expected": {
+        "kind": "InvalidArgument",
+        "contains": [
+          "duplicate field",
+          "manifest JSON"
+        ]
+      }
+    },
+    {
+      "file": "missing_manifest.pxproj",
+      "kind": "malformed",
+      "description": "ZIP contains palette and cel but no manifest.json entry.",
+      "sha256": "823e546a1c49a87998970827561495a2920da219a930c2a82e462feb1b2fe8b6",
+      "bytes": 479,
+      "expected": {
+        "kind": "IO",
+        "contains": [
+          "missing zip entry manifest.json"
+        ]
+      }
+    },
+    {
+      "file": "missing_palette.pxproj",
+      "kind": "malformed",
+      "description": "Manifest points at palette.json but the ZIP does not contain it.",
+      "sha256": "eb1a63a663b9aaac443b9a439d2c677c92d61341e5ccc46221289538484dd9c4",
+      "bytes": 970,
+      "expected": {
+        "kind": "InvalidArgument",
+        "contains": [
+          "palette entry palette.json missing"
+        ]
+      }
+    },
+    {
+      "file": "missing_cel_png.pxproj",
+      "kind": "malformed",
+      "description": "Manifest references cels/L1_0.png but the cel PNG is missing from the ZIP.",
+      "sha256": "b2c6f17f6382fa656d81518c5e5091e0bed1319964d36fe7365dc798f5b70afa",
+      "bytes": 941,
+      "expected": {
+        "kind": "IO",
+        "contains": [
+          "missing zip entry cels/L1_0.png"
+        ]
+      }
+    },
+    {
+      "file": "unsafe_entry_path.pxproj",
+      "kind": "malformed",
+      "description": "Valid project plus an extra ZIP entry with a ../ path traversal segment.",
+      "sha256": "910e043e7094bef1d3aff525b3e8f3a56bc016655fa6c58c9016cb6ed27b3e15",
+      "bytes": 1297,
+      "expected": {
+        "kind": "InvalidArgument",
+        "contains": [
+          "unsafe path segment"
+        ]
+      }
+    },
+    {
+      "file": "bad_color_mode.pxproj",
+      "kind": "malformed",
+      "description": "Manifest declares unsupported colorMode indexed instead of rgba8.",
+      "sha256": "16bca3fc3f3143a284db958511562c79b2a4bce78106581573dc542c551330fc",
+      "bytes": 1186,
+      "expected": {
+        "kind": "InvalidArgument",
+        "contains": [
+          "unsupported colorMode"
+        ]
+      }
+    },
+    {
+      "file": "cel_path_mismatch.pxproj",
+      "kind": "malformed",
+      "description": "Cel image path is not the frozen v10 canonical cels/<layerId>_<frameIndex>.png path.",
+      "sha256": "00395ef9a965817c92acdb4bb084bffdef206775a93838c098fe452f1ed0fc95",
+      "bytes": 1184,
+      "expected": {
+        "kind": "InvalidArgument",
+        "contains": [
+          "must be cels/L1_0.png"
+        ]
+      }
+    },
+    {
+      "file": "duplicate_layer_id.pxproj",
+      "kind": "malformed",
+      "description": "Manifest lists the same layer id twice.",
+      "sha256": "02eff83e98a39d6106826592da7919b0c1b7bfdf87c357826f0297cd215c4c6c",
+      "bytes": 1304,
+      "expected": {
+        "kind": "InvalidArgument",
+        "contains": [
+          "layer id L1 already exists"
+        ]
+      }
+    },
+    {
+      "file": "truncated.pxproj",
+      "kind": "malformed",
+      "description": "First half of minimal.pxproj bytes; ZIP container is truncated.",
+      "sha256": "7f216f9328d5a2431d85805beed7f634599b99f46c4a26b79db41a65977f35a4",
+      "bytes": 592,
+      "expected": {
+        "kind": "IO",
+        "contains": []
+      }
+    }
+  ]
+}
