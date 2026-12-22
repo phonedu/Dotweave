@@ -36,6 +36,13 @@ npm run release:verify
 - macOS 构建由 `.github/workflows/macos-build.yml` 提供：支持 `workflow_dispatch` 手动只产 `build-macos` artifact（不创建 Release），也由 `release.yml` 的 `build-macos` job 在 tag 时复用；runner 固定 `macos-15`（arm64），只产 `Dotweave_*_aarch64.dmg`，不写 Apple 账号/证书/公证 secrets。`release:collect`/`release:verify` 与 `SHA256SUMS` 已包含 `.dmg`。
 - 发布说明 `docs/release-notes/v<version>.md`（v0.1.9 之后的版本）必须包含 macOS 安装段、仅 Apple Silicon、ad-hoc 未公证、Gatekeeper 放行（含 `xattr`）与 `aarch64.dmg` 产物名；`release-notes` 脚本会强制校验这些提示。
 
+### macOS runner 排队失败时的补救（2026-12-22 记录）
+
+- 症状：`release.yml` 调用的 reusable `build-macos` 在 GitHub 获取 `macos-15` runner 阶段超时，job 变为 `cancelled`，随后 `Checksums, notes and GitHub Release` 被跳过；Windows/Linux/Android 构建仍可成功。这是 runner 容量问题，不是 DMG 构建或签名失败。
+- 先运行 `gh workflow run macos-build.yml --ref main`，等待独立 `macOS build` workflow 成功并产出 `build-macos` artifact。
+- 若 tag 的 Release run 只有 macOS 失败、其他平台 job 已成功，可用 release job 的相同脚本手工补齐：把 `build-windows`、`build-linux`、`build-android`（来自 Release run）与 `build-macos`（来自独立 run）下载到临时 `dist/`，扁平化目录后依次运行 `node scripts/release-artifacts.mjs sums dist`、`node scripts/release-artifacts.mjs verify dist`、`node scripts/release-notes.mjs --out dist/RELEASE_NOTES.md`，再创建/更新 GitHub Release。
+- 上传大资产遇到连接重置时重试 `gh release upload`；优先创建 draft、逐个上传并核对全部资产（含 `RELEASE_NOTES.md` 与 `SHA256SUMS`）后再执行 `gh release edit --draft=false --title ... --notes-file ...`，避免发布半成品。
+
 ## 发布前检查单
 
 1. `npm run check:full` 全绿。
