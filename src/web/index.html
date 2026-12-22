@@ -896,6 +896,7 @@
 <div id="loss-dialog" hidden role="dialog" aria-modal="true" aria-labelledby="loss-title">
   <div class="dialog">
     <h2 id="loss-title"></h2>
+    <p id="loss-hint" class="dialog-hint" hidden></p>
     <ul id="loss-list"></ul>
     <label id="loss-scale-row" class="dialog-row">导出倍数
       <select id="loss-scale">
@@ -1125,10 +1126,10 @@
         <section class="settings-panel" data-settings-panel="storage">
           <p class="settings-section">导入与存储</p>
           <div class="settings-group">
-            <div class="settings-row"><span>从文件导入工程 / PNG</span><button id="settings-import" type="button">选择文件…</button></div>
+            <div class="settings-row"><span>从文件导入工程 / PNG / Aseprite</span><button id="settings-import" type="button">选择文件…</button></div>
             <div class="settings-row"><span>全部工程备份</span><button id="settings-backup" type="button">导出 .zip</button></div>
           </div>
-          <p class="settings-note">本地工程与快照只存本机；导入工程会新建副本，导入 PNG 会替换当前画布。</p>
+          <p class="settings-note">本地工程与快照只存本机；导入工程与 Aseprite 会新建工程并打开新标签（不覆盖已有记录），导入 PNG 会作为新标签打开（单图层），当前标签保持不变。</p>
         </section>
 
         <section class="settings-panel" data-settings-panel="editor">

@@ -39,6 +39,95 @@ export function uniqueProjectName(name, existingNames) {
   throw new Error('无法生成唯一工程名');
 }
 
+// UI copy for the stable loss-report codes from ADR-068. Unknown codes fall
+// back to the report's own message so newer core versions still display.
+const ASEPRITE_LOSS_COPY = {
+  'indexed-to-rgba': '索引色像素已按文件调色板转换为 RGBA8。',
+  'grayscale-to-rgba': '灰度像素已转换为 RGBA8。',
+  'palette-truncated': '调色板已截断为前 32 色。',
+  'palette-entry-name-dropped': '不支持调色板色块名称，已丢弃。',
+  'layer-background-flag-ignored': '图层的背景标记未保留，已作为普通图层导入。',
+  'blend-mode-mapped': '不支持的图层混合模式已映射为 Normal。',
+  'cel-opacity-baked': 'Cel 不透明度已烘焙进像素 alpha。',
+  'cel-z-index-ignored': '不支持 Cel 的 z-index，已忽略。',
+  'cel-extra-ignored': '已忽略 Cel Extra 数据块。',
+  'linked-cel-unresolved': '无法解析的链接 Cel 已丢弃。',
+  'tilemap-layer-dropped': 'tilemap 图层（及其 Cel）已丢弃。',
+  'reference-layer-dropped': '参考图层已丢弃。',
+  'slice-ignored': '已忽略切片（Slice）数据。',
+  'user-data-ignored': '已忽略 User Data 数据块。',
+  'external-files-ignored': '已忽略外部文件数据块。',
+  'mask-ignored': '已忽略蒙版数据块。',
+  'tag-repeat-ignored': '不支持标签重复次数，已忽略。',
+  'tag-range-clamped': '标签帧范围已裁剪到现有帧范围。',
+  'frame-duration-clamped': '帧时长已限制到 60000 ms 上限。',
+  'frame-duration-defaulted': '未提供帧时长，已使用默认 100 ms。',
+  'color-profile-ignored': '已忽略色彩配置，像素值保持原样。',
+  'unknown-chunk-ignored': '已忽略未知数据块。',
+  'tileset-ignored': '已忽略 Tileset 数据块。',
+  'cel-opacity-ignored': '链接 Cel 的不透明度无法烘焙，已忽略。',
+  'layer-opacity-ignored': '图层的不透明度字段无效，已忽略。',
+};
+
+export function formatAsepriteLossItem(item) {
+  const code = typeof item?.code === 'string' ? item.code : '';
+  const severity = item?.severity === 'info' ? '提示' : '警告';
+  const message = ASEPRITE_LOSS_COPY[code] || String(item?.message || code || '未知变化');
+  const count = Number(item?.count);
+  const base = message.replace(/。$/, '');
+  const suffix = Number.isFinite(count) && count > 1 ? `（${count} 处）` : '';
+  const tail = /[.!?]$/.test(base) ? '' : '。';
+  return `${severity}：${base}${suffix}${tail}`;
+}
+
+const ASEPRITE_ERROR_COPY = {
+  'truncated-header': '文件头不完整',
+  'invalid-magic': '不是有效的 .aseprite 文件',
+  'invalid-canvas': '画布尺寸无效',
+  'canvas-too-large': '画布超过 1024×1024 上限',
+  'unsupported-depth': '不支持的色深（仅支持 RGBA、灰度与索引色）',
+  'no-frames': '文件不包含任何帧',
+  'too-many-frames': '帧数超过上限（64 帧）',
+  'invalid-frame-magic': '帧标识无效',
+  'invalid-frame-size': '帧大小无效',
+  'truncated-frame': '文件被截断（帧数据不完整）',
+  'chunk-out-of-bounds': '数据块越界',
+  'truncated-chunk': '文件被截断（数据块不完整）',
+  'too-many-chunks': '数据块数量超过上限',
+  'too-many-layers': '图层数超过上限（64 层）',
+  'too-many-cels': 'Cel 数量超过上限',
+  'invalid-string': '字符串数据无效',
+  'invalid-cel': 'Cel 数据无效',
+  'invalid-zlib': '压缩 Cel 数据损坏',
+  'decoded-pixels-too-large': '解码后的像素总量超过上限',
+  'cel-too-large': 'Cel 尺寸或像素数超过上限（1024×1024）',
+  'invalid-palette': '调色板数据无效',
+  'palette-too-large': '调色板条目数超过上限',
+  'invalid-tags': '标签数据无效',
+  'invalid-layer-hierarchy': '图层组层级无效或超过 8 层',
+  'unsupported-layer-type': '图层类型不受支持',
+  'missing-palette-entry': '索引色引用了缺失的调色板条目',
+  'no-usable-layers': '没有可导入的图层（tilemap 与参考图层不会导入）',
+  'invalid-document': '无法生成工程文档',
+  'group-depth-exceeded': '图层组嵌套超过 8 层',
+  'duplicate-cel': '存在重复的 Cel',
+  'frame-size-mismatch': '帧大小与实际数据不一致',
+  'trailing-bytes': '文件末尾存在多余数据',
+  'decompressed-size-mismatch': '解压后的 Cel 大小与声明不一致',
+  'input-too-large': '文件超过读取上限',
+};
+
+export function formatAsepriteError(error) {
+  const raw = String(typeof error === 'string' ? error : error?.message || error || '').trim();
+  const match = /aseprite error \(([a-z0-9-]+)\):\s*(.*)/i.exec(raw);
+  if (!match) return raw || '未知错误';
+  const [, code, detail] = match;
+  const label = ASEPRITE_ERROR_COPY[code];
+  if (label) return `${label}（${code}）`;
+  if (detail) return `${detail}（${code}）`;
+  return code;
+}
+
 export function createProjectUuid(cryptoImpl = globalThis.crypto) {
   if (cryptoImpl?.randomUUID) return cryptoImpl.randomUUID();
   if (!cryptoImpl?.getRandomValues) throw new Error('当前环境无法生成安全的工程 UUID');

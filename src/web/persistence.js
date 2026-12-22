@@ -50,7 +50,12 @@ import {
 import { fitView, refreshCanvas } from './render.js';
 import { schedulePush, markRemoteAdopted } from './sync/index.js';
 import init, { Session } from './pkg/pixel_wasm.js';
-import { createProjectUuid, importAsepriteProject } from './aseprite-persistence.js';
+import {
+  createProjectUuid,
+  formatAsepriteError,
+  formatAsepriteLossItem,
+  importAsepriteProject,
+} from './aseprite-persistence.js';
 import { PREF_KEYS, getJSON, getString, setJSON, setString } from './prefs.js';
 import {
   appendTraceEntry,
@@ -840,6 +845,13 @@ export async function importAsepriteBytes(bytes, fileName) {
   return result;
 }
 
+function closeImportDialogs() {
+  const projects = $('#projects-dialog');
+  if (projects) projects.hidden = true;
+  const settings = $('#settings-dialog');
+  if (settings) settings.hidden = true;
+}
+
 export async function openFile(file) {
   // Flush pending edits before the session is replaced.
   if (state.session && !(await autosave())) {
@@ -887,6 +899,7 @@ export async function openFile(file) {
     updateDirty();
     updateTitle();
     const ok = await autosave();
+    closeImportDialogs();
     toast(ok ? '已导入 PNG（新标签，单图层）' : '已导入，但保存到本机失败');
     if (ok) {
       showSaveNotice(`已导入 PNG：${state.cw}×${state.ch}，单图层；当前标签保持不变`);
@@ -895,14 +908,17 @@ export async function openFile(file) {
   }
 
   if (/\.aseprite$/i.test(file.name) || isAsepriteBytes(buf)) {
+    let result;
     try {
-      const result = await importAsepriteBytes(buf, file.name);
-      toast('已导入 Aseprite 工程（新标签）');
-      return result;
+      result = await importAsepriteBytes(buf, file.name);
     } catch (e) {
-      toast(`无法导入 Aseprite：${e.message || e}`);
+      toast(`无法导入 Aseprite：${formatAsepriteError(e)}`);
       return null;
     }
+    closeImportDialogs();
+    await showAsepriteReport(result);
+    toast('已导入 Aseprite 工程（新标签）');
+    return result;
   }
 
   if ((file.type || '').startsWith('image/') || /\.png$/i.test(file.name)) {
@@ -921,6 +937,7 @@ export async function openFile(file) {
   doc.dirty = false;
   mirrorDoc(doc);
   updateDirty();
+  closeImportDialogs();
   // A freshly imported document is clean, so only a forced save persists it.
   const ok = await autosave(true);
   toast(ok ? '已导入工程' : '已导入，但保存到本机失败');
@@ -1199,7 +1216,7 @@ export async function openProjectsDialog(options = {}) {
     if (hero) hero.hidden = false;
     if (heroKicker) heroKicker.textContent = '开始创作';
     if (heroName) heroName.textContent = '新建或导入第一个工程';
-    if (heroMeta) heroMeta.textContent = '从空白画布开始，或导入已有 .pxproj / PNG';
+    if (heroMeta) heroMeta.textContent = '从空白画布开始，或在设置中导入已有 .pxproj / PNG / .aseprite';
     continueBtn.hidden = false;
     continueBtn.textContent = '新建工程';
     continueBtn.onclick = () => $('#projects-new').click();
@@ -1545,11 +1562,31 @@ const LOSS_COPY = {
   },
 };
 
+function restoreDialogFocus(opener) {
+  if (opener && opener.isConnected && opener.offsetParent !== null) {
+    try { opener.focus(); } catch { /* ignore */ }
+  }
+}
+
+function resetLossDialogChrome() {
+  const hint = $('#loss-hint');
+  if (hint) {
+    hint.hidden = true;
+    hint.textContent = '';
+  }
+  const cancel = $('#loss-cancel');
+  cancel.hidden = false;
+  const ok = $('#loss-ok');
+  ok.textContent = '继续';
+}
+
 // Show the exchange-format loss report and resolve with the user's choice.
 function showLossDialog(kind, { withScale = false, allowSkip = false } = {}) {
   return new Promise((resolve) => {
     const copy = LOSS_COPY[kind];
     const dialog = $('#loss-dialog');
+    const opener = document.activeElement;
+    resetLossDialogChrome();
     $('#loss-title').textContent = copy.title;
     const list = $('#loss-list');
     list.replaceChildren(
@@ -1566,6 +1603,8 @@ function showLossDialog(kind, { withScale = false, allowSkip = false } = {}) {
     const finish = (result) => {
       dialog.hidden = true;
       dialog._cancel = null;
+      resetLossDialogChrome();
+      restoreDialogFocus(opener);
       resolve(result);
     };
     dialog._cancel = () => finish({ ok: false });
@@ -1576,6 +1615,52 @@ function showLossDialog(kind, { withScale = false, allowSkip = false } = {}) {
         skip: allowSkip && $('#loss-skip').checked,
       });
     $('#loss-cancel').onclick = () => finish({ ok: false });
+    dialog.hidden = false;
+    $('#loss-ok').focus();
+  });
+}
+
+// Show the post-import `.aseprite` loss report (or "no loss") in the shared
+// loss dialog; resolves when the user closes it.
+function showAsepriteReport(result) {
+  return new Promise((resolve) => {
+    const dialog = $('#loss-dialog');
+    const opener = document.activeElement;
+    resetLossDialogChrome();
+    const items = Array.isArray(result?.lossReport?.items) ? result.lossReport.items : [];
+    const name = result?.name || result?.document?.name || '未命名';
+    $('#loss-title').textContent = '已导入 Aseprite 工程';
+    const hint = $('#loss-hint');
+    if (hint) {
+      hint.textContent = items.length
+        ? `「${name}」已作为新工程打开并保存在本机；导入时进行了以下转换或忽略：`
+        : `「${name}」已作为新工程打开并保存在本机，导入过程没有损失。`;
+      hint.hidden = false;
+    }
+    const list = $('#loss-list');
+    const lines = items.length
+      ? items.map(formatAsepriteLossItem)
+      : ['无损失：图层、帧、Cel、调色板与标签已完整导入。'];
+    list.replaceChildren(
+      ...lines.map((text) => {
+        const li = document.createElement('li');
+        li.textContent = text;
+        return li;
+      })
+    );
+    $('#loss-scale-row').hidden = true;
+    $('#loss-skip-row').hidden = true;
+    $('#loss-cancel').hidden = true;
+    $('#loss-ok').textContent = '关闭';
+    const finish = () => {
+      dialog.hidden = true;
+      dialog._cancel = null;
+      resetLossDialogChrome();
+      restoreDialogFocus(opener);
+      resolve();
+    };
+    dialog._cancel = finish;
+    $('#loss-ok').onclick = finish;
     dialog.hidden = false;
     $('#loss-ok').focus();
   });

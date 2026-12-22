@@ -1550,6 +1550,7 @@ html[data-hand="left"] #panels.collapsed {
   #project-action-dialog .dialog,
   #canvas-dialog .dialog,
   #settings-dialog .dialog { max-height: min(76vh, calc(100dvh - 40px)); overflow-y: auto; }
+  #loss-dialog .dialog { max-height: min(76vh, calc(100dvh - 40px)); }
 }
 .preset-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 4px 0 12px; }
 .preset-grid button, .anchor-grid button {
@@ -1888,8 +1889,15 @@ html[data-hand="left"] #panels.collapsed {
 #settings-dialog .cloud-row button:hover { background: var(--state-hover); }
 #settings-dialog .cloud-row button:disabled { opacity: .5; }
 
-#loss-list { margin: 0 0 12px; padding-inline-start: 18px; color: var(--text-secondary); font-size: 13px; }
+#loss-dialog .dialog { overflow: hidden; }
+#loss-title, #loss-hint, #loss-list li { overflow-wrap: anywhere; }
+#loss-list {
+  margin: 0 0 12px; padding-inline-start: 18px; color: var(--text-secondary); font-size: 13px;
+  min-height: 0; overflow-y: auto;
+}
 #loss-list li { margin: 4px 0; }
+#loss-dialog .dialog-actions button[hidden],
+#loss-dialog #loss-hint[hidden] { display: none; }
 .dialog-row { display: flex; gap: 8px; align-items: center; margin: 12px 0; font-size: 13px; }
 .dialog-row[hidden] { display: none; }
 #loss-scale {

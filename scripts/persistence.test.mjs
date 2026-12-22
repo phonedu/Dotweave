@@ -1,8 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 
 import {
   createProjectUuid,
+  formatAsepriteError,
+  formatAsepriteLossItem,
   importAsepriteProject,
   sanitizeAsepriteProjectName,
   uniqueProjectName,
@@ -192,4 +195,75 @@ test('aseprite name sanitization handles empty names and uuid fallback stays val
   };
   const id = createProjectUuid(fakeCrypto);
   assert.match(id, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+});
+
+test('aseprite loss items use localized copy, counts and report fallback', () => {
+  assert.equal(
+    formatAsepriteLossItem({ code: 'indexed-to-rgba', severity: 'info', message: 'Indexed.' }),
+    '提示：索引色像素已按文件调色板转换为 RGBA8。',
+  );
+  assert.equal(
+    formatAsepriteLossItem({ code: 'tilemap-layer-dropped', severity: 'warning', message: 'Dropped.', count: 3 }),
+    '警告：tilemap 图层（及其 Cel）已丢弃（3 处）。',
+  );
+  assert.equal(
+    formatAsepriteLossItem({ code: 'future-code', severity: 'warning', message: 'Future loss.' }),
+    '警告：Future loss.',
+  );
+});
+
+test('aseprite errors map known codes to readable Chinese and keep unknown detail', () => {
+  assert.equal(
+    formatAsepriteError(new Error('aseprite error (invalid-magic): header magic mismatch')),
+    '不是有效的 .aseprite 文件（invalid-magic）',
+  );
+  assert.equal(
+    formatAsepriteError('aseprite error (no-usable-layers): only group layers'),
+    '没有可导入的图层（tilemap 与参考图层不会导入）（no-usable-layers）',
+  );
+  assert.equal(
+    formatAsepriteError('aseprite error (future-code): future detail'),
+    'future detail（future-code）',
+  );
+  assert.equal(formatAsepriteError(new Error('保存失败，已取消导入')), '保存失败，已取消导入');
+});
+
+test('every ADR-068 loss code has localized Chinese copy', () => {
+  const codes = [
+    'indexed-to-rgba', 'grayscale-to-rgba', 'palette-truncated', 'palette-entry-name-dropped',
+    'layer-background-flag-ignored', 'blend-mode-mapped', 'cel-opacity-baked', 'cel-z-index-ignored',
+    'cel-extra-ignored', 'linked-cel-unresolved', 'tilemap-layer-dropped', 'reference-layer-dropped',
+    'slice-ignored', 'user-data-ignored', 'external-files-ignored', 'mask-ignored',
+    'tag-repeat-ignored', 'tag-range-clamped', 'frame-duration-clamped', 'frame-duration-defaulted',
+    'color-profile-ignored', 'unknown-chunk-ignored', 'tileset-ignored', 'cel-opacity-ignored',
+    'layer-opacity-ignored',
+  ];
+  for (const code of codes) {
+    const text = formatAsepriteLossItem({ code, severity: 'warning', message: 'RAW_MESSAGE' });
+    assert.ok(!text.includes('RAW_MESSAGE'), `${code} fell back to the English report message`);
+    assert.ok(/^警告：.+。$/.test(text), `${code} produced malformed copy: ${text}`);
+  }
+});
+
+test('every parser/mapping error code has localized Chinese copy', () => {
+  const codes = [
+    'truncated-header', 'invalid-magic', 'invalid-canvas', 'canvas-too-large', 'unsupported-depth',
+    'no-frames', 'too-many-frames', 'invalid-frame-magic', 'invalid-frame-size', 'truncated-frame',
+    'chunk-out-of-bounds', 'truncated-chunk', 'too-many-chunks', 'too-many-layers', 'too-many-cels',
+    'invalid-string', 'invalid-cel', 'invalid-zlib', 'decoded-pixels-too-large', 'cel-too-large',
+    'invalid-palette', 'palette-too-large', 'invalid-tags', 'invalid-layer-hierarchy',
+    'unsupported-layer-type', 'missing-palette-entry', 'no-usable-layers', 'invalid-document',
+    'group-depth-exceeded', 'duplicate-cel', 'frame-size-mismatch', 'trailing-bytes',
+    'decompressed-size-mismatch', 'input-too-large',
+  ];
+  const manifest = JSON.parse(readFileSync(new URL(
+    '../src/crates/pixel-io/tests/fixtures/aseprite/manifest.json',
+    import.meta.url,
+  ), 'utf8'));
+  const fixtureCodes = manifest.malformed.map((entry) => entry.expectedError);
+  for (const code of new Set([...codes, ...fixtureCodes])) {
+    const text = formatAsepriteError(`aseprite error (${code}): RAW_DETAIL`);
+    assert.ok(!text.includes('RAW_DETAIL'), `${code} fell back to raw detail: ${text}`);
+    assert.ok(text.endsWith(`（${code}）`), `${code} lost its stable code: ${text}`);
+  }
 });

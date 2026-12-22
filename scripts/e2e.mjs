@@ -117,6 +117,9 @@ function makeTestPng(width, height) {
   ]);
 }
 
+const ASEPRITE_FIXTURES = path.join(ROOT, "src/crates/pixel-io/tests/fixtures/aseprite");
+const asepriteFixture = (name) => readFileSync(path.join(ASEPRITE_FIXTURES, name));
+
 // Create/open/export moved into the "more" menu ; save stays in the bar.
 async function openMore(page) {
   await page.locator("#btn-more").click();
@@ -1297,6 +1300,314 @@ async function main() {
       await page.mouse.up();
       const after = await page.evaluate(() => window.__pt.session().content_hash());
       assert(after !== before, "app stopped accepting edits after a rejected import");
+    });
+
+    await runStep("Aseprite import shows loss report, unique names and readable errors", async () => {
+      await newCanvas(page, 16, 16, "aseprite-base");
+      const baseId = await page.evaluate(() => window.__pt.session().project_id());
+      const importAseprite = async (fileName, fixtureName) => {
+        await openSettingsImport(page);
+        await page.setInputFiles("#file-input", {
+          name: fileName,
+          mimeType: "application/octet-stream",
+          buffer: asepriteFixture(fixtureName),
+        });
+      };
+      const sessionSummary = () =>
+        page.evaluate(() => {
+          const session = window.__pt.session();
+          return {
+            id: session.project_id(),
+            name: document.querySelector("#doc-name").value,
+            width: session.canvas_width(),
+            height: session.canvas_height(),
+            frames: JSON.parse(session.frames_json()).length,
+            layers: JSON.parse(session.layers_json()).length,
+            hash: session.content_hash(),
+            docs: window.__pt.docs().length,
+          };
+        });
+
+      // Lossless import: no-loss dialog, new project/tab, base record intact.
+      await importAseprite("hero.aseprite", "rgba_multiframe.aseprite");
+      await page.waitForSelector("#loss-dialog:not([hidden])");
+      assert(
+        (await page.locator("#loss-title").textContent()) === "已导入 Aseprite 工程",
+        "Aseprite report title missing"
+      );
+      const noLossHint = await page.locator("#loss-hint").textContent();
+      assert(
+        noLossHint.includes("hero") && noLossHint.includes("没有损失"),
+        `no-loss hint wrong: ${noLossHint}`
+      );
+      const noLossItems = await page.locator("#loss-list li").allTextContents();
+      assert(
+        noLossItems.length === 1 && noLossItems[0].includes("无损失"),
+        `no-loss report items wrong: ${JSON.stringify(noLossItems)}`
+      );
+      assert(!(await page.locator("#loss-cancel").isVisible()), "Aseprite report leaked cancel");
+      assert(!(await page.locator("#loss-scale-row").isVisible()), "Aseprite report leaked scale");
+      assert(!(await page.locator("#loss-skip-row").isVisible()), "Aseprite report leaked skip");
+      assert((await page.locator("#loss-ok").textContent()) === "关闭", "Aseprite report ok label");
+      // Escape/back also closes a report, through dialog._cancel.
+      await page.keyboard.press("Escape");
+      await page.waitForSelector("#loss-dialog", { state: "hidden" });
+      await waitToast(page, "已导入 Aseprite 工程（新标签）");
+      const first = await sessionSummary();
+      assert(first.id !== baseId, "Aseprite import reused the source project id");
+      assert(first.name === "hero", `Aseprite project name is ${first.name}`);
+      assert(
+        first.width === 8 && first.height === 8 && first.frames === 3 && first.layers === 1,
+        `Aseprite structure wrong: ${JSON.stringify(first)}`
+      );
+      const recordsAfterFirst = (await readEditorDb(page)).projects;
+      assert(
+        recordsAfterFirst.some((rec) => rec.id === baseId && rec.name === "aseprite-base"),
+        "Aseprite import overwrote the current project record"
+      );
+      assert(
+        recordsAfterFirst.some((rec) => rec.id === first.id && rec.name === "hero"),
+        "Aseprite import did not create a new local record"
+      );
+
+      // The shared loss dialog must restore the PNG pre-confirm UI after a report.
+      const beforePng = await sessionSummary();
+      await openSettingsImport(page);
+      await page.setInputFiles("#file-input", {
+        name: "cancel-me.png",
+        mimeType: "image/png",
+        buffer: makeTestPng(4, 4),
+      });
+      await page.waitForSelector("#loss-dialog:not([hidden])");
+      assert((await page.locator("#loss-title").textContent()) === "导入 PNG", "PNG pre-confirm title wrong");
+      assert(await page.locator("#loss-cancel").isVisible(), "PNG pre-confirm lost its cancel button");
+      assert((await page.locator("#loss-ok").textContent()) === "继续", "PNG pre-confirm lost its ok label");
+      assert(!(await page.locator("#loss-hint").isVisible()), "PNG pre-confirm leaked the Aseprite hint");
+      await page.locator("#loss-cancel").click();
+      await page.waitForSelector("#loss-dialog", { state: "hidden" });
+      const afterPngCancel = await sessionSummary();
+      assert(
+        afterPngCancel.id === beforePng.id && afterPngCancel.docs === beforePng.docs,
+        "canceling the PNG pre-confirm changed the document"
+      );
+
+      // Re-importing the same name gets a unique suffix and fresh identity.
+      await importAseprite("hero.aseprite", "rgba_multiframe.aseprite");
+      await page.waitForSelector("#loss-dialog:not([hidden])");
+      await page.locator("#loss-ok").click();
+      await page.waitForSelector("#loss-dialog", { state: "hidden" });
+      const second = await sessionSummary();
+      assert(second.id !== first.id, "second Aseprite import reused the first id");
+      assert(second.name === "hero 2", `duplicate Aseprite name is ${second.name}`);
+      assert(
+        second.frames === 3 && second.width === 8 && second.height === 8,
+        `second Aseprite import structure wrong: ${JSON.stringify(second)}`
+      );
+
+      // Lossy import surfaces localized items with counts.
+      await importAseprite("palette.aseprite", "indexed_large_palette.aseprite");
+      await page.waitForSelector("#loss-dialog:not([hidden])");
+      const lossyItems = await page.locator("#loss-list li").allTextContents();
+      assert(lossyItems.length === 3, `expected 3 loss items, got ${JSON.stringify(lossyItems)}`);
+      assert(
+        lossyItems.some((text) => text.includes("提示：索引色像素已按文件调色板转换为 RGBA8")),
+        `indexed loss item missing: ${JSON.stringify(lossyItems)}`
+      );
+      assert(
+        lossyItems.some((text) => text.includes("警告：调色板已截断为前 32 色")),
+        `palette truncation item missing: ${JSON.stringify(lossyItems)}`
+      );
+      assert(
+        lossyItems.some((text) => text.includes("警告：不支持调色板色块名称")),
+        `palette name item missing: ${JSON.stringify(lossyItems)}`
+      );
+      assert(
+        (await page.locator("#loss-hint").textContent()).includes("palette"),
+        "lossy report hint missing project name"
+      );
+      await page.locator("#loss-ok").click();
+      await page.waitForSelector("#loss-dialog", { state: "hidden" });
+      const lossy = await sessionSummary();
+      assert(lossy.name === "palette" && lossy.id !== second.id, "lossy Aseprite import identity wrong");
+
+      // Malformed and over-limit files give readable errors without side effects.
+      const beforeBad = await sessionSummary();
+      const beforeBadRecords = (await readEditorDb(page)).projects.length;
+      await importAseprite("broken.aseprite", "bad_header_magic.aseprite");
+      await waitToast(page, "无法导入 Aseprite：不是有效的 \\.aseprite 文件（invalid-magic）");
+      const afterBad = await sessionSummary();
+      assert(
+        afterBad.id === beforeBad.id && afterBad.hash === beforeBad.hash && afterBad.docs === beforeBad.docs,
+        "malformed Aseprite import changed the current document or tabs"
+      );
+      assert(
+        (await readEditorDb(page)).projects.length === beforeBadRecords,
+        "malformed Aseprite import created a record"
+      );
+      await importAseprite("huge.aseprite", "oversize_canvas.aseprite");
+      await waitToast(page, "无法导入 Aseprite：画布超过 1024×1024 上限（canvas-too-large）");
+      const afterOversize = await sessionSummary();
+      assert(
+        afterOversize.id === beforeBad.id && afterOversize.hash === beforeBad.hash
+          && afterOversize.docs === beforeBad.docs,
+        "over-limit Aseprite import changed the current document or tabs"
+      );
+      assert(
+        (await readEditorDb(page)).projects.length === beforeBadRecords,
+        "over-limit Aseprite import created a record"
+      );
+      await page.evaluate(() => window.__pt.closeOtherTabs());
+    });
+
+    await runStep("Home has no import entry and Aseprite loss report fits a 390px viewport", async () => {
+      const hctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+      const hp = await hctx.newPage();
+      const errs = [];
+      hp.on("pageerror", (error) => errs.push(String(error)));
+      try {
+        await hp.goto(`${base}/`, { waitUntil: "domcontentloaded" });
+        await hp.waitForSelector("#projects-dialog:not([hidden])");
+        await hp.waitForFunction(
+          () => /新建或导入第一个工程/.test(document.querySelector("#home-hero-name").textContent),
+          undefined,
+          { timeout: 10000 }
+        );
+        const homeFit = await hp.evaluate(() => {
+          const shell = document.querySelector(".home-shell");
+          const settings = document.querySelector("#gallery-settings").getBoundingClientRect();
+          const create = document.querySelector("#projects-new").getBoundingClientRect();
+          return {
+            importExists: Boolean(document.querySelector("#home-import")),
+            scroll: shell.scrollWidth,
+            client: shell.clientWidth,
+            settingsLeft: settings.left,
+            settingsRight: settings.right,
+            createLeft: create.left,
+            createRight: create.right,
+            width: innerWidth,
+          };
+        });
+        assert(!homeFit.importExists, "Home still has an import button");
+        assert(
+          homeFit.scroll <= homeFit.client + 1,
+          `Home overflows horizontally at 390: ${JSON.stringify(homeFit)}`
+        );
+        assert(
+          homeFit.settingsLeft >= -1 && homeFit.settingsRight <= homeFit.width + 1
+            && homeFit.createLeft >= -1 && homeFit.createRight <= homeFit.width + 1,
+          `Home actions leave a 390px viewport: ${JSON.stringify(homeFit)}`
+        );
+
+        const longName = "A".repeat(60);
+        await hp.goto(`${base}/?debug=1`);
+        await waitSession(hp);
+        await openSettingsImport(hp);
+        await hp.setInputFiles("#file-input", {
+          name: `${longName}.aseprite`,
+          mimeType: "application/octet-stream",
+          buffer: asepriteFixture("extra_chunks.aseprite"),
+        });
+        await hp.waitForSelector("#loss-dialog:not([hidden])");
+        const report = await hp.evaluate(() => {
+          const dialog = document.querySelector("#loss-dialog .dialog");
+          const list = document.querySelector("#loss-list");
+          const rect = dialog.getBoundingClientRect();
+          const ok = document.querySelector("#loss-ok").getBoundingClientRect();
+          return {
+            title: document.querySelector("#loss-title").textContent,
+            hint: document.querySelector("#loss-hint").textContent,
+            items: [...document.querySelectorAll("#loss-list li")].map((li) => li.textContent),
+            scroll: dialog.scrollWidth,
+            client: dialog.clientWidth,
+            listScroll: list.scrollWidth,
+            listClient: list.clientWidth,
+            left: rect.left,
+            right: rect.right,
+            top: rect.top,
+            bottom: rect.bottom,
+            okBottom: ok.bottom,
+            width: innerWidth,
+            height: innerHeight,
+            homeHidden: document.querySelector("#projects-dialog").hidden,
+            cancelVisible: !document.querySelector("#loss-cancel").hidden,
+          };
+        });
+        assert(report.title === "已导入 Aseprite 工程", `390 report title wrong: ${report.title}`);
+        assert(report.hint.includes(longName), "390 report hint lost the long project name");
+        assert(report.items.length === 7, `expected 7 loss items, got ${JSON.stringify(report.items)}`);
+        assert(
+          report.items.some((text) => text.includes("已忽略未知数据块")),
+          `390 report missing localized item: ${JSON.stringify(report.items)}`
+        );
+        assert(
+          report.scroll <= report.client + 1 && report.listScroll <= report.listClient + 1,
+          `Aseprite report overflows horizontally at 390: ${JSON.stringify(report)}`
+        );
+        assert(
+          report.left >= -1 && report.right <= report.width + 1
+            && report.top >= -1 && report.bottom <= report.height + 1,
+          `Aseprite report leaves a 390px viewport: ${JSON.stringify(report)}`
+        );
+        assert(report.okBottom <= report.height + 1, "Aseprite report close button is unreachable");
+        assert(!report.cancelVisible, "Aseprite report shows a cancel button");
+
+        // A short viewport forces the report list to scroll while keeping the
+        // close action reachable without horizontal overflow.
+        await hp.setViewportSize({ width: 390, height: 360 });
+        await hp.waitForTimeout(120);
+        const tall = await hp.evaluate(() => {
+          const dialog = document.querySelector("#loss-dialog .dialog");
+          const list = document.querySelector("#loss-list");
+          const rect = dialog.getBoundingClientRect();
+          const ok = document.querySelector("#loss-ok").getBoundingClientRect();
+          return {
+            listScroll: list.scrollHeight,
+            listClient: list.clientHeight,
+            okBottom: ok.bottom,
+            top: rect.top,
+            bottom: rect.bottom,
+            scroll: dialog.scrollWidth,
+            client: dialog.clientWidth,
+            height: innerHeight,
+          };
+        });
+        assert(
+          tall.listScroll > tall.listClient,
+          `short viewport did not scroll the loss list: ${JSON.stringify(tall)}`
+        );
+        assert(
+          tall.top >= -1 && tall.bottom <= tall.height + 1 && tall.okBottom <= tall.height + 1,
+          `Aseprite report actions leave a 360px-tall viewport: ${JSON.stringify(tall)}`
+        );
+        assert(tall.scroll <= tall.client + 1, `short viewport report overflows horizontally: ${JSON.stringify(tall)}`);
+        await hp.setViewportSize({ width: 390, height: 844 });
+        await hp.waitForTimeout(120);
+
+        await hp.locator("#loss-ok").click();
+        await hp.waitForSelector("#loss-dialog", { state: "hidden" });
+        await hp.waitForFunction(
+          () => /已导入 Aseprite 工程/.test(document.querySelector("#toast").textContent),
+          undefined,
+          { timeout: 10000 }
+        );
+        const imported = await hp.evaluate(() => {
+          const session = window.__pt.session();
+          return {
+            name: document.querySelector("#doc-name").value,
+            tab: document.querySelector(".doc-tab.active .name")?.textContent?.trim() || "",
+            width: session.canvas_width(),
+            frames: JSON.parse(session.frames_json()).length,
+          };
+        });
+        assert(
+          imported.name === longName && imported.tab === longName
+            && imported.width === 8 && imported.frames === 1,
+          `Settings Aseprite import wrong: ${JSON.stringify(imported)}`
+        );
+        assert(errs.length === 0, `page errors during Aseprite import: ${errs.join("; ")}`);
+      } finally {
+        await hctx.close();
+      }
     });
 
     await runStep("selection clips painting outside the rectangle", async () => {
