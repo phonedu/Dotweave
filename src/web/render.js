@@ -101,6 +101,11 @@ export function fitView() {
 }
 
 let checkerColors = null;
+// Built checkerboards keyed by geometry and theme. Rebuilding the whole board
+// with per-cell fillRect on every stroke frame costs ~13 ms; reuse the bitmap
+// while the canvas rect and checker cells stay put.
+const checkerCache = new Map();
+const CHECKER_CACHE_LIMIT = 8;
 
 // Canvas overlays read the same tokens as the chrome. The checker pattern is a
 // cached bitmap, so a theme switch must invalidate both caches.
@@ -113,6 +118,7 @@ function checkerPair() {
 
 export function invalidateTheme() {
   checkerColors = null;
+  checkerCache.clear();
   invalidateThemeTokens();
 }
 
@@ -185,22 +191,37 @@ function paintChecker(r, cell) {
   const originY = r.y * dpr;
   const cellPx = Math.max(1, cell * dpr);
   const pair = checkerPair();
+  // Round the float geometry so a zoom in/out landing on the same pixel grid
+  // reuses its board instead of rebuilding it on a 1e-13 float difference.
+  const key = `${dx0}|${dy0}|${dx1}|${dy1}|${originX.toFixed(2)}|${originY.toFixed(2)}|${cellPx.toFixed(2)}|${pair.a}|${pair.b}`;
+  let board = checkerCache.get(key);
+  if (!board) {
+    board = document.createElement('canvas');
+    board.width = dx1 - dx0;
+    board.height = dy1 - dy0;
+    const bctx = board.getContext('2d');
+    for (let dy = dy0; dy < dy1; dy++) {
+      const y = dy + 0.5;
+      const row = Math.floor((y - originY) / cellPx);
+      let dx = dx0;
+      while (dx < dx1) {
+        const col = Math.floor((dx + 0.5 - originX) / cellPx);
+        const boundary = originX + (col + 1) * cellPx;
+        const end = Math.min(dx1, Math.max(dx + 1, Math.ceil(boundary)));
+        bctx.fillStyle = ((row + col) & 1) === 0 ? pair.a : pair.b;
+        bctx.fillRect(dx - dx0, dy - dy0, end - dx, 1);
+        dx = end;
+      }
+    }
+    checkerCache.set(key, board);
+    if (checkerCache.size > CHECKER_CACHE_LIMIT) {
+      checkerCache.delete(checkerCache.keys().next().value);
+    }
+  }
   const tf = vctx.getTransform();
   vctx.save();
   vctx.setTransform(1, 0, 0, 1, 0, 0);
-  for (let dy = dy0; dy < dy1; dy++) {
-    const y = dy + 0.5;
-    const row = Math.floor((y - originY) / cellPx);
-    let dx = dx0;
-    while (dx < dx1) {
-      const col = Math.floor((dx + 0.5 - originX) / cellPx);
-      const boundary = originX + (col + 1) * cellPx;
-      const end = Math.min(dx1, Math.max(dx + 1, Math.ceil(boundary)));
-      vctx.fillStyle = ((row + col) & 1) === 0 ? pair.a : pair.b;
-      vctx.fillRect(dx, dy, end - dx, 1);
-      dx = end;
-    }
-  }
+  vctx.drawImage(board, dx0, dy0);
   vctx.setTransform(tf);
   vctx.restore();
 }
