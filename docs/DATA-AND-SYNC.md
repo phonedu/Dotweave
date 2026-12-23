@@ -13,6 +13,15 @@
 
 每个壳/浏览器各自拥有 IndexedDB 数据库 `pixeltool`：`projects`、`projectMeta`、`snapshots`、`themes`、`themeAssets`。`pixeltool` 是历史内部标识，为兼容本机旧数据保留，不影响产品显示名称。
 
+## 导入、删除与迁移边界（重要）
+
+- **导入是复制**：从文件导入 `.pxproj`（以及后续的备份 ZIP/文件夹批量导入）会把工程字节复制进当前壳的本机工程库，并作为独立的新工程记录保存；软件不保存对来源文件或来源文件夹的路径引用，导入完成后软件运行时不再读取来源位置。
+- **来源可以删，软件内工程还在**：导入成功后，删除、移动或重命名来源文件夹/文件不会影响软件内工程；反过来，在软件内继续编辑也不会自动改写原来源文件，需要重新导出才会生成新的 `.pxproj`。
+- **软件内数据会随应用数据消失**：本机工程库只在当前浏览器/桌面壳/Android 壳的数据目录里；清除站点/应用数据、卸载软件、使用隐私模式或换壳/换设备都会丢失，必须提前导出 `.pxproj` 或全部工程备份 ZIP。卸载软件不会删除你之前保存到系统文件夹的 `.pxproj`/备份 ZIP。
+- **换品牌/换应用标识不自动迁移**：不同应用标识的应用数据目录相互独立，升级后旧版本机工程不会自动出现；必须在旧版逐个导出 `.pxproj`（或解压「备份全部工程」ZIP 取出 `.pxproj`），安装新版后从「设置 → 导入与存储 → 从文件导入工程」逐个导入。
+- **当前备份 ZIP 需先解压**：0.1.11 的导入入口只接受单个 `.pxproj`/PNG/Aseprite，不能直接选择 `pixweft-backup-*.zip`；请先解压 ZIP 再选择里面的 `.pxproj`，下一版本将支持直接导入备份 ZIP。更完整的数据安全约定见本页后续的备份与冲突章节。
+
+
 localStorage（每个壳/origin 各自一份）：`pixeltool:last`、`pixeltool:theme`、`pixeltool:themeCache`、`pixeltool:themeHcDeleted`、`pixeltool:sync:v2:state`（每后端基线与上次结果，不含令牌）、`pixeltool:sync:v2:secrets`（本机后端凭据）、`pixeltool:sync:device`、`pixeltool:trace-ledger`、`lossAck:import-png` 等偏好与同步状态；旧版 `pixeltool:sync:cred`/`pixeltool:sync:state` 首次读取时迁移一次。浏览器清除站点数据，或桌面/Android 清除应用数据/卸载，会删除该壳的本机工程、快照、主题与同步凭据；先导出。卸载桌面/Android 不会删除之前保存到系统文件夹的 `.pxproj`。
 
 ## 跨设备
