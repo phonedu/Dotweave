@@ -16,7 +16,7 @@
 
 ### 变更
 
-- 项目许可由 Apache License 2.0 改为 Mozilla Public License 2.0（MPL-2.0）；主题仓库 `Dotweave-themes` 同步改用 MPL-2.0。已发布的 v0.1.0–v0.1.9 及其副本继续适用 Apache-2.0。
+- 项目许可改为 Mozilla Public License 2.0（MPL-2.0）；主题仓库 `Dotweave-themes` 同步改用 MPL-2.0。
 - 首页顶栏保持同步/新建/设置；从文件导入入口集中在设置「导入与存储」。
 - 壳层 BUILD 为 20261222.1，Service Worker 缓存版本 v98。
 

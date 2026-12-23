@@ -155,4 +155,3 @@ Sponsorship does not change the MPL-2.0 license or buy priority on the roadmap.
 
 Mozilla Public License 2.0 (MPL-2.0), see [LICENSE](LICENSE) and [NOTICE](NOTICE). Copyright 2026 phonedu. Third-party licenses are in [THIRD_PARTY.md](THIRD_PARTY.md); provenance notes are in [PROVENANCE.md](PROVENANCE.md).
 
-Historical versions v0.1.0–v0.1.9 were released under Apache License 2.0; existing copies retain that license. New versions and `main` use MPL-2.0 from this change onward.

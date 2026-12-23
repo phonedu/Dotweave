@@ -166,4 +166,3 @@ Dotweave 由个人维护。如果这个项目对你有帮助，可以通过爱�
 
 Mozilla Public License 2.0（MPL-2.0），见 [LICENSE](LICENSE) 与 [NOTICE](NOTICE)。Copyright 2026 phonedu。第三方组件许可见 [THIRD_PARTY.md](THIRD_PARTY.md)，项目来源说明见 [PROVENANCE.md](PROVENANCE.md)。
 
-历史版本：v0.1.0–v0.1.9 曾以 Apache License 2.0 发布，既有副本继续适用其原许可；自本次变更起的新版本与 `main` 使用 MPL-2.0。
