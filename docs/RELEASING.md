@@ -35,6 +35,7 @@ npm run release:verify
 
 - macOS 构建由 `.github/workflows/macos-build.yml` 提供：支持 `workflow_dispatch` 手动只产 `build-macos` artifact（不创建 Release），也由 `release.yml` 的 `build-macos` job 在 tag 时复用；runner 固定 `macos-15`（arm64），只产 `Pixweft_*_aarch64.dmg` 构建产物，不写 Apple 账号/证书/公证 secrets。发布前 `release-artifacts.mjs aliases` 会把带版本产物重命名为稳定别名；`release:collect`/`release:verify` 与 `SHA256SUMS` 已包含 `.dmg`。
 - 发布说明 `docs/release-notes/v<version>.md`（v0.1.9 之后的版本）必须包含 macOS 安装段、仅 Apple Silicon、ad-hoc 未公证、Gatekeeper 放行（含 `xattr`）与 `aarch64.dmg` 产物名；`release-notes` 脚本会强制校验这些提示。
+- 发布说明保持简洁：重点写用户可见变更、升级/迁移注意事项与安装/平台限制，避免把内部流程或重复说明写进发布页。
 
 ### macOS runner 排队失败时的补救（2026-12-22 记录）
 
