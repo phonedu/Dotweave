@@ -62,7 +62,7 @@ function openDb() {
     // Another tab still holds the old version: fail visibly instead of leaving
     // every save pending forever.
     req.onblocked = () =>
-      reject(new Error('数据库升级被其他 Dotweave 标签页阻塞，请关闭其他标签页后重试'));
+      reject(new Error('数据库升级被其他 Pixweft 标签页阻塞，请关闭其他标签页后重试'));
     req.onsuccess = () => {
       const db = req.result;
       // Let a newer version take over instead of blocking it.

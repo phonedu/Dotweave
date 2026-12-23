@@ -4,7 +4,7 @@
 
 ## 项目速览
 
-- **Dotweave（点织）**：本地优先的跨设备像素画与逐帧动画编辑器；Rust core + WebAssembly + 原生 ES module Web 壳 + Tauri v2 桌面/Android 壳。
+- **Pixweft**：本地优先的跨设备像素画与逐帧动画编辑器；Rust core + WebAssembly + 原生 ES module Web 壳 + Tauri v2 桌面/Android 壳。
 - 无账号、无云后端、无遥测；许可 MPL-2.0。
 - 代码与公开文档只在本仓库维护；行为、格式、UI 或门禁变化时，同一提交同步对应 `docs/` 文档。
 

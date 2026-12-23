@@ -5,7 +5,7 @@
 `npm run check`（静态与单元门禁）：
 
 - `check:docs`：公开文档存在性、相对链接与基本结构。
-- `check:privacy`：扫描 git 追踪文件路径/内容与提交历史中的个人路径、设备/密钥等敏感模式；精确私密词表通过环境变量 `DOTWEAVE_PRIVACY_EXTRA` 注入（JSON 数组 `[{re, why}]`）；无自豁免。
+- `check:privacy`：扫描 git 追踪文件路径/内容与提交历史中的个人路径、设备/密钥等敏感模式；精确私密词表通过环境变量 `PIXWEFT_PRIVACY_EXTRA` 注入（JSON 数组 `[{re, why}]`）；无自豁免。
 - `check:public-face`：禁止内部流程词、内部编号、私有文档路径、旧品牌/设备型号与代码注释中的过程日期。
 - `check:web`：JS/CSS 语法、manifest/图标/主题色、Service Worker 资产清单、HTML 引用与新增模块登记。
 - `check:desktop:static`：桌面壳配置/CSP/capability/两命令桥接/窗口标题静态检查（无编译）。
@@ -40,8 +40,8 @@
 | 发布产物 | NSIS/deb/AppImage/APK/DMG 打包、安装/卸载/启动、包元数据、签名与 SHA256SUMS、三段发布说明 | `npm run build:desktop`、`build:android`、macOS workflow（`workflow_dispatch` 产 arm64 DMG artifact）、`release:collect`、`release:notes`、`release:verify`、`check:release` |
 
 - `.pxproj` v10 标准样本库：`src/crates/pixel-io/tests/fixtures/pxproj/`（5 个有效样本覆盖最小工程、嵌套组/六混合模式/图层属性、多帧/标签方向/空帧、链接 Cel/负 offset/超画布 Cel、作者/背景/32 色调色板元数据/未知字段与 ZIP 资源；11 个畸形样本覆盖旧/新 schema、重复 JSON 键、缺失条目、路径穿越、非规范 Cel 路径、重复 layer id、截断容器）；`manifest.json` 记录 SHA-256/字节/期望结构/像素探针/错误断言，README 说明覆盖，生成/校验脚本 `node scripts/make-pxproj-fixtures.mjs [--verify]`，回归测试 `tests/pxproj_fixtures.rs`（结构/像素/语义往返/确定性重存/typed 错误）。
-- `.aseprite` 只读导入夹具与验收：`src/crates/pixel-io/tests/fixtures/aseprite/`（自生成有效/畸形样本 + manifest）与 `real/`（11 个公开许可真实样本 + 许可文本 + 来源/SHA-256/结构 manifest，进公开 CI 兼容性回归）；`tests/aseprite_acceptance.rs` 逐样本核对结构/loss/像素探针/重复导入 hash 与 `.pxproj` 往返（28 自生成 + 11 公开真实）；设置 `DOTWEAVE_ASEPRITE_PRIVATE_DIR` 可额外验收本地 30 个私有参考样本（不入公库、CI 不依赖）。验证命令 `node scripts/make-aseprite-fixtures.mjs --verify-real` / `--verify` 与 `cargo test -p pixel-io --test aseprite_acceptance`。**未与 Aseprite 应用做跨软件逐像素导出对照**；官方 Aseprite EULA 样本只在本地参考，不入公库。
-- macOS 发布：`.github/workflows/macos-build.yml` 的 `workflow_dispatch` 在 `macos-15` 构建 `Dotweave_*_aarch64.dmg` artifact，校验 `.app` 为 arm64 且 ad-hoc `codesign` 通过、日志无 Apple 账号/证书/公证；`release.yml` 的 tag 流水线复用同一 job 并纳入 `SHA256SUMS`/Release。`check:release` 静态校验 `tauri.macos.conf.json`、workflow、无 Apple secrets 与下一版本发布说明的 macOS 提示。实体 Apple Silicon 首次启动/Gatekeeper 仍随每次发布人工验收（当前未做实体机验收）。
+- `.aseprite` 只读导入夹具与验收：`src/crates/pixel-io/tests/fixtures/aseprite/`（自生成有效/畸形样本 + manifest）与 `real/`（11 个公开许可真实样本 + 许可文本 + 来源/SHA-256/结构 manifest，进公开 CI 兼容性回归）；`tests/aseprite_acceptance.rs` 逐样本核对结构/loss/像素探针/重复导入 hash 与 `.pxproj` 往返（28 自生成 + 11 公开真实）；设置 `PIXWEFT_ASEPRITE_PRIVATE_DIR` 可额外验收本地 30 个私有参考样本（不入公库、CI 不依赖）。验证命令 `node scripts/make-aseprite-fixtures.mjs --verify-real` / `--verify` 与 `cargo test -p pixel-io --test aseprite_acceptance`。**未与 Aseprite 应用做跨软件逐像素导出对照**；官方 Aseprite EULA 样本只在本地参考，不入公库。
+- macOS 发布：`.github/workflows/macos-build.yml` 的 `workflow_dispatch` 在 `macos-15` 构建 `Pixweft_*_aarch64.dmg` artifact，校验 `.app` 为 arm64 且 ad-hoc `codesign` 通过、日志无 Apple 账号/证书/公证；`release.yml` 的 tag 流水线复用同一 job 并纳入 `SHA256SUMS`/Release。`check:release` 静态校验 `tauri.macos.conf.json`、workflow、无 Apple secrets 与下一版本发布说明的 macOS 提示。实体 Apple Silicon 首次启动/Gatekeeper 仍随每次发布人工验收（当前未做实体机验收）。
 - 新功能/修复应附对应测试或 e2e 断言；改行为/格式/UI 同步文档。
 - 写入协议、文件路径/格式、数据安全改动交付前让另一个 AI 或维护者只读复核（blocking / important / nit，最多两轮）。
 

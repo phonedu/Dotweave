@@ -744,7 +744,7 @@ export function updateTitle() {
     const off = JSON.parse(state.session.cel_offset_json(layerIndex(), ui.frame));
     if (off && (off[0] !== 0 || off[1] !== 0)) extra = ` off ${off[0]},${off[1]}`;
   } catch { /* ignore */ }
-  document.title = `Dotweave · ${BUILD} · ${state.cw}×${state.ch} z${Math.round(ui.zoom * 10) / 10}${extra}`;
+  document.title = `Pixweft · ${BUILD} · ${state.cw}×${state.ch} z${Math.round(ui.zoom * 10) / 10}${extra}`;
 }
 
 let docHandlers = { switch: () => {}, close: () => {}, add: () => {}, rename: () => {} };

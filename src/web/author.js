@@ -65,7 +65,7 @@ export function authorMetadata(profile) {
   if (profile?.license) metadata.license = profile.license;
   if (profile?.homepage) metadata.source = profile.homepage;
   if (profile?.handle) metadata.comment = profile.handle;
-  metadata.software = 'Dotweave';
+  metadata.software = 'Pixweft';
   return metadata;
 }
 

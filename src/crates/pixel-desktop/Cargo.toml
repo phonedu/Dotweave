@@ -3,7 +3,7 @@ name = "pixel-desktop"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Desktop shell for Dotweave (Tauri v2)"
+description = "Desktop shell for Pixweft (Tauri v2)"
 
 [lib]
 name = "pixel_desktop_lib"

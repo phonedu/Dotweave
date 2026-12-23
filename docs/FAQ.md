@@ -1,7 +1,7 @@
 # FAQ
 
 **为什么是 MPL-2.0？**
-采用 Mozilla Public License 2.0（MPL-2.0）：允许商用、集成与闭源分发，但修改 Dotweave 自身的源文件后，分发时仍需按 MPL-2.0 开放这些修改，并带有专利授权。见 [LICENSE](../LICENSE) 与 [NOTICE](../NOTICE)。
+采用 Mozilla Public License 2.0（MPL-2.0）：允许商用、集成与闭源分发，但修改 Pixweft 自身的源文件后，分发时仍需按 MPL-2.0 开放这些修改，并带有专利授权。见 [LICENSE](../LICENSE) 与 [NOTICE](../NOTICE)。
 
 **数据会上传吗？**
 默认不上传、无账号、无遥测。只有你在设置里主动配置 Gitee 仓库与令牌后，才把**当前工程**上传到你自己的私有仓库。

@@ -1,4 +1,4 @@
-// Dotweave web shell — wiring and boot.
+// Pixweft web shell — wiring and boot.
 //
 // All editing goes through the wasm Session. Rendering lives in render.js,
 // chrome in chrome.js, file flows in persistence.js and input in input.js;
@@ -2209,7 +2209,7 @@ function exportTraceLedgerFile() {
     return;
   }
   const body = JSON.stringify({ version: 1, exportedAt: Date.now(), entries }, null, 2);
-  void saveBytes(body, `dotweave-trace-ledger-${new Date().toISOString().slice(0, 10)}.json`, 'application/json')
+  void saveBytes(body, `pixweft-trace-ledger-${new Date().toISOString().slice(0, 10)}.json`, 'application/json')
     .then((saved) => { if (saved) toast(`已导出 ${entries.length} 条追踪记录`); })
     .catch((e) => toast(`导出失败：${e.message || e}`));
 }
@@ -3102,7 +3102,7 @@ function wire() {
     const hasAlpha = rgba.some((color) => color[3] !== 255);
     const lines = [
       'GIMP Palette',
-      `Name: ${meta.name || 'Dotweave'}`,
+      `Name: ${meta.name || 'Pixweft'}`,
       `Columns: ${meta.columns || 8}`,
     ];
     if (hasAlpha) lines.push('Channels: RGBA');
@@ -3819,7 +3819,7 @@ function wire() {
       },
     },
     { id: 'app.settings', title: '设置', group: '应用', run: openSettings },
-    { id: 'app.about', title: '关于 点织 Dotweave', group: '应用', run: () => openSettings('about', { detail: true }) },
+    { id: 'app.about', title: '关于 Pixweft', group: '应用', run: () => openSettings('about', { detail: true }) },
   ];
   commands.forEach(register);
 
@@ -4197,7 +4197,7 @@ async function boot() {
     // remembered height for the new shape is applied.
     if (timelineOpen()) setTimelineOpen(true);
   });
-  document.title = `Dotweave · ${BUILD}`;
+  document.title = `Pixweft · ${BUILD}`;
   const homeLoad = showHomeFirst ? openProjectsDialog({ home: true }) : null;
   if (homeLoad) homeLoad.catch((e) => console.error(e));
   const sessionTask = (async () => {

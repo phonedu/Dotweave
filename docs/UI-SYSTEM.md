@@ -1,6 +1,6 @@
 # UI 系统与贡献规范
 
-> Dotweave 的界面采用 Apple 深色方向、固定三主题 + 可删除主题与语义令牌体系。布局与组件规则是贡献者契约：令牌值唯一来源是 `src/web/tokens.css`，本页只登记名称与用法；`npm run check:ui-doc` 校验两边一致。
+> Pixweft 的界面采用 Apple 深色方向、固定三主题 + 可删除主题与语义令牌体系。布局与组件规则是贡献者契约：令牌值唯一来源是 `src/web/tokens.css`，本页只登记名称与用法；`npm run check:ui-doc` 校验两边一致。
 
 ## 1. 设计原则
 
@@ -112,10 +112,10 @@
 
 - 固定主题 `system | dark | light` 始终存在且不可删除，不显示删除入口；`system` 按 `prefers-color-scheme` 解析深/浅，系统 `prefers-contrast: more` 时解析为 `hc`。
 - 可删除主题：高对比 `hc`、本地自定义 `custom:<id>`、以后从主题仓库导入的主题统一进「更多主题」列表；删除当前主题回退 `dark` 并清理对应本地记录/资源。删除 `hc` 后把 `pixeltool:themeHcDeleted` 记为已删除，`system` 遇到系统高对比偏好时回退到 `light`/`dark`，不自动恢复已删除主题。
-- 主题元数据：仓库主题在 `schemaVersion: 1` 的 `id/name/base/colors/options` 外补充 `description`（≤140 字且非空）、`author`（`{ name, url? }`，url 必须 https）、`license`（SPDX，缺省视为 MPL-2.0）、`version`（语义化版本）、可选 `tags`（≤8，单个 ≤24 字，非空且不重复）与 `updatedAt`（`YYYY-MM-DD`）。导入/读取时校验这些字段并保留原 `updatedAt` 与未知字段；列表卡片显示名称与 `base · 作者 · 版本`（本地主题缺失作者时回退显示「本地自定义」），悬停标题显示描述/标签/许可/更新时间。仓库主题使用稳定小写 slug id（保留 `system/dark/light/hc` 与 `custom-*` 前缀），重复导入同一 id 会原地更新；本地导出的 `custom-*` 主题始终作为新副本导入；另存副本会去掉原仓库元数据。公开主题仓库见 <https://github.com/phonedu/Dotweave-themes>：应用打开「设置 → 外观」时默认拉取 `index.json` 并在「主题仓库」分组展示（不设单独的浏览按钮）——行内含 512×320 预览、名称、`base · 作者 · 版本`、描述与安装/更新/已安装按钮（悬停标题显示标签/许可）；索引条目按与主题相同的元数据规则校验，非法条目跳过；安装或更新拉取主题文件并校对版本一致，经 `validateTheme` 与对比度门槛后写入本机 IDB 并应用（同 slug 原地更新），删除只删本机副本；拉取失败显示「主题仓库拉取失败」与重试，仍可用「导入…」手动安装。只请求 `raw.githubusercontent.com` 官方仓库的纯数据文件（索引/主题 ≤256 KiB，预览 ≤2 MiB 且必须为 512×320 PNG，请求 8s 超时、不跟随重定向、不携带凭据），不加载远程 HTML/CSS/JS，不自动后台更新。
+- 主题元数据：仓库主题在 `schemaVersion: 1` 的 `id/name/base/colors/options` 外补充 `description`（≤140 字且非空）、`author`（`{ name, url? }`，url 必须 https）、`license`（SPDX，缺省视为 MPL-2.0）、`version`（语义化版本）、可选 `tags`（≤8，单个 ≤24 字，非空且不重复）与 `updatedAt`（`YYYY-MM-DD`）。导入/读取时校验这些字段并保留原 `updatedAt` 与未知字段；列表卡片显示名称与 `base · 作者 · 版本`（本地主题缺失作者时回退显示「本地自定义」），悬停标题显示描述/标签/许可/更新时间。仓库主题使用稳定小写 slug id（保留 `system/dark/light/hc` 与 `custom-*` 前缀），重复导入同一 id 会原地更新；本地导出的 `custom-*` 主题始终作为新副本导入；另存副本会去掉原仓库元数据。公开主题仓库见 <https://github.com/phonedu/Pixweft-themes>：应用打开「设置 → 外观」时默认拉取 `index.json` 并在「主题仓库」分组展示（不设单独的浏览按钮）——行内含 512×320 预览、名称、`base · 作者 · 版本`、描述与安装/更新/已安装按钮（悬停标题显示标签/许可）；索引条目按与主题相同的元数据规则校验，非法条目跳过；安装或更新拉取主题文件并校对版本一致，经 `validateTheme` 与对比度门槛后写入本机 IDB 并应用（同 slug 原地更新），删除只删本机副本；拉取失败显示「主题仓库拉取失败」与重试，仍可用「导入…」手动安装。只请求 `raw.githubusercontent.com` 官方仓库的纯数据文件（索引/主题 ≤256 KiB，预览 ≤2 MiB 且必须为 512×320 PNG，请求 8s 超时、不跟随重定向、不携带凭据），不加载远程 HTML/CSS/JS，不自动后台更新。
 - 编辑器覆盖 26 核心色 + 10 画布色 + 材质/背景；实时预览与 8 组对比度；保存/导入/导出按 4.5:1（hc 正文 7:1）拒绝低对比。
 - 首屏外部脚本 `theme-boot.js` 读 `pixeltool:theme`/缓存与 `pixeltool:themeHcDeleted` 防闪；`themechange` 失效画布缓存（棋盘/网格/选区/光标/洋葱/辅助线）。
-- Android 壳的 edge-to-edge 系统状态栏/导航栏图标明暗跟随应用解析主题（通过 `MainActivity` 注入的 `dotweaveSystemBars.setDark(boolean)`，light→深色图标，dark/hc→浅色图标），不只看系统深浅模式；浏览器/PWA 不受影响。
+- Android 壳的 edge-to-edge 系统状态栏/导航栏图标明暗跟随应用解析主题（通过 `MainActivity` 注入的 `pixweftSystemBars.setDark(boolean)`，light→深色图标，dark/hc→浅色图标），不只看系统深浅模式；浏览器/PWA 不受影响。
 - 工作区/首页背景只作用于画布外/首页；面板/时间轴/状态栏/顶栏保持实色；背景不进工程/导出/哈希。
 - 无障碍：对比度门槛、键盘可达、焦点 2px 可见、图标按钮 aria-label/title、状态不只靠颜色、reduced motion 无位移、简体中文。
 - 图标只用登记的 Lucide 内联 SVG（24×24/2px stroke）；字体只用系统栈；禁止像素字体/授权不明资源；新增资源登记 `THIRD_PARTY.md`。

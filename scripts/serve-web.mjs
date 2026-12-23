@@ -64,7 +64,7 @@ function ensureCertificate(addresses) {
     [
       "req", "-x509", "-newkey", "rsa:2048", "-sha256", "-nodes", "-days", "365",
       "-keyout", keyPath, "-out", certPath,
-      "-subj", "/CN=Dotweave Local",
+      "-subj", "/CN=Pixweft Local",
       "-addext", `subjectAltName=${san}`,
       "-addext", "basicConstraints=critical,CA:TRUE",
       "-addext", "keyUsage=critical,digitalSignature,keyCertSign",
@@ -82,7 +82,7 @@ function handler(req, res) {
     const { certPath } = ensureCertificate(lanAddresses());
     res.writeHead(200, {
       "content-type": "application/x-x509-ca-cert",
-      "content-disposition": 'attachment; filename="Dotweave-Local.pem"',
+      "content-disposition": 'attachment; filename="Pixweft-Local.pem"',
       "cache-control": "no-store",
     });
     res.end(readFileSync(certPath));
@@ -112,12 +112,12 @@ function printBanner(scheme) {
   const addresses = lanAddresses();
   const hosts = addresses.length ? addresses : ["127.0.0.1"];
   console.log("");
-  console.log(`Dotweave web shell (${scheme})`);
+  console.log(`Pixweft web shell (${scheme})`);
   for (const host of hosts) console.log(`  ${scheme}://${host}:${port}/`);
   if (scheme === "https") {
     console.log(`  cert  ${scheme}://${hosts[0]}:${port}/cert.pem`);
     console.log("  iPad: open /cert.pem → install profile → Settings → General → About →");
-    console.log("        Certificate Trust Settings → enable full trust for “Dotweave Local”.");
+    console.log("        Certificate Trust Settings → enable full trust for “Pixweft Local”.");
   } else {
     console.log("  http mode: no service worker, so no PWA install / offline test.");
   }

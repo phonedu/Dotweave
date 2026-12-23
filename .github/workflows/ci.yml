@@ -43,7 +43,7 @@ jobs:
 
       - run: npm run check
         env:
-          DOTWEAVE_PRIVACY_EXTRA: ${{ secrets.DOTWEAVE_PRIVACY_EXTRA }}
+          PIXWEFT_PRIVACY_EXTRA: ${{ secrets.PIXWEFT_PRIVACY_EXTRA }}
 
   e2e:
     name: Browser acceptance

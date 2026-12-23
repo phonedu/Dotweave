@@ -1,4 +1,4 @@
-//! `pixel-cli` — headless CLI for Dotweave.
+//! `pixel-cli` — headless CLI for Pixweft.
 //!
 //! Subcommands: `inspect`, `export`, `verify-watermark`, `version`.
 //!
@@ -67,7 +67,7 @@ impl std::fmt::Display for CliError {
 }
 
 #[derive(Parser)]
-#[command(name = "pixel-cli", about = "Dotweave headless CLI", version)]
+#[command(name = "pixel-cli", about = "Pixweft headless CLI", version)]
 struct Cli {
     #[command(subcommand)]
     command: Command,
@@ -97,7 +97,7 @@ enum Command {
         #[arg(long)]
         overwrite: bool,
     },
-    /// Verify the invisible trace id in a PNG/APNG exported by Dotweave.
+    /// Verify the invisible trace id in a PNG/APNG exported by Pixweft.
     VerifyWatermark {
         /// Path to the PNG/APNG file.
         file: std::path::PathBuf,

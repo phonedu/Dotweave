@@ -93,20 +93,20 @@ test("metadata is validated and kept; missing metadata stays optional", () => {
   const imported = validateTheme(theme({
     id: "retro-print",
     description: "复古印刷风格",
-    author: { name: "Dotweave", url: "https://github.com/phonedu" },
+    author: { name: "Pixweft", url: "https://github.com/phonedu" },
     license: "MPL-2.0",
     version: "1.2.0",
     updatedAt: "2026-12-10",
     tags: ["retro", "warm"],
     "x-future": { keep: true },
   }));
-  assert.equal(imported.author.name, "Dotweave");
+  assert.equal(imported.author.name, "Pixweft");
   assert.equal(imported.license, "MPL-2.0");
   assert.equal(imported.version, "1.2.0");
   assert.equal(imported.updatedAt, "2026-12-10");
   assert.deepEqual(imported.tags, ["retro", "warm"]);
   assert.deepEqual(imported["x-future"], { keep: true });
-  assert.equal(themeMetaText(imported), "深色 · Dotweave · v1.2.0");
+  assert.equal(themeMetaText(imported), "深色 · Pixweft · v1.2.0");
   assert.match(themeDetailText(imported), /复古印刷风格/);
   assert.match(themeDetailText(imported), /标签：retro、warm/);
   assert.match(themeDetailText(imported), /许可：MPL-2.0/);
@@ -114,7 +114,7 @@ test("metadata is validated and kept; missing metadata stays optional", () => {
 
   // Repository metadata without an explicit license defaults to MPL-2.0.
   const defaulted = validateTheme(theme({
-    author: { name: "Dotweave" },
+    author: { name: "Pixweft" },
     version: "1.0.0",
     updatedAt: "2026-12-01",
   }));

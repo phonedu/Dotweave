@@ -1,28 +1,28 @@
 <div align="center">
 
-<img src="docs/assets/social-preview.png" alt="点织 Dotweave：跨设备像素画与逐帧动画编辑器" width="100%">
+<img src="docs/assets/social-preview.png" alt="Pixweft：跨设备像素画与逐帧动画编辑器" width="100%">
 
-# 点织 Dotweave
+# Pixweft
 
 **跨设备的像素画与逐帧动画编辑器**
 
 [![License](https://img.shields.io/badge/license-MPL--2.0-3b82f6.svg)](LICENSE)
-[![Release](https://img.shields.io/badge/release-v0.1.10-56a8ff.svg)](https://github.com/phonedu/Dotweave/releases)
+[![Release](https://img.shields.io/badge/release-v0.1.10-56a8ff.svg)](https://github.com/phonedu/Pixweft/releases)
 [![Rust + WASM](https://img.shields.io/badge/Rust-WASM-orange.svg)](https://www.rust-lang.org/)
-[![Platforms](https://img.shields.io/badge/platforms-Web%20%7C%20Windows%20%7C%20Linux%20%7C%20macOS%20%7C%20Android-555.svg)](https://github.com/phonedu/Dotweave/releases)
+[![Platforms](https://img.shields.io/badge/platforms-Web%20%7C%20Windows%20%7C%20Linux%20%7C%20macOS%20%7C%20Android-555.svg)](https://github.com/phonedu/Pixweft/releases)
 
 本地优先、无账号、无后端、无遥测。核心用 Rust 编写并编译为 WebAssembly，同一份 `.pxproj` 可编辑工程可在 Web/PWA、Windows/Linux 桌面与 Android 上继续编辑。
 
 <sub>Local-first, cross-device pixel art and frame-by-frame animation editor for Web/PWA, desktop and Android.</sub>
 
-[下载最新版](https://github.com/phonedu/Dotweave/releases/latest) · [English](README.en.md) · [上手指南](docs/USER-GUIDE.md) · [功能与概念](docs/FEATURES.md) · [FAQ](docs/FAQ.md) · [支持项目](#支持项目)
+[下载最新版](https://github.com/phonedu/Pixweft/releases/latest) · [English](README.en.md) · [上手指南](docs/USER-GUIDE.md) · [功能与概念](docs/FEATURES.md) · [FAQ](docs/FAQ.md) · [支持项目](#支持项目)
 
 </div>
 
 ## 预览
 
 <p align="center">
-  <img src="docs/assets/demo.gif" alt="Dotweave 绘制与逐帧动画演示" width="720">
+  <img src="docs/assets/demo.gif" alt="Pixweft 绘制与逐帧动画演示" width="720">
 </p>
 
 | 桌面编辑器 | 移动端 |
@@ -44,7 +44,7 @@
 - **像素绘制**：铅笔、橡皮、填充、取色、空心直线/矩形/椭圆、对称绘制、像素网格与参考图。
 - **选区与变换**：矩形/椭圆/套索/魔棒、移动/微移、翻转/旋转/缩放、裁剪、应用内剪贴板。
 - **图层与动画**：图层组、六种混合模式、链接 Cel、多帧时间轴、逐帧时长、标签与播放方向、洋葱皮、FPS 预览。
-- **颜色与主题**：HSV/RGB/HEX/Alpha、调色板与 `.gpl` 导入导出、固定三主题（跟随系统/深色/浅色）+ 可删除的高对比/自定义主题与应用内默认拉取安装的[主题仓库](https://github.com/phonedu/Dotweave-themes)、工作区背景。
+- **颜色与主题**：HSV/RGB/HEX/Alpha、调色板与 `.gpl` 导入导出、固定三主题（跟随系统/深色/浅色）+ 可删除的高对比/自定义主题与应用内默认拉取安装的[主题仓库](https://github.com/phonedu/Pixweft-themes)、工作区背景。
 - **导入与导出**：`.pxproj` 无损工程、PNG、GIF、APNG、精灵表 PNG+JSON、全部工程 ZIP 备份；设置中可只读导入 `.aseprite`（新工程 + loss report）。
 - **多端交付**：Web/PWA、Windows NSIS、Linux deb/AppImage、Android arm64 APK；三端共用同一 Rust/WASM 核心。
 - **本地优先**：自动保存、恢复快照、冲突副本；可选 Gitee 当前工程同步，默认关闭。
@@ -53,18 +53,18 @@
 
 ## 下载与安装
 
-从 [GitHub Releases](https://github.com/phonedu/Dotweave/releases/latest) 获取对应平台的安装包、`SHA256SUMS` 与三段发布说明。下表是 `releases/latest/download/<文件名>` 固定直链（只发布稳定别名，不重复上传带版本号文件）：
+从 [GitHub Releases](https://github.com/phonedu/Pixweft/releases/latest) 获取对应平台的安装包、`SHA256SUMS` 与三段发布说明。下表是 `releases/latest/download/<文件名>` 固定直链（只发布稳定别名，不重复上传带版本号文件）：
 
 | 平台 | 下载 | 说明 |
 |---|---|---|
-| Windows 10/11 x64 | [`Dotweave-windows-x64-setup.exe`](https://github.com/phonedu/Dotweave/releases/latest/download/Dotweave-windows-x64-setup.exe) | 未签名，currentUser 安装，内嵌 WebView2 bootstrapper |
-| macOS 11+ Apple Silicon | [`Dotweave-macos-arm64.dmg`](https://github.com/phonedu/Dotweave/releases/latest/download/Dotweave-macos-arm64.dmg) | 仅 Apple Silicon（M 系列）；ad-hoc 签名、未公证，首次启动需 Gatekeeper 放行 |
-| Linux x64 | [`Dotweave-linux-x64.deb`](https://github.com/phonedu/Dotweave/releases/latest/download/Dotweave-linux-x64.deb) / [`Dotweave-linux-x64.AppImage`](https://github.com/phonedu/Dotweave/releases/latest/download/Dotweave-linux-x64.AppImage) | 未签名；需要 WebKitGTK 4.1 / GTK3 |
-| Android 7.0+ arm64 | [`Dotweave-android-arm64.apk`](https://github.com/phonedu/Dotweave/releases/latest/download/Dotweave-android-arm64.apk) | 自签 APK（v2），侧载安装，无应用商店包 |
+| Windows 10/11 x64 | [`Pixweft-windows-x64-setup.exe`](https://github.com/phonedu/Pixweft/releases/latest/download/Pixweft-windows-x64-setup.exe) | 未签名，currentUser 安装，内嵌 WebView2 bootstrapper |
+| macOS 11+ Apple Silicon | [`Pixweft-macos-arm64.dmg`](https://github.com/phonedu/Pixweft/releases/latest/download/Pixweft-macos-arm64.dmg) | 仅 Apple Silicon（M 系列）；ad-hoc 签名、未公证，首次启动需 Gatekeeper 放行 |
+| Linux x64 | [`Pixweft-linux-x64.deb`](https://github.com/phonedu/Pixweft/releases/latest/download/Pixweft-linux-x64.deb) / [`Pixweft-linux-x64.AppImage`](https://github.com/phonedu/Pixweft/releases/latest/download/Pixweft-linux-x64.AppImage) | 未签名；需要 WebKitGTK 4.1 / GTK3 |
+| Android 7.0+ arm64 | [`Pixweft-android-arm64.apk`](https://github.com/phonedu/Pixweft/releases/latest/download/Pixweft-android-arm64.apk) | 自签 APK（v2），侧载安装，无应用商店包 |
 | Web/PWA | 自托管静态站点 | 见下方「开发与贡献」；离线需要 HTTPS 或 localhost |
 
 - **Windows / Linux / Android**：在 Releases 里按平台下载即可；Android 需要允许安装未知来源应用。
-- **macOS**：仅支持 Apple Silicon（M 系列，macOS 11+），不提供 Intel/x86_64 或 universal 包。下载 `Dotweave-macos-arm64.dmg` 后拖入 Applications；应用为 ad-hoc 签名、未做 Apple 公证，首次打开若被 Gatekeeper 拦截：macOS 15+ 在「系统设置 → 隐私与安全性」点「仍要打开」；旧版可右键应用选「打开」；仍被拦时可在终端执行 `xattr -dr com.apple.quarantine /Applications/Dotweave.app`（每用户通常一次，更新后可能再次提示）。不提供应用商店包与自动更新。
+- **macOS**：仅支持 Apple Silicon（M 系列，macOS 11+），不提供 Intel/x86_64 或 universal 包。下载 `Pixweft-macos-arm64.dmg` 后拖入 Applications；应用为 ad-hoc 签名、未做 Apple 公证，首次打开若被 Gatekeeper 拦截：macOS 15+ 在「系统设置 → 隐私与安全性」点「仍要打开」；旧版可右键应用选「打开」；仍被拦时可在终端执行 `xattr -dr com.apple.quarantine /Applications/Pixweft.app`（每用户通常一次，更新后可能再次提示）。不提供应用商店包与自动更新。
 - **iPad / iPhone**：使用 Web/PWA（需要自托管静态站点）。
 - 桌面壳与 Android 壳不注册 Service Worker，前端资源随安装包内置，天然可离线；安装包签名与已知限制见 [docs/LIMITS.md](docs/LIMITS.md)。
 - 第一次使用可以看 [上手指南](docs/USER-GUIDE.md)；数据位置、备份与跨设备见 [数据与同步](docs/DATA-AND-SYNC.md)。
@@ -82,7 +82,7 @@
 | 上手使用、功能概念与 FAQ | [上手指南](docs/USER-GUIDE.md) · [功能与概念](docs/FEATURES.md) · [FAQ](docs/FAQ.md) |
 | 数据、备份、跨设备与恢复 | [数据与同步](docs/DATA-AND-SYNC.md) · [恢复与排障](docs/RECOVERY.md) · [已知限制](docs/LIMITS.md) |
 | 架构、文件格式与界面系统 | [架构](docs/ARCHITECTURE.md) · [文件格式](docs/FORMAT.md) · [UI 系统](docs/UI-SYSTEM.md) |
-| 主题仓库 | [Dotweave-themes](https://github.com/phonedu/Dotweave-themes)（打开设置外观页默认拉取安装；也可下载 `theme.json` 手动导入） |
+| 主题仓库 | [Pixweft-themes](https://github.com/phonedu/Pixweft-themes)（打开设置外观页默认拉取安装；也可下载 `theme.json` 手动导入） |
 | 开发、扩展、测试与发布 | [贡献指南](CONTRIBUTING.md) · [扩展指南](docs/EXTENDING.md) · [测试与性能](docs/TESTING.md) · [发布](docs/RELEASING.md) |
 | 全部文档索引 | [docs/README.md](docs/README.md) |
 
@@ -146,18 +146,18 @@ npm run build:android    # Android arm64 自签 APK（需签名环境与 Android
 
 ## 支持项目
 
-Dotweave 由个人维护。如果这个项目对你有帮助，可以通过爱发电支持持续开发：
+Pixweft 由个人维护。如果这个项目对你有帮助，可以通过爱发电支持持续开发：
 
-[![支持 Dotweave](https://img.shields.io/badge/%E7%88%B1%E5%8F%91%E7%94%B5-%E6%94%AF%E6%8C%81%20Dotweave-946ce6.svg)](https://afdian.com/a/dotweave)
+[![支持 Pixweft](https://img.shields.io/badge/%E7%88%B1%E5%8F%91%E7%94%B5-%E6%94%AF%E6%8C%81%20Pixweft-946ce6.svg)](https://afdian.com/a/pixweft)
 
 <p align="center">
-  <a href="https://afdian.com/a/dotweave">
-    <img src="docs/assets/afdian-qr.png" width="160" alt="爱发电二维码：https://afdian.com/a/dotweave">
+  <a href="https://afdian.com/a/pixweft">
+    <img src="docs/assets/afdian-qr.png" width="160" alt="爱发电二维码：https://afdian.com/a/pixweft">
   </a>
 </p>
 
 <p align="center">
-  扫码或打开 <a href="https://afdian.com/a/dotweave">https://afdian.com/a/dotweave</a>
+  扫码或打开 <a href="https://afdian.com/a/pixweft">https://afdian.com/a/pixweft</a>
 </p>
 
 - 赞助不改变本项目的 MPL-2.0 许可，也不购买功能排期或路线图控制权；感谢每一份支持。

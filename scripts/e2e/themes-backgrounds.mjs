@@ -31,7 +31,7 @@ export async function run(ctx) {
       await page.waitForSelector("#settings-dialog:not([hidden])");
       await page.evaluate(() => {
         window.__systemBarCalls = [];
-        window.dotweaveSystemBars = { setDark: (dark) => window.__systemBarCalls.push(dark) };
+        window.pixweftSystemBars = { setDark: (dark) => window.__systemBarCalls.push(dark) };
       });
       const structure = await page.evaluate(() => ({
         fixed: [...document.querySelectorAll("#settings-dialog .settings-theme [data-theme-choice]")]
@@ -263,7 +263,7 @@ export async function run(ctx) {
         id: "custom-imported-test",
         name: "导入副本",
         description: "导入副本的描述",
-        author: { name: "Dotweave", url: "https://github.com/phonedu" },
+        author: { name: "Pixweft", url: "https://github.com/phonedu" },
         license: "MPL-2.0",
         version: "1.0.0",
         updatedAt: "2026-12-01",
@@ -284,7 +284,7 @@ export async function run(ctx) {
       assert(importedRows.length === 2 && importedRows.some((row) => row.name === "导入副本" && row.on),
         `imported theme not applied: ${JSON.stringify(importedRows)}`);
       const importedRow = importedRows.find((row) => row.name === "导入副本");
-      assert(importedRow.meta === "深色 · Dotweave · v1.0.0",
+      assert(importedRow.meta === "深色 · Pixweft · v1.0.0",
         `imported metadata not shown: ${JSON.stringify(importedRow)}`);
       assert(importedRow.detail.includes("导入副本的描述") && importedRow.detail.includes("标签：e2e、local")
         && importedRow.detail.includes("许可：MPL-2.0") && importedRow.detail.includes("更新：2026-12-01"),
@@ -292,7 +292,7 @@ export async function run(ctx) {
       const importedDb = (await idbThemes()).find((theme) => theme.name === "导入副本");
       assert(importedDb && importedDb["x-future"]?.keep === true && importedDb.options?.["x-option"] === 7,
         "import dropped unknown theme fields");
-      assert(importedDb.author?.name === "Dotweave" && importedDb.version === "1.0.0"
+      assert(importedDb.author?.name === "Pixweft" && importedDb.version === "1.0.0"
         && importedDb.license === "MPL-2.0" && importedDb.updatedAt === "2026-12-01",
         "import dropped theme metadata");
       assert(importedDb.id.startsWith("custom-") && importedDb.id !== "custom-imported-test",
@@ -463,7 +463,7 @@ export async function run(ctx) {
           colors: raw,
           options: {},
           description: "纸墨测试主题",
-          author: { name: "Dotweave" },
+          author: { name: "Pixweft" },
           license: "MPL-2.0",
           version,
           tags: ["paper"],
@@ -473,7 +473,7 @@ export async function run(ctx) {
       await page.waitForFunction(() => document.querySelector("#toast")?.textContent.includes("已导入"));
       let rowsNow = await customRows();
       assert(rowsNow.length === 1 && rowsNow[0].id === "paper-ink" && rowsNow[0].on
-        && rowsNow[0].meta === "深色 · Dotweave · v1.0.0",
+        && rowsNow[0].meta === "深色 · Pixweft · v1.0.0",
         `repo theme import wrong: ${JSON.stringify(rowsNow)}`);
       assert((await page.evaluate(() => document.documentElement.dataset.themeMode)) === "custom:paper-ink",
         "repo theme did not apply");
@@ -481,10 +481,10 @@ export async function run(ctx) {
       await page.waitForFunction(() => document.querySelector("#toast")?.textContent.includes("已更新"));
       rowsNow = await customRows();
       assert(rowsNow.length === 1 && rowsNow[0].name === "纸墨 更新"
-        && rowsNow[0].meta === "深色 · Dotweave · v1.1.0",
+        && rowsNow[0].meta === "深色 · Pixweft · v1.1.0",
         `repo theme upgrade did not update in place: ${JSON.stringify(rowsNow)}`);
       const stored = await idbThemeById("paper-ink");
-      assert(stored.length === 1 && stored[0].version === "1.1.0" && stored[0].author?.name === "Dotweave",
+      assert(stored.length === 1 && stored[0].version === "1.1.0" && stored[0].author?.name === "Pixweft",
         `repo theme idb state wrong: ${JSON.stringify(stored)}`);
 
       // Deleting the active repo theme falls back to dark.
@@ -625,7 +625,7 @@ export async function run(ctx) {
         name: "仓库主题 A",
         base: "dark",
         description: "仓库测试主题",
-        author: { name: "Dotweave", url: "https://github.com/phonedu" },
+        author: { name: "Pixweft", url: "https://github.com/phonedu" },
         license: "MPL-2.0",
         version: "1.0.0",
         updatedAt: "2026-12-15",
@@ -646,7 +646,7 @@ export async function run(ctx) {
             version: versionA,
             base: "dark",
             description: "仓库测试主题",
-            author: { name: "Dotweave", url: "https://github.com/phonedu" },
+            author: { name: "Pixweft", url: "https://github.com/phonedu" },
             license: "MPL-2.0",
             tags: ["test"],
             path: "themes/repo-a/theme.json",
@@ -659,7 +659,7 @@ export async function run(ctx) {
             version: "1.0.0",
             base: "dark",
             description: XSS_DESCRIPTION,
-            author: { name: "Dotweave" },
+            author: { name: "Pixweft" },
             license: "MPL-2.0",
             path: "themes/repo-b/theme.json",
             preview: null,
@@ -718,7 +718,7 @@ export async function run(ctx) {
       }));
       assert(loaded.statusHidden && loaded.names[0] === "仓库主题 A" && loaded.names[1] === "坏主题 B",
         `repository list did not render: ${JSON.stringify(loaded)}`);
-      assert(loaded.metas[0] === "深色 · Dotweave · v1.0.0", `repository metadata wrong: ${loaded.metas[0]}`);
+      assert(loaded.metas[0] === "深色 · Pixweft · v1.0.0", `repository metadata wrong: ${loaded.metas[0]}`);
       await page.waitForFunction(() => Boolean(document.querySelector('.repo-theme-row[data-repo-theme="repo-a"] .repo-theme-preview img')));
       assert((await repoButtons())["repo-a"].text === "安装", "install state wrong before install");
       // Remote metadata containing markup must stay literal in settings search.
@@ -747,7 +747,7 @@ export async function run(ctx) {
       assert(installedLocal && installedLocal.name === "仓库主题 A" && installedLocal.on,
         `installed theme missing from local list: ${JSON.stringify(installedLocal)}`);
       const installedDb = (await idbThemes()).find((theme) => theme.id === "repo-a");
-      assert(installedDb && installedDb.version === "1.0.0" && installedDb.author?.name === "Dotweave",
+      assert(installedDb && installedDb.version === "1.0.0" && installedDb.author?.name === "Pixweft",
         `installed theme metadata wrong: ${JSON.stringify(installedDb && { id: installedDb.id, version: installedDb.version })}`);
       assert(JSON.stringify(await repoButtons()).includes('"text":"已安装"'),
         `repository button did not become installed: ${JSON.stringify(await repoButtons())}`);

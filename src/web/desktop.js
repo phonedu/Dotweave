@@ -153,7 +153,7 @@ export function initDesktop() {
   if (!isDesktop()) return false;
   interceptFileInputs();
   const syncTitle = () => {
-    const title = document.title || 'Dotweave';
+    const title = document.title || 'Pixweft';
     try {
       const win = window.__TAURI__.window;
       const promise = win && win.getCurrentWindow().setTitle(title);

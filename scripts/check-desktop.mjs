@@ -59,9 +59,9 @@ if (!errors.length) {
     errors.push(`CSP connect-src has unexpected hosts: ${unexpectedConnectHosts.join(", ")}`);
   }
   const repoJs = read("src/web/theme-repo.js");
-  const officialRepo = "https://raw.githubusercontent.com/phonedu/Dotweave-themes/main/";
+  const officialRepo = "https://raw.githubusercontent.com/phonedu/Pixweft-themes/main/";
   if (!repoJs.includes(`'${officialRepo}'`) && !repoJs.includes(`"${officialRepo}"`) && !repoJs.includes(`\`${officialRepo}\``)) {
-    errors.push("theme-repo.js must target the official Dotweave-themes repository");
+    errors.push("theme-repo.js must target the official Pixweft-themes repository");
   }
   const repoUrls = [...repoJs.matchAll(/https?:\/\/[^\s'"`)]+/g)].map((match) => match[0]);
   const unexpectedRepoUrls = [...new Set(repoUrls.filter((url) => url !== officialRepo))];
@@ -131,14 +131,14 @@ if (!errors.length) {
     if (!sw.includes(`'${asset}'`)) errors.push(`sw.js ASSETS missing ${asset}`);
   }
   const mainActivity = read(
-    "src/crates/pixel-desktop/gen/android/app/src/main/java/com/phonedu/dotweave/MainActivity.kt"
+    "src/crates/pixel-desktop/gen/android/app/src/main/java/com/phonedu/pixweft/MainActivity.kt"
   );
-  if (!mainActivity.includes("dotweaveSystemBars") || !mainActivity.includes("onWebViewCreate")) {
-    errors.push("Android MainActivity must expose the dotweaveSystemBars bridge");
+  if (!mainActivity.includes("pixweftSystemBars") || !mainActivity.includes("onWebViewCreate")) {
+    errors.push("Android MainActivity must expose the pixweftSystemBars bridge");
   }
   const themeJs = read("src/web/theme.js");
-  if (!themeJs.includes("dotweaveSystemBars")) {
-    errors.push("theme.js must sync system bar icon brightness through dotweaveSystemBars");
+  if (!themeJs.includes("pixweftSystemBars")) {
+    errors.push("theme.js must sync system bar icon brightness through pixweftSystemBars");
   }
   const state = read("src/web/state.js");
   const build = /export const BUILD = '([^']+)'/.exec(state)?.[1];

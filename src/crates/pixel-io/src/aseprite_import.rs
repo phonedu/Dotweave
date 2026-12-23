@@ -276,7 +276,7 @@ fn map_frame_duration(frame_duration: u16, header_speed: u16, loss: &mut LossCol
 
 struct PaletteData {
     /// Complete palette indexed by Aseprite color index (used to convert pixels
-    /// before the Dotweave palette is truncated to 32 swatches).
+    /// before the Pixweft palette is truncated to 32 swatches).
     colors: BTreeMap<u32, Color>,
     /// Document palette (first at most 32 entries, ascending index order).
     doc_colors: Vec<Color>,

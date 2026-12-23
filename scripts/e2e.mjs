@@ -52,7 +52,7 @@ async function main() {
       await route.continue();
       return;
     }
-    const prefix = "https://raw.githubusercontent.com/phonedu/Dotweave-themes/main/";
+    const prefix = "https://raw.githubusercontent.com/phonedu/Pixweft-themes/main/";
     if (!url.startsWith(prefix)) {
       externalRequests.push(url);
       await route.abort();

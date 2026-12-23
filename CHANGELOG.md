@@ -7,7 +7,7 @@
 ### 新增
 
 - `.aseprite` 只读导入：设置 → 导入与存储 →「从文件导入工程 / PNG / Aseprite」，导入为新工程/新标签，展示中文 loss report 或“无损失”，畸形/超限给可读错误；支持图层/组/帧/Cel/调色板（≤32 色）/标签/时长/混合模式，不支持写回与 tilemap/参考图层导入。
-- macOS 11+ Apple Silicon 安装包（`Dotweave_0.1.10_aarch64.dmg`，ad-hoc 未公证，仅 arm64）；Windows/Linux/Android 安装包同步更新。
+- macOS 11+ Apple Silicon 安装包（`Pixweft_0.1.10_aarch64.dmg`，ad-hoc 未公证，仅 arm64）；Windows/Linux/Android 安装包同步更新。
 
 ### 修复
 
@@ -16,15 +16,15 @@
 
 ### 变更
 
-- 项目许可改为 Mozilla Public License 2.0（MPL-2.0）；主题仓库 `Dotweave-themes` 同步改用 MPL-2.0。
+- 项目许可改为 Mozilla Public License 2.0（MPL-2.0）；主题仓库 `Pixweft-themes` 同步改用 MPL-2.0。
 - 首页顶栏保持同步/新建/设置；从文件导入入口集中在设置「导入与存储」。
-- 壳层 BUILD 为 20261222.1，Service Worker 缓存版本 v98。
+- 项目更名为 Pixweft：应用标识、安装包、主题仓库与文档同步更新；壳层 BUILD 为 20261223.1，Service Worker 缓存版本 v103。
 
 ## 0.1.9 — 2026-12-15
 
 ### 新增
 
-- 应用内主题仓库（R2）：打开「设置 → 外观」默认拉取公开仓库 `phonedu/Dotweave-themes` 的主题列表（不设单独浏览按钮），在「主题仓库」分组显示预览、名称、base · 作者 · 版本、描述与「安装/更新/已安装」；安装或更新经现有校验与对比度门槛后写入本机并应用，同 slug 原地更新。
+- 应用内主题仓库（R2）：打开「设置 → 外观」默认拉取公开仓库 `phonedu/Pixweft-themes` 的主题列表（不设单独浏览按钮），在「主题仓库」分组显示预览、名称、base · 作者 · 版本、描述与「安装/更新/已安装」；安装或更新经现有校验与对比度门槛后写入本机并应用，同 slug 原地更新。
 - 拉取失败时明确显示「主题仓库拉取失败」与「重试」，不影响本机主题与手动「导入…」；只请求 `raw.githubusercontent.com` 官方仓库的索引、主题 JSON 与 PNG 预览，带超时、大小、URL 白名单与 PNG 校验，不加载远程代码/CSS。
 
 ### 变更
@@ -44,7 +44,7 @@
 
 - 主题体系：固定「跟随系统 / 深色 / 浅色」三项不可删除；高对比、自定义主题与主题仓库导入主题统一进「更多主题」可删除列表，删除当前主题回退深色。
 - 主题元数据：支持并校验 `description` / `author` / `license` / `version` / `tags` 等仓库元数据，列表卡片显示 `base · 作者 · 版本`，缺失作者的本地主题回退显示「本地自定义」；仓库主题同 id 重复导入原地更新。
-- 新建公开主题仓库 [Dotweave-themes](https://github.com/phonedu/Dotweave-themes)：JSON Schema、零依赖校验脚本、GitHub Actions、索引与 6 个带预览图的首批主题（复古印刷、纸墨、午夜蓝、森林、蒸汽波、单色石板），全部通过 4.5:1 / 高对比正文 7:1 门槛。
+- 新建公开主题仓库 [Pixweft-themes](https://github.com/phonedu/Pixweft-themes)：JSON Schema、零依赖校验脚本、GitHub Actions、索引与 6 个带预览图的首批主题（复古印刷、纸墨、午夜蓝、森林、蒸汽波、单色石板），全部通过 4.5:1 / 高对比正文 7:1 门槛。
 
 ### 变更
 
@@ -85,7 +85,7 @@
 
 ### 修复
 
-- Android 启动图标改用 Dotweave 品牌图标，不再显示默认 Tauri 图标。
+- Android 启动图标改用 Pixweft 品牌图标，不再显示默认 Tauri 图标。
 - Android 首页顶栏按状态栏安全区避让，不再与系统信息栏重合。
 - 新建工程面板预览缩小（手机 64px / 桌面最大 88px），手机端不再自动聚焦输入框弹出键盘。
 - 手机端设置关闭按钮移到左侧，子页返回按钮在左侧；支持系统返回、浏览器返回与左右边缘内滑逐层返回设置子页/设置/对话框/编辑器首页。

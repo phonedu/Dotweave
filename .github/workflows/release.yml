@@ -199,7 +199,7 @@ jobs:
         env:
           ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/android/release.keystore
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-          ANDROID_KEY_ALIAS: dotweave
+          ANDROID_KEY_ALIAS: pixweft
           CI: "true"
         run: |
           if [ -z "$ANDROID_KEY_PASSWORD" ]; then

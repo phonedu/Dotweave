@@ -4,7 +4,7 @@
 //! real samples) is checked sample-by-sample against its manifests:
 //! structure, loss report, pixel probes, repeated-import determinism and the
 //! `.pxproj` v10 save/reopen round trip. An optional env var
-//! `DOTWEAVE_ASEPRITE_PRIVATE_DIR` points at local private real samples
+//! `PIXWEFT_ASEPRITE_PRIVATE_DIR` points at local private real samples
 //! (official/external reference pool) for supplementary acceptance; those
 //! files are never copied into the public repository.
 
@@ -777,7 +777,7 @@ fn public_real_samples_pass_acceptance_matrix() {
 
 #[test]
 fn optional_private_reference_samples_acceptance() {
-    let Some(root) = std::env::var_os("DOTWEAVE_ASEPRITE_PRIVATE_DIR") else {
+    let Some(root) = std::env::var_os("PIXWEFT_ASEPRITE_PRIVATE_DIR") else {
         return;
     };
     let root = PathBuf::from(root);

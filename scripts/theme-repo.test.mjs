@@ -52,7 +52,7 @@ const repoTheme = (extra = {}) => ({
   name: "纸墨",
   base: "dark",
   description: "测试主题",
-  author: { name: "Dotweave", url: "https://github.com/phonedu" },
+  author: { name: "Pixweft", url: "https://github.com/phonedu" },
   license: "MPL-2.0",
   version: "1.0.0",
   updatedAt: "2026-12-15",
@@ -67,7 +67,7 @@ const indexEntry = (extra = {}) => ({
   version: "1.0.0",
   base: "light",
   description: "暖白纸面",
-  author: { name: "Dotweave", url: "https://github.com/phonedu" },
+  author: { name: "Pixweft", url: "https://github.com/phonedu" },
   license: "MPL-2.0",
   tags: ["paper", "warm"],
   path: "themes/paper-ink/theme.json",
@@ -122,10 +122,10 @@ test("repository ids and urls are restricted to safe slugs", () => {
   for (const id of ["system", "dark", "light", "hc", "custom-x", "Paper", "../x", "", "主题", "a".repeat(49)]) {
     assert.equal(isValidRepoThemeId(id), false, id);
   }
-  assert.equal(repoThemeUrl("paper-ink"), "https://raw.githubusercontent.com/phonedu/Dotweave-themes/main/themes/paper-ink/theme.json");
-  assert.equal(repoPreviewUrl("paper-ink"), "https://raw.githubusercontent.com/phonedu/Dotweave-themes/main/themes/paper-ink/preview.png");
+  assert.equal(repoThemeUrl("paper-ink"), "https://raw.githubusercontent.com/phonedu/Pixweft-themes/main/themes/paper-ink/theme.json");
+  assert.equal(repoPreviewUrl("paper-ink"), "https://raw.githubusercontent.com/phonedu/Pixweft-themes/main/themes/paper-ink/preview.png");
   assert.throws(() => repoThemeUrl("dark"), /id/);
-  assert.equal(THEME_REPO_INDEX_URL, "https://raw.githubusercontent.com/phonedu/Dotweave-themes/main/index.json");
+  assert.equal(THEME_REPO_INDEX_URL, "https://raw.githubusercontent.com/phonedu/Pixweft-themes/main/index.json");
 });
 
 test("index parsing validates metadata and drops unsafe, duplicate or malformed rows", () => {
@@ -134,7 +134,7 @@ test("index parsing validates metadata and drops unsafe, duplicate or malformed 
     name: "第二主题",
     license: undefined,
     tags: undefined,
-    author: { name: "Dotweave" },
+    author: { name: "Pixweft" },
     path: "themes/paper-ink-two/theme.json",
     preview: null,
   });
@@ -160,10 +160,10 @@ test("index parsing validates metadata and drops unsafe, duplicate or malformed 
   });
   assert.equal(entries.length, 2);
   assert.equal(entries[0].id, "paper-ink");
-  assert.equal(entries[0].author.name, "Dotweave");
+  assert.equal(entries[0].author.name, "Pixweft");
   assert.equal(entries[0].license, "MPL-2.0");
   assert.equal(entries[1].id, "paper-ink-two");
-  assert.deepEqual(entries[1].author, { name: "Dotweave" });
+  assert.deepEqual(entries[1].author, { name: "Pixweft" });
   assert.equal(entries[1].license, "MPL-2.0");
   assert.equal(entries[1].preview, null);
   assert.throws(() => parseRepoIndex({ schemaVersion: 2, themes: [] }), /版本/);
@@ -241,7 +241,7 @@ test("theme fetch validates schema, id, background and contrast", async () => {
   const valid = await fetchTheme(repoTheme());
   assert.equal(valid.id, "paper-ink");
   assert.equal(valid.name, "纸墨");
-  assert.equal(valid.author.name, "Dotweave");
+  assert.equal(valid.author.name, "Pixweft");
 
   await assert.rejects(() => fetchTheme(repoTheme({ id: "other" })), /id 与仓库不一致/);
   await assert.rejects(() => fetchTheme(repoTheme({ background: { assetId: "asset-1" } })), /背景图/);

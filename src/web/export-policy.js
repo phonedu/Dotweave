@@ -10,7 +10,7 @@ export const EXPORT_PRESETS = {
   archive: { watermark: false, metadata: true, trace: false },
 };
 
-export function safeBaseName(value, fallback = 'dotweave') {
+export function safeBaseName(value, fallback = 'pixweft') {
   const cleaned = String(value || '')
     .replace(/\.(png|gif|apng|json|zip|pxproj)$/i, '')
     .replace(/[\\/:*?"<>|]/g, '_')

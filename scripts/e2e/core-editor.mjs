@@ -14,7 +14,7 @@ export async function run(ctx) {
     await runStep("boot loads the wasm session", async () => {
       await page.goto(`${base}/?debug=1`);
       await waitSession(page);
-      assert((await page.title()).includes("Dotweave"), "unexpected title");
+      assert((await page.title()).includes("Pixweft"), "unexpected title");
       assert((await page.evaluate(() => window.__pt.session().canvas_width())) === 64, "default canvas");
     });
     await runStep("Home is the first visible screen on a normal launch", async () => {

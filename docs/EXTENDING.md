@@ -1,4 +1,4 @@
-# 扩展指南：继续开发 Dotweave
+# 扩展指南：继续开发 Pixweft
 
 本页给出常见改动的落地路径与必做检查。架构背景见 [ARCHITECTURE.md](ARCHITECTURE.md)，格式见 [FORMAT.md](FORMAT.md)，门禁见 [TESTING.md](TESTING.md)。
 

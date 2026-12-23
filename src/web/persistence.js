@@ -2073,7 +2073,7 @@ export async function backupAllProjects() {
   });
   const stamp = new Date().toISOString().slice(0, 10);
   try {
-    if (!(await download(storeZip(entries), `dotweave-backup-${stamp}.zip`, 'application/zip'))) return;
+    if (!(await download(storeZip(entries), `pixweft-backup-${stamp}.zip`, 'application/zip'))) return;
     toast(`已备份 ${manifest.length} 个工程`);
   } catch (e) {
     toast(`备份失败：${e.message || e}`);

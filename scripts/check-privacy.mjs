@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Privacy gate: scan tracked file paths, contents, and git history.
-// No self-exemption. Exact private terms come from DOTWEAVE_PRIVACY_EXTRA
+// No self-exemption. Exact private terms come from PIXWEFT_PRIVACY_EXTRA
 // (a JSON array of [{ re, why }]), never hard-coded here.
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
@@ -19,12 +19,12 @@ const generic = [
 ];
 
 let extra = [];
-const rawExtra = process.env.DOTWEAVE_PRIVACY_EXTRA || "";
+const rawExtra = process.env.PIXWEFT_PRIVACY_EXTRA || "";
 if (rawExtra.trim()) {
   try {
     extra = JSON.parse(rawExtra).map((item) => [item.why || "extra privacy rule", new RegExp(item.re, "i")]);
   } catch (error) {
-    console.error(`privacy: invalid DOTWEAVE_PRIVACY_EXTRA: ${error.message}`);
+    console.error(`privacy: invalid PIXWEFT_PRIVACY_EXTRA: ${error.message}`);
     process.exit(1);
   }
 }

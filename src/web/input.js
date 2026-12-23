@@ -949,7 +949,7 @@ function syncBackGuard() {
   if (wanted && !backGuard) {
     backGuard = true;
     try {
-      history.pushState({ dotweaveBack: true }, '');
+      history.pushState({ pixweftBack: true }, '');
     } catch {
       backGuard = false;
     }
@@ -957,7 +957,7 @@ function syncBackGuard() {
     backGuard = false;
     ignorePop += 1;
     history.back();
-  } else if (wanted && backGuard && !history.state?.dotweaveBack) {
+  } else if (wanted && backGuard && !history.state?.pixweftBack) {
     backGuard = false;
     syncBackGuard();
   }

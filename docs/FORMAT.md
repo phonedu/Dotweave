@@ -62,11 +62,11 @@ camelCase 字段：
 ## 3. `palette.json`
 
 ```json
-{ "colors": ["#000000ff", "#ffffffff"], "name": "Dotweave", "columns": 8 }
+{ "colors": ["#000000ff", "#ffffffff"], "name": "Pixweft", "columns": 8 }
 ```
 
 - `colors` 为 `#RRGGBBAA` 数组，最多 32 色，顺序即色板顺序。
-- `name`（≤128 字节）与 `columns`（1..=32）可选，来自 `.gpl` 元数据；缺省显示 Name=Dotweave、Columns=8；未知字段保留；类型异常按缺省处理并留在 extras。
+- `name`（≤128 字节）与 `columns`（1..=32）可选，来自 `.gpl` 元数据；缺省显示 Name=Pixweft、Columns=8；未知字段保留；类型异常按缺省处理并留在 extras。
 - 元数据存在时参与文档哈希，不存在不追加字节；`.gpl` 导出写回。
 
 ## 4. schema 版本与兼容策略
@@ -105,7 +105,7 @@ camelCase 字段：
 
 - **GIF**：1-bit 透明、256 色；半透明/多色会降级；不写追踪 ID；可写注释元数据。
 - **APNG**：保留 8-bit alpha；按帧时长与循环；可写 PNG 文本元数据与追踪 ID。
-- **精灵表**：PNG+JSON；PNG 按列/间距/边距排布（`columns=0` 表示单行最多 8 列）；JSON 含 `format: "dotweave-spritesheet"`、帧矩形、时长与标签（from/to 为导出序列下标）；倍率/背景同样生效；可写 PNG 元数据与追踪 ID。
+- **精灵表**：PNG+JSON；PNG 按列/间距/边距排布（`columns=0` 表示单行最多 8 列）；JSON 含 `format: "pixweft-spritesheet"`、帧矩形、时长与标签（from/to 为导出序列下标）；倍率/背景同样生效；可写 PNG 元数据与追踪 ID。
 - 所有格式共用 CPU 参考合成；同文档同参数导出确定。
 
 ## 8. 作者元数据、可见署名与追踪 ID
@@ -123,7 +123,7 @@ camelCase 字段：
 
 ## 10. `.aseprite` 只读导入
 
-Dotweave 可从「设置 → 导入与存储 → 从文件导入工程 / PNG / Aseprite」读取 `.aseprite`（Aseprite 公开文件格式，不依赖 Aseprite/外部 CLI），转换为 `Document`（RGBA8、schema v10 不变、背景透明），并作为**新工程/新标签**打开；不写回 `.aseprite`。
+Pixweft 可从「设置 → 导入与存储 → 从文件导入工程 / PNG / Aseprite」读取 `.aseprite`（Aseprite 公开文件格式，不依赖 Aseprite/外部 CLI），转换为 `Document`（RGBA8、schema v10 不变、背景透明），并作为**新工程/新标签**打开；不写回 `.aseprite`。
 
 - **读取**：32-bit RGBA、16-bit 灰度（灰度+alpha → RGBA8）、8-bit 索引色（按调色板转 RGBA8，透明索引在非背景层 alpha=0）；normal 图层与图层组（child level 映射父组，组深 ≤8）；图层可见/锁定/不透明度/混合模式（Normal/Multiply/Screen/Overlay/Darken/Lighten 直接映射，其余映射 Normal 并记 loss）；raw / zlib Cel、Cel offset、跨帧链接 Cel；帧与帧时长（帧头 duration >0 覆盖 speed，0 回落 speed，仍为 0 用 100ms，>60000 clamp）；标签/方向/颜色；新旧与 legacy 调色板（最多保留前 32 色并记 loss）。
 - **不支持并显式记录 loss 或拒绝**：tilemap 图层/Cel、参考图层、索引色编辑、颜色配置 ICC 转换、切片/蒙版/User Data/外部文件/Cel Extra/未知 chunk 语义、tag repeat、无法解析的链接、调色板色块名称等；没有任何可用图层时返回可读错误。不支持的语义进入 loss report（`sourceFormat: "aseprite"`，按 code 聚合的 items），不静默丢弃。

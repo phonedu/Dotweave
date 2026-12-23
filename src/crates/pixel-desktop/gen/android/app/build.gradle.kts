@@ -26,10 +26,10 @@ fun signingValue(env: String, property: String): String? =
 
 android {
     compileSdk = 37
-    namespace = "com.phonedu.dotweave"
+    namespace = "com.phonedu.pixweft"
     defaultConfig {
         manifestPlaceholders["usesCleartextTraffic"] = "false"
-        applicationId = "com.phonedu.dotweave"
+        applicationId = "com.phonedu.pixweft"
         minSdk = 24
         targetSdk = 37
         versionCode = tauriProperties.getProperty("tauri.android.versionCode", "1").toInt()

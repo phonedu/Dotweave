@@ -1,6 +1,6 @@
 # 架构一览
 
-Dotweave = **Rust 核心（WASM） + 原生 ES module Web 壳**，同一 Web 壳交付为 Web/PWA、Tauri v2 桌面壳（Windows/Linux）与 Android APK。核心与 UI 分离：UI 只发命令、读快照/事件；所有编辑经命令总线进入唯一文档模型。
+Pixweft = **Rust 核心（WASM） + 原生 ES module Web 壳**，同一 Web 壳交付为 Web/PWA、Tauri v2 桌面壳（Windows/Linux）与 Android APK。核心与 UI 分离：UI 只发命令、读快照/事件；所有编辑经命令总线进入唯一文档模型。
 
 **设计理念：文档编辑「一切皆命令」。** GUI、快捷键、命令面板与未来的脚本/CLI/AI 应共用同一套命令面，而不是为每个入口单独写修改路径；当前文档编辑命令总线已落地，壳层动作与外部消费者尚未全部收编，这一理念目前是部分实现。
 
@@ -43,7 +43,7 @@ IO/存储层（pixel-io + Web storage/sync）
 | `color.js` / `layout.js` / `prefs.js` | 颜色转换；桌面/窄屏与左右手布局；本地偏好统一入口 |
 | `render.js` | 视图数学、棋盘/网格/选区/光标 overlay、脏区刷新、rAF 合并、HUD/统计 |
 | `theme.js` / `themes.js` / `workspace-bg.js` | 固定三主题与可删除主题（高对比/自定义/仓库导入）、元数据校验与展示、对比度门槛、背景资源与首屏缓存 |
-| `theme-repo.js` | 主题仓库客户端：仅官方 `raw.githubusercontent.com/phonedu/Dotweave-themes/main/` 的 index/theme/preview 拉取、超时/大小/PNG/URL 白名单校验、版本比较；主题仍走 `validateTheme` + 对比度门槛 |
+| `theme-repo.js` | 主题仓库客户端：仅官方 `raw.githubusercontent.com/phonedu/Pixweft-themes/main/` 的 index/theme/preview 拉取、超时/大小/PNG/URL 白名单校验、版本比较；主题仍走 `validateTheme` + 对比度门槛 |
 | `chrome.js` / `timeline.js` / `layer-tree.js` / `bridge.js` / `glyphs.js` | 面板/图层/颜色/状态；时间轴矩阵/帧/标签/播放/洋葱；图层树；事件桥；图标 |
 | `selection.js` | 选区建立/变换/移动/同步与 transform box |
 | `input.js` | 指针/滚轮/键盘手势、平移缩放、笔/触控仲裁、快捷键 |
@@ -134,10 +134,10 @@ Cel: id, layer, frame, offset(x,y), image, linkGroup(Option)
 - `pixel-desktop` 以 `frontendDist` 加载 `src/web`，仍通过 WASM 运行 core；不开放 `fs` 插件或任意路径能力，只暴露两个自定义命令：`desktop_open_file(kind)`（原生打开，`[u32 文件名长度][UTF-8 文件名][字节]` 原始帧，空响应=取消，读取上限 288 MiB 且仅普通文件）与 `desktop_save_file`（原始二进制 body + URL 编码 `x-filename` 头，原生保存对话框 + `pixel_io::write_atomic` 原子写盘，Rust 侧清洗文件名/补扩展名/防静默覆盖）。
 - `src/web/desktop.js` 仅在 `window.__TAURI__` 存在时启用：拦截 `<input type=file>` 点击并用 `DataTransfer` 回填 `File`，所有保存/导出走 `saveBytes`；浏览器 fallback 保持下载。桌面不注册 Service Worker，`document.title` 经 `core:window:allow-set-title` 同步到原生标题（含 `BUILD`）。
 - CSP：`script-src 'self' 'wasm-unsafe-eval'`（首屏主题脚本外置 `theme-boot.js`，无 `unsafe-inline`）、`object-src 'none'`、`connect-src` 允许 `ipc: http://ipc.localhost`、Gitee 与官方主题仓库 `https://raw.githubusercontent.com`；capability 只含 `core:default` + 标题权限 + `core:app:allow-exit`（Android 系统返回在首页退出）。桌面 origin 与浏览器不同源，工程库/偏好/同步凭据不共享，迁移用 `.pxproj`。
-- Android 走同一 crate：dialog 插件返回 `content://` URI，由 `src/android.rs` 通过 JNI 在独立线程用 Android ContentResolver 读写（16 KiB 分块、288 MiB 上限、清理 JNI 异常、传播 close/flush 错误）；Android IPC 无原始请求 body，`desktop_save_file` 兼容 `{ filename, data: base64 }` JSON，打开响应仍走原始帧并由 JS 兼容 ArrayBuffer/数组；content URI 仍只来自系统文件选择器。Android 壳启用 edge-to-edge，`MainActivity` 通过 `onWebViewCreate` 注入只含 `setDark(boolean)` 的 `dotweaveSystemBars` JS bridge；`theme.js`/`theme-boot.js` 在主题解析后同步系统状态栏/导航栏图标明暗（light 用深色图标，dark/hc 用浅色图标），不随系统深浅模式而与应用主题错位；浏览器/PWA 无此 bridge。
+- Android 走同一 crate：dialog 插件返回 `content://` URI，由 `src/android.rs` 通过 JNI 在独立线程用 Android ContentResolver 读写（16 KiB 分块、288 MiB 上限、清理 JNI 异常、传播 close/flush 错误）；Android IPC 无原始请求 body，`desktop_save_file` 兼容 `{ filename, data: base64 }` JSON，打开响应仍走原始帧并由 JS 兼容 ArrayBuffer/数组；content URI 仍只来自系统文件选择器。Android 壳启用 edge-to-edge，`MainActivity` 通过 `onWebViewCreate` 注入只含 `setDark(boolean)` 的 `pixweftSystemBars` JS bridge；`theme.js`/`theme-boot.js` 在主题解析后同步系统状态栏/导航栏图标明暗（light 用深色图标，dark/hc 用浅色图标），不随系统深浅模式而与应用主题错位；浏览器/PWA 无此 bridge。
 - **移动端返回实现（定位：`src/web/input.js` `wireBackNavigation` / `wireNativeBack` / `closeTopBackLayer` / `syncBackGuard`）**：
   - **Android 壳（Tauri）**：页面启动后在 `wireNativeBack()` 注册 `window.__TAURI__.app.onBackButtonPress(handler)`（等价于监听 `back-button` 事件），成功后置 `nativeBack = true`，不再用 WebView history 作为系统返回主路径。系统返回键或侧边手势触发 `handler`：若 `backActionAvailable()` 为真则调用 `closeTopBackLayer()`，否则调用 `window.__TAURI__.app.exit(0)`（需要 capability 中的 `core:app:allow-exit`，由 `check-desktop.mjs` 校验；缺少时命令会被 ACL 拒绝表现为首页不退出）。应用**不**注册应用层边缘触摸监听，避免与 Android 系统返回手势竞争导致 Activity 被结束。
-  - **浏览器/PWA**：使用 history 哨兵：有可返回层时 `history.pushState({ dotweaveBack: true }, '')`；用户返回触发 `popstate` 后 `closeTopBackLayer()`，若仍有层则重新压入哨兵；通过 UI 自行关闭最后一层时 `history.back()` 消费哨兵并用 `ignorePop` 计数忽略那次 `popstate`。
+  - **浏览器/PWA**：使用 history 哨兵：有可返回层时 `history.pushState({ pixweftBack: true }, '')`；用户返回触发 `popstate` 后 `closeTopBackLayer()`，若仍有层则重新压入哨兵；通过 UI 自行关闭最后一层时 `history.back()` 消费哨兵并用 `ignorePop` 计数忽略那次 `popstate`。
   - **统一层栈**：命令面板 → 损耗/导出/标签/新建/画布/工程操作对话框 → 设置（有 `#settings-back` 时点它返回设置根页，否则点 `#settings-close`）→ 工程库覆盖层（非 home 模式）→ 编辑器回首页；首页没有可返回层时才退出应用。设置根页的 X 与返回最终都调用同一个 `#settings-close` 点击路径。
 - `check:desktop:static` 在默认 `check` 中校验配置/CSP/权限/桥接；`check:desktop` 另跑桌面 crate clippy 与单测（`check:rust` 排除 `pixel-desktop`，普通机器无需 WebKit/GTK 开发库）。`build:desktop` 产出桌面安装包，`build:android` 产物经 `package-android.mjs` 归入同一 release bundle；`release.yml` 用 secrets 中的 keystore 签名 Android APK。
 

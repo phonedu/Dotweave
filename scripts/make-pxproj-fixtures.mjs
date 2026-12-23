@@ -438,7 +438,7 @@ buildValid({
   author: {
     name: "Fixture Author",
     handle: "@fixture",
-    homepage: "https://example.invalid/dotweave",
+    homepage: "https://example.invalid/pixweft",
     license: "MPL-2.0",
     copyright: "Copyright 2026 Fixture",
   },

@@ -9,7 +9,7 @@
 
 import { contrastFailures, validateTheme } from './themes.js';
 
-export const THEME_REPO_BASE = 'https://raw.githubusercontent.com/phonedu/Dotweave-themes/main/';
+export const THEME_REPO_BASE = 'https://raw.githubusercontent.com/phonedu/Pixweft-themes/main/';
 export const THEME_REPO_INDEX_URL = `${THEME_REPO_BASE}index.json`;
 export const THEME_REPO_TIMEOUT_MS = 8000;
 export const MAX_REPO_INDEX_BYTES = 256 * 1024;

@@ -1,4 +1,4 @@
-package com.phonedu.dotweave
+package com.phonedu.pixweft
 
 import android.os.Bundle
 import android.webkit.JavascriptInterface
@@ -14,7 +14,7 @@ class MainActivity : TauriActivity() {
 
   override fun onWebViewCreate(webView: WebView) {
     super.onWebViewCreate(webView)
-    webView.addJavascriptInterface(SystemBarsBridge(), "dotweaveSystemBars")
+    webView.addJavascriptInterface(SystemBarsBridge(), "pixweftSystemBars")
   }
 
   // Edge-to-edge makes the system bars transparent over the WebView; their icon

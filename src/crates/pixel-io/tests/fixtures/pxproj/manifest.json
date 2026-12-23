@@ -277,8 +277,8 @@
       "file": "extras_author_background.pxproj",
       "kind": "valid",
       "description": "4x2, author fields, alpha background, 32-color palette metadata, unknown manifest/palette fields and unknown ZIP assets.",
-      "sha256": "7db77c14e7e63864f924858f2266ff1087dad98d399c59791509c412c1074ccb",
-      "bytes": 2930,
+      "sha256": "ac2cd21da0244d78353a06269888c2135c8e58d5fa19b747da6e3f4e708fdfb7",
+      "bytes": 2929,
       "expected": {
         "name": "Extras & Author",
         "width": 4,

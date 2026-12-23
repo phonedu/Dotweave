@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const artifactPattern = /\.(exe|deb|AppImage|apk|dmg)$/;
 const conf = JSON.parse(readFileSync(path.join(root, "src", "crates", "pixel-desktop", "tauri.conf.json"), "utf8"));
-const product = String(conf.productName || "Dotweave");
+const product = String(conf.productName || "Pixweft");
 // Release assets are published only under these stable names so
 // releases/latest/download/<name> stays a fixed URL and no versioned duplicate
 // is ever uploaded next to it.

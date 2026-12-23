@@ -28,7 +28,7 @@ const aliases = [
 ];
 
 function tempDist() {
-  const dir = mkdtempSync(path.join(os.tmpdir(), 'dotweave-release-'));
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'pixweft-release-'));
   for (const [index, suffix] of versioned.entries()) {
     writeFileSync(path.join(dir, `${product}_${version}${suffix}`), `artifact-${index}`);
   }
