@@ -12,7 +12,7 @@
 
 1. [CONTRIBUTING.md](CONTRIBUTING.md) — 环境、构建、门禁与提交约定。
 2. [docs/README.md](docs/README.md) — 文档分类、单一事实源与维护规则。
-3. 按领域阅读：[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)、[docs/FORMAT.md](docs/FORMAT.md)、[docs/TESTING.md](docs/TESTING.md)、[docs/UI-SYSTEM.md](docs/UI-SYSTEM.md)、[docs/EXTENDING.md](docs/EXTENDING.md)、[docs/DATA-AND-SYNC.md](docs/DATA-AND-SYNC.md)、[docs/SYNC.md](docs/SYNC.md)、[docs/RELEASING.md](docs/RELEASING.md)、[SECURITY.md](SECURITY.md)。
+3. 按领域阅读：[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)、[docs/FORMAT.md](docs/FORMAT.md)、[docs/TESTING.md](docs/TESTING.md)、[docs/UI-SYSTEM.md](docs/UI-SYSTEM.md)、[docs/EXTENDING.md](docs/EXTENDING.md)、[docs/DATA-SAFETY.md](docs/DATA-SAFETY.md)、[docs/DATA-AND-SYNC.md](docs/DATA-AND-SYNC.md)、[docs/SYNC.md](docs/SYNC.md)、[docs/RELEASING.md](docs/RELEASING.md)、[SECURITY.md](SECURITY.md)。
 
 ## 常用命令
 
