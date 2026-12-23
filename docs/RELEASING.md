@@ -4,7 +4,7 @@
 
 | 标识 | 位置 | 规则 |
 |---|---|---|
-| 包版本 | `package.json` `version` | 当前 `0.1.10`；发布时手动维护 |
+| 包版本 | `package.json` `version` | 当前 `0.1.11`；发布时手动维护 |
 | 构建号 | `src/web/state.js` `BUILD` | `日期.序号`，显示在标签页标题，用于识别陈旧缓存 |
 | SW 缓存 | `src/web/sw.js` `CACHE` | 每次改壳文件必须递增；`activate` 清理旧缓存 |
 | 图标/manifest | `src/web/icon*`、`manifest.webmanifest` | `npm run check:web` 校验存在性、尺寸、主题色一致 |

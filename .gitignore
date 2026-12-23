@@ -20,6 +20,7 @@
 /gitee-sync/
 /tmp/
 /.scratch/
+/website/.media-tmp/
 node_modules/
 *.keystore
 *.jks
