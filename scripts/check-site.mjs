@@ -11,7 +11,7 @@ const OUT = path.resolve(ROOT, outIndex >= 0 ? args[outIndex + 1] : "dist/site")
 const errors = [];
 const fail = (message) => errors.push(message);
 
-for (const file of ["index.html", "404.html", ".nojekyll", "app/index.html", "app/sw.js", "app/pkg/pixel_wasm.js", "app/pkg/pixel_wasm_bg.wasm"]) {
+for (const file of ["index.html", "features.html", "download.html", "en.html", "404.html", "robots.txt", "sitemap.xml", ".nojekyll", "app/index.html", "app/sw.js", "app/pkg/pixel_wasm.js", "app/pkg/pixel_wasm_bg.wasm"]) {
   if (!existsSync(path.join(OUT, file))) fail(`missing ${file}`);
 }
 if (errors.length) {
@@ -24,7 +24,8 @@ if (wasm.length < 8 || wasm.toString("ascii", 1, 4) !== "asm") {
   fail("app/pkg/pixel_wasm_bg.wasm is not a WebAssembly binary");
 }
 
-for (const rel of ["index.html", "404.html", "app/index.html"]) {
+const htmlPages = ["index.html", "features.html", "download.html", "en.html", "404.html", "app/index.html"];
+for (const rel of htmlPages) {
   const file = path.join(OUT, rel);
   const html = readFileSync(file, "utf8");
   const refs = [];
@@ -73,9 +74,43 @@ function walk(dir) {
 for (const file of walk(OUT)) {
   if (!/\.(?:html|css|js|json|webmanifest)$/.test(file)) continue;
   const body = readFileSync(file, "utf8");
-  for (const stale of ["Dotweave", "dotweave", "点织", "v0.1.9"]) {
+  for (const stale of ["点织 Dotweave", "点织 · Dotweave", "v0.1.9"]) {
     if (body.includes(stale)) fail(`${path.relative(OUT, file)}: stale brand/version ${stale}`);
   }
+}
+const BASE_URL = "https://phonedu.github.io/Pixweft/";
+for (const rel of ["index.html", "features.html", "download.html", "en.html"]) {
+  const html = readFileSync(path.join(OUT, rel), "utf8");
+  if (!html.includes(`<link rel="canonical" href="${BASE_URL}${rel === "index.html" ? "" : rel}">`)) {
+    fail(`${rel}: canonical URL is missing or wrong`);
+  }
+  for (const match of html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)) {
+    try {
+      JSON.parse(match[1]);
+    } catch (error) {
+      fail(`${rel}: invalid JSON-LD (${error.message})`);
+    }
+  }
+}
+const sitemap = readFileSync(path.join(OUT, "sitemap.xml"), "utf8");
+for (const match of sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)) {
+  const url = match[1];
+  if (!url.startsWith(BASE_URL)) {
+    fail(`sitemap.xml: unexpected URL ${url}`);
+    continue;
+  }
+  const rel = url.slice(BASE_URL.length) || "index.html";
+  if (!existsSync(path.join(OUT, rel))) fail(`sitemap.xml: missing target ${rel}`);
+}
+const robots = readFileSync(path.join(OUT, "robots.txt"), "utf8");
+if (!robots.includes(`Sitemap: ${BASE_URL}sitemap.xml`)) fail("robots.txt: missing sitemap URL");
+const keys = readdirSync(OUT).filter((name) => /^[a-f0-9]{16,}\.txt$/.test(name));
+for (const name of keys) {
+  const key = name.slice(0, -4);
+  if (readFileSync(path.join(OUT, name), "utf8").trim() !== key) fail(`${name}: content does not match IndexNow key`);
+}
+for (const rel of ["index.html", "features.html", "download.html", "en.html"]) {
+  if (!readFileSync(path.join(OUT, rel), "utf8").includes('name="robots" content="index,follow')) fail(`${rel}: missing index robots meta`);
 }
 const home = readFileSync(path.join(OUT, "index.html"), "utf8");
 if (!home.includes('href="./app/"')) fail("home page has no ./app/ editor entry");

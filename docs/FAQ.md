@@ -1,5 +1,8 @@
 # FAQ
 
+**Pixweft 和 Dotweave 是什么关系？**
+是同一个项目。项目在 2026 年 12 月由 Dotweave（点织）更名为 Pixweft；旧版本（v0.1.10 及更早）的发布说明与安装包使用过 Dotweave 名称，当前版本、官网、下载包与文档统一使用 Pixweft。旧版本机工程请先导出 `.pxproj`，再导入新版。
+
 **为什么是 MPL-2.0？**
 采用 Mozilla Public License 2.0（MPL-2.0）：允许商用、集成与闭源分发，但修改 Pixweft 自身的源文件后，分发时仍需按 MPL-2.0 开放这些修改，并带有专利授权。见 [LICENSE](../LICENSE) 与 [NOTICE](../NOTICE)。
 

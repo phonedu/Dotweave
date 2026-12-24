@@ -68,6 +68,8 @@ npm run release:verify
 - `website/` 保存官网源码与媒体；`.github/workflows/site.yml` 在 `main` 的官网/编辑器/Rust 源码变化或手动触发时，安装 Node/Rust/wasm-pack，执行 `npm run build:web`，再运行 `node scripts/assemble-site.mjs --out dist/site` 与 `node scripts/check-site.mjs --out dist/site`，最后通过 GitHub Pages Actions 部署。生成的 WASM 与 `dist/site` 不入库。
 - 本地验证：先 `npm run build:web`，再执行上述 assemble/check；用 `node website/tools/serve-site.mjs --root dist/site --base /Pixweft --port 5173` 模拟项目子路径，打开 `http://127.0.0.1:5173/Pixweft/` 与 `/Pixweft/app/`。
 - 首次启用：仓库 Settings → Pages → Source 选择 **GitHub Actions**（也可用 Pages API 的 `build_type=workflow`）；部署后把仓库 Homepage 设为官网地址。
+- 搜索与分发信号：站点由 `index.html`（短主页 + FAQ）、`features.html`（功能/界面/交付）、`download.html`（平台安装与数据安全）、`en.html`（英文落地页）组成，均有 canonical、hreflang、OG、JSON-LD 与 `robots` meta；`robots.txt` 与 `sitemap.xml` 列出页面；`scripts/check-site.mjs` 校验结构化数据与 IndexNow key 文件。
+- 传统 SEO 需要一次性人工动作（代码不能代办）：在 GitHub 仓库 Settings → Social preview 上传 `docs/assets/social-preview.png`；在 Google Search Console、Bing Webmaster Tools（可同时提交 sitemap 或使用 IndexNow）与百度搜索资源平台验证站点并提交 `https://phonedu.github.io/Pixweft/sitemap.xml`；保持 GitHub Description/Topics、README 与官网版本/名称同步。旧名 `Dotweave` 只作为更名说明与历史发布注释出现，当前标题/品牌统一 Pixweft。
 - 在线数据边界：工程写入当前浏览器 origin 的 IndexedDB；官网只提供静态文件，不上传工程。清除站点数据、隐私模式或换浏览器/域名会看不到本机工程，必须先导出 `.pxproj` 或备份 ZIP。外观页主动拉取官方主题仓库、用户主动配置同步属于既有网络出口。
 - 回滚：在 `main` 还原官网/编辑器相关提交并推送，让同一工作流重新部署；也可对上一个已知良好的提交手动运行 **Website** 工作流。回滚代码不会删除浏览器本机工程；若涉及格式升级，仍按 `.pxproj` 迁移规则处理并递增 SW `CACHE`。
 - 自定义域名：未来在 Pages 设置绑定并同步 canonical/OG/README 链接即可；**换域名会改变浏览器存储 origin**，发布迁移前必须提示用户先从旧域名导出 `.pxproj`，再导入新域名。

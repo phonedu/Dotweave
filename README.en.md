@@ -8,6 +8,8 @@
 
 Keep working on the same `.pxproj` project across Web/PWA, Windows, Linux, macOS and Android. Read-only `.aseprite` import, local-first, no account, no backend, no telemetry. Free and open source under MPL-2.0.
 
+<sub>Formerly named Dotweave; renamed to Pixweft in December 2026. Current releases, docs and downloads use Pixweft.</sub>
+
 [![License](https://img.shields.io/badge/license-MPL--2.0-3b82f6.svg)](LICENSE)
 [![Release](https://img.shields.io/badge/release-v0.1.11-56a8ff.svg)](https://github.com/phonedu/Pixweft/releases)
 [![Platforms](https://img.shields.io/badge/platforms-Web%20%7C%20Windows%20%7C%20Linux%20%7C%20macOS%20%7C%20Android-555.svg)](https://github.com/phonedu/Pixweft/releases)
@@ -57,13 +59,13 @@ Full controls, shortcuts and data notes are in the [User guide](docs/USER-GUIDE.
 
 Get installers, `SHA256SUMS` and release notes from [GitHub Releases](https://github.com/phonedu/Pixweft/releases/latest). The links below are fixed `releases/latest/download/<file>` URLs; releases publish one stable-named asset per platform, without versioned duplicate copies.
 
-| Platform | Download | Requirements / first launch |
+| Platform | Download | Type |
 |---|---|---|
-| Windows 10/11 x64 | [`Pixweft-windows-x64-setup.exe`](https://github.com/phonedu/Pixweft/releases/latest/download/Pixweft-windows-x64-setup.exe) | Unsigned; per-user install (no admin); WebView2 bootstrapper embedded; SmartScreen may prompt “More info → Run anyway” |
-| macOS 11+ Apple Silicon | [`Pixweft-macos-arm64.dmg`](https://github.com/phonedu/Pixweft/releases/latest/download/Pixweft-macos-arm64.dmg) | Apple Silicon only; ad-hoc signed, not notarized; Gatekeeper prompt on first launch |
-| Linux x64 | [`Pixweft-linux-x64.deb`](https://github.com/phonedu/Pixweft/releases/latest/download/Pixweft-linux-x64.deb) / [`Pixweft-linux-x64.AppImage`](https://github.com/phonedu/Pixweft/releases/latest/download/Pixweft-linux-x64.AppImage) | Unsigned; needs WebKitGTK 4.1 and GTK3; AppImage needs `chmod +x` |
-| Android 7.0+ arm64 | [`Pixweft-android-arm64.apk`](https://github.com/phonedu/Pixweft/releases/latest/download/Pixweft-android-arm64.apk) | Self-signed APK (v2); sideload, no store package; allow “Install unknown apps” |
-| Web/PWA | [Open the editor online](https://phonedu.github.io/Pixweft/app/) (or self-host a static site) | No account; offline/PWA needs HTTPS or localhost; iPad/iPhone use this form; self-hosting is covered under Development |
+| Windows 10/11 x64 | [`Pixweft-windows-x64-setup.exe`](https://github.com/phonedu/Pixweft/releases/latest/download/Pixweft-windows-x64-setup.exe) | Unsigned installer |
+| macOS 11+ Apple Silicon | [`Pixweft-macos-arm64.dmg`](https://github.com/phonedu/Pixweft/releases/latest/download/Pixweft-macos-arm64.dmg) | Apple Silicon only |
+| Linux x64 | [`Pixweft-linux-x64.deb`](https://github.com/phonedu/Pixweft/releases/latest/download/Pixweft-linux-x64.deb) / [`Pixweft-linux-x64.AppImage`](https://github.com/phonedu/Pixweft/releases/latest/download/Pixweft-linux-x64.AppImage) | deb / AppImage, unsigned |
+| Android 7.0+ arm64 | [`Pixweft-android-arm64.apk`](https://github.com/phonedu/Pixweft/releases/latest/download/Pixweft-android-arm64.apk) | arm64, self-signed sideload |
+| Web/PWA | [Open the editor online](https://phonedu.github.io/Pixweft/app/) (or self-host) | No account, runs in the browser |
 
 ### Windows
 

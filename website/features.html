@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="system" data-zcode-design>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>功能、界面与交付 · Pixweft 开源像素画与逐帧动画编辑器</title>
+<meta name="description" content="查看 Pixweft 的完整功能、真实界面截图、PNG/GIF/APNG/精灵表导出与逐帧动画交付流程。">
+<meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1">
+<meta name="theme-color" content="#FBFBFD" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0E0E11" media="(prefers-color-scheme: dark)">
+<link rel="canonical" href="https://phonedu.github.io/Pixweft/features.html">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://phonedu.github.io/Pixweft/features.html">
+<meta property="og:title" content="功能、界面与交付 · Pixweft 开源像素画与逐帧动画编辑器">
+<meta property="og:description" content="查看 Pixweft 的完整功能、真实界面截图、PNG/GIF/APNG/精灵表导出与逐帧动画交付流程。">
+<meta property="og:image" content="https://phonedu.github.io/Pixweft/assets/media/site-preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="assets/icon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="assets/icon-192.png">
+<link rel="stylesheet" href="assets/styles.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebPage","@id":"https://phonedu.github.io/Pixweft/features.html#page","url":"https://phonedu.github.io/Pixweft/features.html","name":"功能、界面与交付 · Pixweft","inLanguage":"zh-CN","isPartOf":{"@id":"https://phonedu.github.io/Pixweft/#website"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"首页","item":"https://phonedu.github.io/Pixweft/"},{"@type":"ListItem","position":2,"name":"功能、界面与交付","item":"https://phonedu.github.io/Pixweft/features.html"}]}]}</script>
+</head>
+<body>
+<a class="skip-link" href="#main">跳到主要内容</a>
+
+<div class="crt-layer" aria-hidden="true"></div>
+
+<header class="site-header" id="top">
+  <div class="wrap header-inner">
+    <a class="brand" href="index.html">
+      <span class="brand-mark"><img src="assets/icon.svg" width="32" height="32" alt=""></span>
+      <span class="brand-text"><strong>Pixweft</strong><span class="brand-sub">PIXEL ART EDITOR</span></span>
+    </a>
+    <nav class="site-nav" aria-label="主导航">
+      <a href="#interface">界面</a>
+      <a href="#features">功能</a>
+      <a href="#deliver">交付</a>
+      <a href="download.html">下载</a>
+      <a href="#docs">文档</a>
+    </nav>
+    <div class="header-tools">
+      <div class="segmented" role="group" aria-label="配色主题">
+        <button type="button" data-theme-choice="system" aria-pressed="true" aria-label="跟随系统" title="跟随系统">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16Z" fill="currentColor" stroke="none"/></svg>
+        </button>
+        <button type="button" data-theme-choice="light" aria-pressed="false" aria-label="浅色" title="浅色">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+        </button>
+        <button type="button" data-theme-choice="dark" aria-pressed="false" aria-label="深色" title="深色">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z"/></svg>
+        </button>
+      </div>
+      <button type="button" class="crt-toggle" id="crt-toggle" aria-pressed="false" title="CRT 扫描线特效" aria-label="CRT 扫描线特效">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/></svg>
+        <span class="crt-toggle-label">CRT</span>
+      </button>
+    </div>
+  </div>
+  <div class="scroll-progress" id="scroll-progress" aria-hidden="true"></div>
+</header>
+
+<main id="main">
+
+<section class="page-head">
+  <div class="wrap">
+    <nav class="breadcrumb" aria-label="面包屑"><a href="index.html">首页</a><span>/</span><span>功能、界面与交付</span></nav>
+    <h1>功能、界面与交付</h1>
+    <p>像素画与逐帧动画的完整闭环：从绘制、图层与时间轴，到可编辑工程与多种交付格式。</p>
+  </div>
+</section>
+
+<section class="section section-compact" id="interface">
+  <div class="wrap">
+    <div class="tour-head">
+      <header class="section-head">
+        <p class="section-kicker">界面</p>
+        <h2 class="section-title">桌面和手机上是同一套逻辑</h2>
+        <p class="section-sub">下面都是真实界面截图，没有效果图。</p>
+      </header>
+      <div class="tour-nav">
+        <button type="button" data-tour="prev" aria-label="上一张截图">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+        </button>
+        <button type="button" data-tour="next" aria-label="下一张截图">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="tour-strip" id="tour-strip">
+      <figure class="tour-card reveal">
+        <img src="assets/media/app/app-desktop.png" width="1280" height="800" loading="lazy" alt="桌面端编辑器：画布占满舞台，工具与面板以浮层退后">
+        <figcaption><strong>编辑器</strong><span>画布优先，chrome 让位</span></figcaption>
+      </figure>
+      <figure class="tour-card reveal">
+        <img src="assets/media/app/app-export.png" width="1280" height="800" loading="lazy" alt="导出对话框：可选 PNG、GIF、APNG、精灵表，以及署名与溯源设置">
+        <figcaption><strong>导出</strong><span>格式、倍率、背景、署名与溯源</span></figcaption>
+      </figure>
+      <figure class="tour-card reveal">
+        <img src="assets/media/app/app-home.png" width="1280" height="800" loading="lazy" alt="首页与工程库：继续上次工程、新建工程与本地工程卡片">
+        <figcaption><strong>工程库</strong><span>本机工程、缩略图与继续绘制</span></figcaption>
+      </figure>
+      <figure class="tour-card is-portrait reveal">
+        <img src="assets/media/app/app-mobile.png" width="260" height="390" loading="lazy" alt="移动端编辑器：竖屏工具轨、抽屉图层面板与底部时间轴">
+        <figcaption><strong>移动端</strong><span>竖屏工具轨与抽屉面板</span></figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section class="section section-alt section-compact" id="features">
+  <div class="wrap">
+    <header class="section-head">
+      <p class="section-kicker">产品定位</p>
+      <h2 class="section-title">跨设备、可编辑工程、像素优先</h2>
+      <p class="section-sub">工具只覆盖像素画与逐帧动画本身，不做通用绘画，也不做云端资产。</p>
+    </header>
+
+    <div class="pillars">
+      <article class="pillar reveal">
+        <h3>跨设备</h3>
+        <p>工程是同一份文件、同一条本地记录，不在桌面版和移动版之间分叉。</p>
+      </article>
+      <article class="pillar reveal">
+        <h3>可编辑工程</h3>
+        <p>工程格式 .pxproj 存图层、组、帧、Cel、标签、调色板、背景与作者字段，导出再导入仍能接着改。</p>
+      </article>
+      <article class="pillar reveal">
+        <h3>像素优先</h3>
+        <p>最近邻缩放、整数倍优先、棋盘格、小画布与有限色板，不为通用绘画牺牲像素语义。</p>
+      </article>
+    </div>
+
+    <div class="cards">
+      <article class="card reveal" id="feature-draw">
+        <span class="card-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg>
+        </span>
+        <h3>像素绘制</h3>
+        <p>铅笔、橡皮、填充、取色，空心直线 / 矩形 / 椭圆，对称绘制，像素网格与参考图。</p>
+      </article>
+
+      <article class="card reveal" id="feature-select">
+        <span class="card-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M12.034 12.681a.498.498 0 0 1 .647-.647l9 3.5a.5.5 0 0 1-.033.943l-3.444 1.068a.5.5 0 0 0-.66.66l-1.067 3.443a.5.5 0 0 1-.943.033z"/><path d="M5 3a2 2 0 0 0-2 2"/><path d="M19 3a2 2 0 0 1 2 2"/><path d="M5 21a2 2 0 0 1-2-2"/><path d="M9 3h1"/><path d="M9 21h2"/><path d="M14 3h1"/><path d="M3 9v1"/><path d="M21 9v2"/><path d="M3 14v1"/></svg>
+        </span>
+        <h3>选区与变换</h3>
+        <p>矩形 / 椭圆 / 套索 / 魔棒，移动与微移，翻转 / 旋转 / 缩放，裁剪到选区，应用内剪贴板。</p>
+      </article>
+
+      <article class="card reveal" id="feature-animate">
+        <span class="card-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"/><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"/><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"/></svg>
+        </span>
+        <h3>图层与动画</h3>
+        <p>图层组、六种混合模式、链接 Cel，多帧时间轴、逐帧时长、标签与播放方向、洋葱皮、FPS 预览。</p>
+      </article>
+
+      <article class="card reveal" id="feature-theme">
+        <span class="card-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z"/><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/></svg>
+        </span>
+        <h3>颜色与主题</h3>
+        <p>HSV / RGB / HEX / Alpha，调色板与 <code>.gpl</code> 导入导出，固定三主题加可删除主题与主题仓库。</p>
+      </article>
+
+      <article class="card reveal" id="feature-import">
+        <span class="card-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></svg>
+        </span>
+        <h3>导入与导出</h3>
+        <p><code>.pxproj</code> 无损工程，PNG、GIF、APNG、精灵表 PNG + JSON，全部工程 ZIP 备份；只读导入 <code>.aseprite</code> 并显示损失报告。</p>
+      </article>
+
+      <article class="card reveal" id="feature-platforms">
+        <span class="card-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/></svg>
+        </span>
+        <h3>多端交付</h3>
+        <p>Web/PWA、Windows NSIS、Linux deb/AppImage、macOS Apple Silicon DMG、Android arm64 APK，共用同一 Rust/WASM 核心。</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="section section-compact" id="deliver">
+  <div class="wrap">
+    <header class="section-head">
+      <p class="section-kicker">交付</p>
+      <h2 class="section-title">同一份工程，三种交付格式</h2>
+      <p class="section-sub">下面三张图是构建这个站点时由 Pixweft 内核自己导出的文件。</p>
+    </header>
+
+    <div class="deliver">
+      <figure class="deliver-item reveal">
+        <div class="deliver-art checker">
+          <img src="assets/media/bird.png" width="128" height="128" loading="lazy" alt="星点小鸟的静态 PNG 导出">
+        </div>
+        <h3>PNG</h3>
+        <p>4× 放大导出，保留透明通道。</p>
+      </figure>
+      <figure class="deliver-item reveal">
+        <div class="deliver-art checker">
+          <img src="assets/media/bird.gif" width="256" height="256" loading="lazy" alt="星点小鸟的 GIF 动画导出">
+        </div>
+        <h3>GIF</h3>
+        <p>256 色，逐帧时长可设。</p>
+      </figure>
+      <figure class="deliver-item reveal">
+        <div class="deliver-art checker">
+          <img src="assets/media/sprite-strip.png" width="768" height="128" loading="lazy" alt="星点小鸟的精灵表 PNG 导出，六帧横排">
+        </div>
+        <h3>精灵表</h3>
+        <p>PNG + JSON，写明每帧矩形与时长。</p>
+      </figure>
+    </div>
+
+    <div class="callout reveal">
+      <span class="callout-mark" aria-hidden="true"></span>
+      <p>这三种格式都会丢掉图层与帧结构，只能用来交付。要继续编辑，只有 <code>.pxproj</code>。</p>
+    </div>
+
+    <div class="video-block reveal">
+      <div class="video-frame">
+        <video
+          class="hero-video"
+          src="assets/media/hero.mp4"
+          poster="assets/media/hero-poster.webp"
+          width="960" height="600"
+          autoplay muted loop playsinline preload="metadata"></video>
+      </div>
+      <div class="video-side">
+        <h3>真实录屏</h3>
+        <p>星点小鸟在时间轴上逐帧眨眼，录自真实界面，没有剪掉中间步骤。</p>
+        <ul class="mini-list">
+          <li>一次手势 = 一步撤销</li>
+          <li>导出只读文档，不改工程</li>
+          <li>工程无损往返</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<section class="section section-compact" id="docs">
+  <div class="wrap">
+    <header class="section-head">
+      <p class="section-kicker">文档</p>
+      <h2 class="section-title">上手、概念、格式、架构、限制与扩展</h2>
+      <p class="section-sub">全部公开。维护者看的东西，和用户看的是同一份。</p>
+    </header>
+
+    <div class="doc-list">
+      <a class="doc-link reveal" href="https://github.com/phonedu/Pixweft/blob/main/docs/USER-GUIDE.md">
+        <strong>上手指南</strong>
+        <span>从新建画布到导出交付的第一步，命令面板与快捷键速查。</span>
+        <em>阅读 →</em>
+      </a>
+      <a class="doc-link reveal" href="https://github.com/phonedu/Pixweft/blob/main/docs/FEATURES.md">
+        <strong>功能与概念</strong>
+        <span>工程、图层、帧、Cel、选区五个核心概念，以及完整能力清单。</span>
+        <em>阅读 →</em>
+      </a>
+      <a class="doc-link reveal" href="https://github.com/phonedu/Pixweft/blob/main/docs/FAQ.md">
+        <strong>FAQ 与限制</strong>
+        <span>常见问题、已知限制、备份与恢复路径，都写在了明处。</span>
+        <em>阅读 →</em>
+      </a>
+    </div>
+
+    <div class="links-row reveal">
+      <a class="chip" href="https://github.com/phonedu/Pixweft/blob/main/docs/ARCHITECTURE.md">架构</a>
+      <a class="chip" href="https://github.com/phonedu/Pixweft/blob/main/docs/FORMAT.md">文件格式</a>
+      <a class="chip" href="https://github.com/phonedu/Pixweft/blob/main/docs/LIMITS.md">已知限制</a>
+      <a class="chip" href="https://github.com/phonedu/Pixweft/blob/main/docs/DATA-AND-SYNC.md">数据与同步</a>
+      <a class="chip" href="./app/">在线编辑器</a>
+      <a class="chip" href="https://github.com/phonedu/Pixweft/releases">更新日志</a>
+      <a class="chip" href="https://github.com/phonedu/Pixweft-themes">主题仓库</a>
+      <a class="chip" href="https://github.com/phonedu/Pixweft/blob/main/docs/EXTENDING.md">扩展指南</a>
+    </div>
+
+    <div class="support reveal">
+      <div>
+        <h3>一个人维护的项目</h3>
+        <p>如果它帮到了你，可以通过爱发电支持它继续做下去。赞助不改变 MPL-2.0 许可，也不买功能排期或路线图的控制权。</p>
+      </div>
+      <a class="btn btn-primary" href="https://afdian.com/a/pixweft">爱发电支持</a>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="site-footer">
+  <div class="wrap footer-inner">
+    <div class="footer-brand">
+      <span class="brand-mark"><img src="assets/icon.svg" width="32" height="32" alt=""></span>
+      <span><strong>Pixweft</strong><em>跨设备像素画与逐帧动画编辑器</em></span>
+    </div>
+    <nav class="footer-links" aria-label="页脚链接">
+      <a href="./app/">在线编辑器</a>
+      <a href="https://github.com/phonedu/Pixweft">GitHub</a>
+      <a href="https://github.com/phonedu/Pixweft/releases/latest">Releases</a>
+      <a href="https://github.com/phonedu/Pixweft/issues">Issues</a>
+      <a href="https://github.com/phonedu/Pixweft-themes">主题仓库</a>
+      <a href="https://afdian.com/a/pixweft">爱发电</a>
+    </nav>
+  </div>
+  <div class="wrap footer-base">
+    <p class="footer-note">Mozilla Public License 2.0 · Copyright 2026 phonedu</p>
+    <p class="footer-note footer-note-mono">RUST · WASM · PIXELS</p>
+  </div>
+</footer>
+
+<script src="assets/site.js"></script>
+</body>
+</html>
