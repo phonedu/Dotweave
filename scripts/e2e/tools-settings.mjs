@@ -498,7 +498,7 @@ export async function run(ctx) {
         `help popover is not anchored to its button: ${JSON.stringify({ pop, btn })}`
       );
       const body = await page.locator("#settings-help-popover-text").textContent();
-      assert(body.includes("导入后删除来源 ZIP/文件/文件夹不影响软件内工程"),
+      assert(body.includes("备份 ZIP 逐个导入") && body.includes("导出只写入你选择的位置"),
         `storage help copy missing: ${body}`);
       const groupAfter = await page.locator(".settings-panel.on .settings-group").first().boundingBox();
       assert(Math.abs(groupAfter.y - groupBefore.y) <= 1, "help popover shifted the settings layout inline");
