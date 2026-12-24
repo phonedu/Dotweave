@@ -114,3 +114,164 @@ export function storeZip(entries) {
   ]);
   return concat([...local, directory, end]);
 }
+
+/**
+ * Read a stored (method 0) ZIP archive with strict bounds and CRC checks.
+ *
+ * Returns entries in archive order; duplicate names, encrypted entries,
+ * compressed entries, path traversal and out-of-bounds metadata are rejected.
+ *
+ * @param {Uint8Array} bytes
+ * @param {{maxEntries?: number, maxEntryBytes?: number, maxTotalBytes?: number}} [limits]
+ * @returns {Array<{name: string, bytes: Uint8Array}>}
+ */
+export function readStoredZip(bytes, limits = {}) {
+  const maxEntries = limits.maxEntries ?? 1024;
+  const maxEntryBytes = limits.maxEntryBytes ?? 288 * 1024 * 1024;
+  const maxTotalBytes = limits.maxTotalBytes ?? 288 * 1024 * 1024;
+  if (!(bytes instanceof Uint8Array)) throw new Error("ZIP 数据无效");
+  if (bytes.byteLength > maxTotalBytes) throw new Error("ZIP 文件超过大小上限");
+  if (bytes.byteLength < 22) throw new Error("ZIP 数据过短");
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let eocd = -1;
+  const min = Math.max(0, bytes.byteLength - 22 - 0xffff);
+  for (let at = bytes.byteLength - 22; at >= min; at -= 1) {
+    if (view.getUint32(at, true) === 0x06054b50) {
+      eocd = at;
+      break;
+    }
+  }
+  if (eocd < 0) throw new Error("找不到 ZIP 目录记录");
+  const disk = view.getUint16(eocd + 4, true);
+  const cdDisk = view.getUint16(eocd + 6, true);
+  const entriesDisk = view.getUint16(eocd + 8, true);
+  const entriesTotal = view.getUint16(eocd + 10, true);
+  const cdSize = view.getUint32(eocd + 12, true);
+  const cdOffset = view.getUint32(eocd + 16, true);
+  const commentLength = view.getUint16(eocd + 20, true);
+  if (disk !== 0 || cdDisk !== 0 || entriesDisk !== entriesTotal) {
+    throw new Error("不支持分卷 ZIP");
+  }
+  if (entriesTotal === 0xffff || cdSize === 0xffffffff || cdOffset === 0xffffffff) {
+    throw new Error("不支持 ZIP64");
+  }
+  if (eocd + 22 + commentLength > bytes.byteLength) throw new Error("ZIP 注释越界");
+  if (entriesTotal > maxEntries) throw new Error("ZIP 条目数量超过上限");
+  if (cdOffset + cdSize > eocd) throw new Error("ZIP 目录越界");
+  const decoder = new TextDecoder("utf-8", { fatal: true });
+  const entries = [];
+  const seen = new Set();
+  let cursor = cdOffset;
+  let total = 0;
+  for (let index = 0; index < entriesTotal; index += 1) {
+    if (cursor + 46 > eocd) throw new Error("ZIP 目录条目越界");
+    if (view.getUint32(cursor, true) !== 0x02014b50) throw new Error("ZIP 目录条目损坏");
+    const flags = view.getUint16(cursor + 8, true);
+    const method = view.getUint16(cursor + 10, true);
+    const crc = view.getUint32(cursor + 16, true);
+    const compressedSize = view.getUint32(cursor + 20, true);
+    const uncompressedSize = view.getUint32(cursor + 24, true);
+    const nameLength = view.getUint16(cursor + 28, true);
+    const extraLength = view.getUint16(cursor + 30, true);
+    const entryCommentLength = view.getUint16(cursor + 32, true);
+    const localOffset = view.getUint32(cursor + 42, true);
+    if (flags & 0x0001) throw new Error("不支持加密 ZIP 条目");
+    if (method !== 0) throw new Error("仅支持未压缩存储的备份 ZIP");
+    if (compressedSize !== uncompressedSize) throw new Error("ZIP 条目大小不一致");
+    if (compressedSize > maxEntryBytes || uncompressedSize > maxEntryBytes) {
+      throw new Error("ZIP 条目超过大小上限");
+    }
+    const nameStart = cursor + 46;
+    const nameEnd = nameStart + nameLength;
+    if (nameEnd + extraLength + entryCommentLength > eocd) throw new Error("ZIP 条目名称越界");
+    let name;
+    try {
+      name = decoder.decode(bytes.subarray(nameStart, nameEnd));
+    } catch {
+      throw new Error("ZIP 条目名称不是有效 UTF-8");
+    }
+    if (!name || name.length > 255 || name.includes(String.fromCharCode(0)) || name.includes(String.fromCharCode(92)) || name.startsWith("/") || /^[A-Za-z]:/.test(name)) {
+      throw new Error("ZIP 条目名称不安全");
+    }
+    if (name.split("/").some((part) => !part || part === "." || part === "..")) {
+      throw new Error("ZIP 条目路径不安全");
+    }
+    if (seen.has(name)) throw new Error("ZIP 包含重复条目");
+    seen.add(name);
+    if (localOffset + 30 > eocd) throw new Error("ZIP 本地条目越界");
+    if (view.getUint32(localOffset, true) !== 0x04034b50) throw new Error("ZIP 本地条目损坏");
+    const localFlags = view.getUint16(localOffset + 6, true);
+    const localMethod = view.getUint16(localOffset + 8, true);
+    const localNameLength = view.getUint16(localOffset + 26, true);
+    const localExtraLength = view.getUint16(localOffset + 28, true);
+    if (localMethod !== 0 || (localFlags & 0x0001) !== (flags & 0x0001)) {
+      throw new Error("ZIP 本地条目与目录不一致");
+    }
+    if (localNameLength !== nameLength) throw new Error("ZIP 本地条目名称不一致");
+    if (localOffset + 30 + localNameLength + localExtraLength + compressedSize > eocd) {
+      throw new Error("ZIP 条目数据越界");
+    }
+    const localName = bytes.subarray(localOffset + 30, localOffset + 30 + localNameLength);
+    for (let i = 0; i < nameLength; i += 1) {
+      if (localName[i] !== bytes[nameStart + i]) throw new Error("ZIP 本地条目名称不一致");
+    }
+    const dataStart = localOffset + 30 + localNameLength + localExtraLength;
+    const data = bytes.slice(dataStart, dataStart + compressedSize);
+    if (crc32(data) !== crc) throw new Error("ZIP 条目校验失败");
+    total += data.byteLength;
+    if (total > maxTotalBytes) throw new Error("ZIP 解压后总大小超过上限");
+    entries.push({ name, bytes: data });
+    cursor = nameEnd + extraLength + entryCommentLength;
+  }
+  if (cursor > cdOffset + cdSize) throw new Error("ZIP 目录长度不一致");
+  return entries;
+}
+
+/**
+ * List entry names from a ZIP central directory without reading entry data.
+ * Used to detect whether an archive carries a backup manifest before applying
+ * the stricter stored-ZIP parser (project `.pxproj` archives may use deflate).
+ *
+ * @param {Uint8Array} bytes
+ * @param {number} [maxEntries]
+ * @returns {string[]}
+ */
+export function zipEntryNames(bytes, maxEntries = 4096) {
+  if (!(bytes instanceof Uint8Array)) throw new Error("ZIP 数据无效");
+  if (bytes.byteLength < 22) throw new Error("ZIP 数据过短");
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let eocd = -1;
+  const min = Math.max(0, bytes.byteLength - 22 - 0xffff);
+  for (let at = bytes.byteLength - 22; at >= min; at -= 1) {
+    if (view.getUint32(at, true) === 0x06054b50) {
+      eocd = at;
+      break;
+    }
+  }
+  if (eocd < 0) throw new Error("找不到 ZIP 目录记录");
+  const entriesTotal = view.getUint16(eocd + 10, true);
+  const cdSize = view.getUint32(eocd + 12, true);
+  const cdOffset = view.getUint32(eocd + 16, true);
+  if (entriesTotal === 0xffff || cdSize === 0xffffffff || cdOffset === 0xffffffff) {
+    throw new Error("不支持 ZIP64");
+  }
+  if (entriesTotal > maxEntries) throw new Error("ZIP 条目数量超过上限");
+  if (cdOffset + cdSize > eocd) throw new Error("ZIP 目录越界");
+  const decoder = new TextDecoder("utf-8");
+  const names = [];
+  let cursor = cdOffset;
+  for (let index = 0; index < entriesTotal; index += 1) {
+    if (cursor + 46 > eocd || view.getUint32(cursor, true) !== 0x02014b50) {
+      throw new Error("ZIP 目录条目损坏");
+    }
+    const nameLength = view.getUint16(cursor + 28, true);
+    const extraLength = view.getUint16(cursor + 30, true);
+    const commentLength = view.getUint16(cursor + 32, true);
+    const nameStart = cursor + 46;
+    const nameEnd = nameStart + nameLength;
+    if (nameEnd + extraLength + commentLength > eocd) throw new Error("ZIP 条目名称越界");
+    names.push(decoder.decode(bytes.subarray(nameStart, nameEnd)));
+    cursor = nameEnd + extraLength + commentLength;
+  }
+  return names;
+}

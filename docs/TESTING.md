@@ -12,7 +12,7 @@
 - `check:release`：打包目标（NSIS/deb/AppImage/APK）、许可/图标、`release.yml` 触发/权限/产物路径与 Android secrets、三段发布说明校验。
 - `check:ui-doc`：`src/web/tokens.css` 的 `:root` 令牌与 `docs/UI-SYSTEM.md` 令牌清单一致，文档中出现的令牌都存在。
 - `check:ui-raw`：组件/屏幕 CSS 不得直接写颜色/圆角字面量，只能引用 token（允许 `0`/`50%`）。
-- `test:persistence`：`.aseprite` 导入持久化用例与无 DOM 导出策略单测（文件名清洗、帧范围/标签切片、精灵表尺寸、导出格式/文件名、追踪前置条件；`scripts/export-policy.test.mjs`）。
+- `test:persistence`：`.aseprite` 导入持久化、无 DOM 导出策略与备份 ZIP 解析单测（文件名清洗、帧范围/标签切片、精灵表尺寸、导出格式/文件名、追踪前置条件；`scripts/export-policy.test.mjs`；备份 ZIP 严格读取/CRC/路径安全/清单版本兼容与拒绝；`scripts/backup.test.mjs`）。
 - `test:release`：发布产物稳定别名规范化与重复防护单测（带版本名重命名为稳定别名、只允许稳定别名进入 `SHA256SUMS`、重复/未映射产物校验失败；`scripts/release-artifacts.test.mjs`）。
 - `test:sync`：同步核心、provider 与矩阵测试（三态决策/冲突 key/守卫、v2 多后端状态与旧单后端迁移、条件写冲突、后端切换保留基线与认领、旧 name-key 兼容；内存 provider/fake Gitee HTTP/fake WebDAV 条件请求，以及首同步/双设备收敛与冲突/断网重试/删除守卫/切换后端去重矩阵）。
 - `test:themes`：主题规则单元测试（固定/可删除解析、元数据校验与展示、对比度门槛）。
@@ -22,7 +22,7 @@
 
 `npm run check:desktop`（完整桌面门禁）：在静态检查之外运行 `cargo clippy -p pixel-desktop --all-targets -- -D warnings` 与 `cargo test -p pixel-desktop --lib`；需要 Windows WebView2 或 Linux webkit2gtk/GTK 开发库。
 
-`npm run test:e2e`：先 `build:web`（wasm-pack → `src/web/pkg`），再由入口 `scripts/e2e.mjs` 用 Playwright 浏览器加载 `src/web` 按领域顺序运行端到端验收。共享静态服务/浏览器/路由 mock/夹具/页面 helper 与检查运行器在 `scripts/e2e/harness.mjs`，场景按领域拆在 `scripts/e2e/*.mjs`（编辑与导出、选择与工具、首页工程与同步、时间轴动画、图层、交互守卫、工具与设置、主题与背景、画布视图工具、元数据性能与移动端/离线）。当前包含 104 项检查（以脚本输出为准）。
+`npm run test:e2e`：先 `build:web`（wasm-pack → `src/web/pkg`），再由入口 `scripts/e2e.mjs` 用 Playwright 浏览器加载 `src/web` 按领域顺序运行端到端验收。共享静态服务/浏览器/路由 mock/夹具/页面 helper 与检查运行器在 `scripts/e2e/harness.mjs`，场景按领域拆在 `scripts/e2e/*.mjs`（编辑与导出、选择与工具、首页工程与同步、时间轴动画、图层、交互守卫、工具与设置、主题与背景、画布视图工具、元数据性能与移动端/离线）。当前包含 105 项检查（以脚本输出为准）。
 
 `npm run check:full` = `check` + `test:e2e`。门禁红即停；未执行的门禁不得写成通过。
 

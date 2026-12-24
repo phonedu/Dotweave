@@ -16,6 +16,14 @@ import {
 import { $ } from './dom.js';
 import * as store from './storage.js';
 import { storeZip } from './zip.js';
+import {
+  BACKUP_FORMAT,
+  BACKUP_KIND,
+  BACKUP_VERSION,
+  isBackupArchive,
+  isZipBytes,
+  parseBackupArchive,
+} from './backup.js';
 import { saveBytes } from './desktop.js';
 import {
   activeDoc,
@@ -936,6 +944,23 @@ export async function openFile(file) {
     return;
   }
 
+  if (isZipBytes(buf) && isBackupArchive(buf)) {
+    let archive;
+    try {
+      archive = parseBackupArchive(buf);
+    } catch (e) {
+      toast(`无法导入备份：${e.message || e}`);
+      return;
+    }
+    if (!archive) {
+      toast('无法导入备份：缺少备份清单');
+      return;
+    }
+    closeImportDialogs();
+    await importBackupProjects(archive);
+    return;
+  }
+
   // Android browsers may save an unknown extension as `<name>.pxproj.zip`.
   const name = file.name.replace(/\.pxproj(\.zip)?$/i, '');
   // File import is an independent copy: never reuse the file's projectId and
@@ -1676,6 +1701,85 @@ function showAsepriteReport(result) {
   });
 }
 
+function showImportReport(hint, lines) {
+  return new Promise((resolve) => {
+    const dialog = $('#loss-dialog');
+    const opener = document.activeElement;
+    resetLossDialogChrome();
+    $('#loss-title').textContent = '备份导入结果';
+    const hintEl = $('#loss-hint');
+    hintEl.textContent = hint;
+    hintEl.hidden = false;
+    $('#loss-list').replaceChildren(
+      ...lines.map((text) => {
+        const li = document.createElement('li');
+        li.textContent = text;
+        return li;
+      })
+    );
+    $('#loss-scale-row').hidden = true;
+    $('#loss-skip-row').hidden = true;
+    $('#loss-cancel').hidden = true;
+    $('#loss-ok').textContent = '关闭';
+    const finish = () => {
+      dialog.hidden = true;
+      dialog._cancel = null;
+      resetLossDialogChrome();
+      restoreDialogFocus(opener);
+      resolve();
+    };
+    dialog._cancel = finish;
+    $('#loss-ok').onclick = finish;
+    dialog.hidden = false;
+    $('#loss-ok').focus();
+  });
+}
+
+async function importBackupProjects(archive) {
+  if (!archive.projects.length) {
+    toast('备份里没有工程');
+    return;
+  }
+  const imported = [];
+  const failed = [];
+  for (const item of archive.projects) {
+    let session = null;
+    try {
+      session = Session.from_bytes(item.bytes);
+      const projectId = newProjectId();
+      session.set_project_id(projectId);
+      const name = item.name || 'Untitled';
+      session.set_document_name(name);
+      const bytes = session.to_bytes();
+      await store.createProject(projectId, name, bytes, null);
+      imported.push({ id: projectId, name });
+      markRecentProject(projectId);
+    } catch (e) {
+      failed.push({ name: item.name || item.file, error: e.message || String(e) });
+      console.warn('backup project import failed', item.file, e);
+    } finally {
+      try { session?.free?.(); } catch { /* best-effort */ }
+    }
+  }
+  let opened = null;
+  if (imported.length && state.docs.length < MAX_DOCS) {
+    await openStoredProject(imported[0].id);
+    const doc = activeDoc();
+    if (doc && doc.projectId === imported[0].id) opened = imported[0].name;
+  }
+  closeImportDialogs();
+  const lines = [];
+  for (const item of imported) lines.push(`已导入：${item.name}`);
+  for (const item of failed) lines.push(`失败：${item.name}（${item.error}）`);
+  const hint = imported.length
+    ? `已从备份导入 ${imported.length} 个工程${failed.length ? `，${failed.length} 个失败` : ''}${opened ? `；已打开「${opened}」` : ''}。工程已复制到本机工程库，删除来源 ZIP 不影响。`
+    : `没有工程导入成功（${failed.length} 个失败）。`;
+  await showImportReport(hint, lines);
+  toast(failed.length
+    ? `已导入 ${imported.length}/${archive.projects.length} 个工程`
+    : `已导入 ${imported.length} 个工程`);
+}
+
 export async function exportProject() {
   if (!state.session) return;
   // Android's document picker will not hand back an unknown ".pxproj" MIME
@@ -2066,7 +2170,9 @@ export async function backupAllProjects() {
   entries.push({
     name: 'backup.json',
     data: encoder.encode(JSON.stringify({
-      version: 1,
+      format: BACKUP_FORMAT,
+      kind: BACKUP_KIND,
+      version: BACKUP_VERSION,
       exportedAt: Date.now(),
       projects: manifest,
     }, null, 2)),

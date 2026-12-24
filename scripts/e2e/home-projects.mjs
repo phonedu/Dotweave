@@ -3,6 +3,7 @@ import { deflateRawSync, deflateSync } from "node:zlib";
 import os from "node:os";
 import path from "node:path";
 import * as harness from "./harness.mjs";
+import { storeZip } from "../../src/web/zip.js";
 
 const {
 ROOT, WEB, DB_VERSION, MIME, serve, assert, passed, runStep, waitSession, PNG_CRC_TABLE, pngCrc32, makeTestPng, ASEPRITE_FIXTURES, asepriteFixture, openMore, openSettingsImport, newCanvas, drawStroke, saveNow, waitToast, frameIds, layerInfo, assertGroupBlock, frameDurations, setNumberField, samplePixel, pointForPixel, pngPixel, dragPixels, openPlaybackSettings, openTool, selectToolMode, clickCanvasPixel, rgbaAt, exportedPngBytes, setForegroundHex, readEditorDb, CRC_TABLE, crc32, buildZip, pngChunk, rgbaPng, readStoredZip, pngWithDeclaredSize, jpegWithDeclaredSize, webpWithDeclaredSize, hostileProject, importEvil,
@@ -146,6 +147,63 @@ export async function run(ctx) {
         "source document identity changed"
       );
     });
+    await runStep("importing a backup ZIP restores every project as copies", async () => {
+      const fixtureDir = path.join(ROOT, "src/crates/pixel-io/tests/fixtures/pxproj");
+      const one = readFileSync(path.join(fixtureDir, "minimal.pxproj"));
+      const two = readFileSync(path.join(fixtureDir, "frames_tags_animation.pxproj"));
+      const encoder = new TextEncoder();
+      const backup = Buffer.from(storeZip([
+        {
+          name: "backup.json",
+          data: encoder.encode(JSON.stringify({
+            format: "pixweft-backup",
+            kind: "projects",
+            version: 1,
+            exportedAt: 1766534400000,
+            projects: [
+              { id: "old-1", name: "备份工程一", file: "one.pxproj", updatedAt: 1 },
+              { id: "old-2", name: "备份工程二", file: "two.pxproj", updatedAt: 2 },
+            ],
+          })),
+        },
+        { name: "one.pxproj", data: one },
+        { name: "two.pxproj", data: two },
+      ]));
+      const before = Buffer.from(backup);
+      const fresh = await browser.newContext({ acceptDownloads: true, serviceWorkers: "block" });
+      try {
+        const imported = await fresh.newPage();
+        imported.on("pageerror", (error) => pageErrors.push(`backup import: ${String(error)}`));
+        await imported.goto(`${base}/?debug=1`);
+        await waitSession(imported);
+        await imported.evaluate(() => window.__openSettings("storage"));
+        await imported.locator("#settings-import").click();
+        await imported.setInputFiles("#file-input", {
+          name: "pixweft-backup-2026-12-24.zip",
+          mimeType: "application/zip",
+          buffer: backup,
+        });
+        await imported.waitForFunction(() => !document.querySelector("#loss-dialog").hidden, undefined, { timeout: 10000 });
+        assert((await imported.locator("#loss-title").textContent()) === "备份导入结果",
+          "backup import report missing");
+        assert((await imported.locator("#loss-list li").count()) === 2,
+          "backup import report should list both projects");
+        assert(/已从备份导入 2 个工程/.test(await imported.locator("#loss-hint").textContent()),
+          "backup import hint mismatch");
+        await imported.locator("#loss-ok").click();
+        await imported.waitForFunction(() => document.querySelector("#loss-dialog").hidden);
+        assert((await imported.locator(".doc-tab.active .name").textContent()) === "备份工程一",
+          "first restored project was not opened");
+        await imported.locator("#btn-home").click();
+        await imported.waitForSelector("#projects-dialog:not([hidden])");
+        assert((await imported.locator(".project-card").count()) >= 2,
+          "backup import did not add two local records");
+      } finally {
+        await fresh.close();
+      }
+      assert(backup.equals(before), "backup import mutated the source ZIP");
+    });
+
     await runStep("project gallery lists, continues and creates projects", async () => {
       await newCanvas(page, 16, 16, "gallery");
       await page.locator('[data-tool="pencil"]').click();

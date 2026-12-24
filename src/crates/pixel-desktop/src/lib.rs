@@ -38,7 +38,10 @@ fn dialog_filter(kind: &str) -> (&'static str, &'static [&'static str]) {
     match kind {
         "png" => ("PNG image", &["png"]),
         "project" => ("Project files", &["pxproj", "zip"]),
-        "import" => ("Projects, PNG and Aseprite", &["pxproj", "zip", "png", "aseprite"]),
+        "import" => (
+            "Projects, PNG and Aseprite",
+            &["pxproj", "zip", "png", "aseprite"],
+        ),
         "image" => ("Images", &["png", "jpg", "jpeg", "webp"]),
         "json" => ("JSON", &["json"]),
         "gpl" => ("GIMP palette", &["gpl"]),
@@ -360,7 +363,10 @@ mod tests {
     fn import_dialog_filter_accepts_projects_png_and_aseprite() {
         let (_, extensions) = dialog_filter("import");
         for expected in ["pxproj", "zip", "png", "aseprite"] {
-            assert!(extensions.contains(&expected), "missing import extension {expected}");
+            assert!(
+                extensions.contains(&expected),
+                "missing import extension {expected}"
+            );
         }
         let (_, project) = dialog_filter("project");
         assert_eq!(project, &["pxproj", "zip"]);
