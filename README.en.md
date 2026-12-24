@@ -4,18 +4,25 @@
 
 # Pixweft
 
-**A cross-device pixel art and frame-by-frame animation editor**
+**An open-source pixel art and frame-by-frame animation editor for desktop, mobile and the web**
+
+Keep working on the same `.pxproj` project across Web/PWA, Windows, Linux, macOS and Android. Read-only `.aseprite` import, local-first, no account, no backend, no telemetry. Free and open source under MPL-2.0.
 
 [![License](https://img.shields.io/badge/license-MPL--2.0-3b82f6.svg)](LICENSE)
 [![Release](https://img.shields.io/badge/release-v0.1.11-56a8ff.svg)](https://github.com/phonedu/Pixweft/releases)
-[![Rust + WASM](https://img.shields.io/badge/Rust-WASM-orange.svg)](https://www.rust-lang.org/)
 [![Platforms](https://img.shields.io/badge/platforms-Web%20%7C%20Windows%20%7C%20Linux%20%7C%20macOS%20%7C%20Android-555.svg)](https://github.com/phonedu/Pixweft/releases)
-
-Local first. No account, no backend, no telemetry. The core is written in Rust and compiled to WebAssembly, so the same `.pxproj` project can be edited in Web/PWA, the Windows/Linux desktop app, and the Android app.
+[![Rust + WASM](https://img.shields.io/badge/core-Rust%20%2B%20WASM-orange.svg)](https://www.rust-lang.org/)
 
 [简体中文](README.md) · [Download latest](https://github.com/phonedu/Pixweft/releases/latest) · [User guide](docs/USER-GUIDE.md) · [Features](docs/FEATURES.md) · [FAQ](docs/FAQ.md) · [Support](#support)
 
 </div>
+
+## Why Pixweft
+
+- **Continue on any device**: sketch on the desktop, add touches on your phone or tablet. One `.pxproj` opens in Web/PWA, Windows, Linux, macOS (Apple Silicon) and Android.
+- **Pixel art and frame-by-frame animation in one loop**: pencil/eraser/fill/shapes/symmetry/reference image, selections and transforms, layer groups, six blend modes, linked cels, timeline, tags and onion skin; export PNG, GIF, APNG and sprite sheet PNG+JSON.
+- **Free, open source and local-first**: MPL-2.0, no account, no cloud backend, no telemetry. Autosave, recovery snapshots and conflict copies stay on your device; project data does not leave it by default.
+- **Takes in other people's projects**: read-only `.aseprite` import (new project + loss report); `.pxproj` is a frozen public format (`schemaVersion = 10`) with lossless round-trip.
 
 ## Preview
 
@@ -37,29 +44,26 @@ Local first. No account, no backend, no telemetry. The core is written in Rust a
 
 Screenshots are from the real app; the sample project is “Starling”.
 
-## Highlights
+## Two-minute start
 
-- **Pixel drawing**: pencil, eraser, fill, eyedropper, hollow line/rectangle/ellipse, symmetry, pixel grid and reference images.
-- **Selection and transforms**: rectangle/ellipse/lasso/magic wand, move/nudge, flip/rotate/scale, crop, in-app clipboard.
-- **Layers and animation**: layer groups, six blend modes, linked cels, multi-frame timeline, per-frame duration, tags and playback direction, onion skin, FPS preview.
-- **Colors and themes**: HSV/RGB/HEX/Alpha, palette and `.gpl` import/export, fixed system/dark/light themes plus removable high-contrast/custom themes and the [theme repository](https://github.com/phonedu/Pixweft-themes), workspace background.
-- **Import and export**: lossless `.pxproj`, PNG, GIF, APNG, sprite sheet PNG+JSON, ZIP backup of all projects, and read-only `.aseprite` import from Settings (new project + loss report).
-- **Cross-device**: Web/PWA, Windows NSIS, Linux deb/AppImage, macOS Apple Silicon DMG and Android arm64 APK share one Rust/WASM core.
-- **Local first**: autosave, recovery snapshots, conflict copies; optional current-project Gitee sync, off by default.
+1. **Download or open**: grab the installer for your platform from “Download and install” below; Web/PWA is a self-hosted static site (see “Development and contributing”).
+2. **Create or import**: the app opens on the home screen. Start a new project (size presets or custom width/height), or go to **Settings → Import & storage** to bring in an existing `.pxproj`, PNG or `.aseprite`.
+3. **Draw**: `B` pencil, `E` eraser, `G` fill, `I` eyedropper; `Ctrl/Cmd+Z` undo; **More → Show timeline** opens frame-by-frame animation.
+4. **Save and move**: autosave writes only to the current device's local library. To move across devices or shells, use **Export project** to get a `.pxproj` and import it on the other side.
 
-Out of scope: accounts/cloud backend, real-time collaboration, non-pixel painting, indexed color, layer styles, tilemaps, PSD/Tiled, and `.aseprite` write-back. See [docs/LIMITS.md](docs/LIMITS.md) for the full boundary.
+Full controls, shortcuts and data notes are in the [User guide](docs/USER-GUIDE.md) and [Data and sync](docs/DATA-AND-SYNC.md).
 
 ## Download and install
 
-Get installers, `SHA256SUMS` and three-part release notes from [GitHub Releases](https://github.com/phonedu/Pixweft/releases/latest). The links below are fixed `releases/latest/download/<file>` URLs; releases publish one stable-named asset per platform, without versioned duplicate copies.
+Get installers, `SHA256SUMS` and release notes from [GitHub Releases](https://github.com/phonedu/Pixweft/releases/latest). The links below are fixed `releases/latest/download/<file>` URLs; releases publish one stable-named asset per platform, without versioned duplicate copies.
 
 | Platform | Download | Requirements / first launch |
 |---|---|---|
-| Windows 10/11 x64 | [`Pixweft-windows-x64-setup.exe`](https://github.com/phonedu/Pixweft/releases/latest/download/Pixweft-windows-x64-setup.exe) | Unsigned; per-user install (no admin); WebView2 bootstrapper embedded |
+| Windows 10/11 x64 | [`Pixweft-windows-x64-setup.exe`](https://github.com/phonedu/Pixweft/releases/latest/download/Pixweft-windows-x64-setup.exe) | Unsigned; per-user install (no admin); WebView2 bootstrapper embedded; SmartScreen may prompt “More info → Run anyway” |
 | macOS 11+ Apple Silicon | [`Pixweft-macos-arm64.dmg`](https://github.com/phonedu/Pixweft/releases/latest/download/Pixweft-macos-arm64.dmg) | Apple Silicon only; ad-hoc signed, not notarized; Gatekeeper prompt on first launch |
-| Linux x64 | [`Pixweft-linux-x64.deb`](https://github.com/phonedu/Pixweft/releases/latest/download/Pixweft-linux-x64.deb) / [`Pixweft-linux-x64.AppImage`](https://github.com/phonedu/Pixweft/releases/latest/download/Pixweft-linux-x64.AppImage) | Unsigned; needs WebKitGTK 4.1 and GTK3 |
-| Android 7.0+ arm64 | [`Pixweft-android-arm64.apk`](https://github.com/phonedu/Pixweft/releases/latest/download/Pixweft-android-arm64.apk) | Self-signed APK (v2); sideload, no store package |
-| Web/PWA | Self-hosted static site | See Development below; offline/PWA needs HTTPS or localhost |
+| Linux x64 | [`Pixweft-linux-x64.deb`](https://github.com/phonedu/Pixweft/releases/latest/download/Pixweft-linux-x64.deb) / [`Pixweft-linux-x64.AppImage`](https://github.com/phonedu/Pixweft/releases/latest/download/Pixweft-linux-x64.AppImage) | Unsigned; needs WebKitGTK 4.1 and GTK3; AppImage needs `chmod +x` |
+| Android 7.0+ arm64 | [`Pixweft-android-arm64.apk`](https://github.com/phonedu/Pixweft/releases/latest/download/Pixweft-android-arm64.apk) | Self-signed APK (v2); sideload, no store package; allow “Install unknown apps” |
+| Web/PWA | Self-hosted static site | See Development below; offline/PWA needs HTTPS or localhost; iPad/iPhone use this form |
 
 ### Windows
 
@@ -95,11 +99,35 @@ Get installers, `SHA256SUMS` and three-part release notes from [GitHub Releases]
 - Projects live only on this device (IndexedDB in the browser, desktop WebView or Android WebView). Before uninstalling, clearing site/app data or switching devices, export `.pxproj` files or use the all-projects ZIP backup.
 - Browser PWA, desktop app and Android APK do not share local project libraries, themes/preferences or sync credentials; export `.pxproj` from the old shell and import it into the new one.
 
+## How it compares
+
+| Project | License / price | Platforms | Main differences from Pixweft |
+|---|---|---|---|
+| **Pixweft** | MPL-2.0, free and open source | Web/PWA, Windows, Linux, macOS (Apple Silicon), Android | Same `.pxproj` on desktop, mobile and web; local-first, no account; read-only `.aseprite` import; smaller feature set than mature editors (no indexed color, tilemap, scripting or CLI) |
+| [Aseprite](https://www.aseprite.org/) | Proprietary, $19.99 one-time (source readable) | Windows, macOS, Linux (no official mobile/web app) | Broad, mature feature set: indexed color, tilemaps, Lua scripting, CLI, slices and extensions. Pixweft does not replace those workflows, but can import `.aseprite` read-only to get started |
+| [Pixelorama](https://pixelorama.org/) | MIT, free and open source | Windows, Linux, macOS, Web (experimental Android) | More features (3D layers, tilemaps, shader effects, extension API, keyframe timeline), desktop-first. Pixweft is lighter and focuses on touch and the same project across devices |
+| [Piskel](https://www.piskelapp.com/) | Apache-2.0, free and open source | Web, Windows, macOS, Linux (no mobile app) | Lightweight, basic pixel art and animation starter; Pixweft adds layer groups/blend modes, linked cels, custom themes, read-only `.aseprite` import and mobile |
+| [Resprite](https://resprite.fengeon.com/) | Proprietary, paid (subscription or one-time, free trial) | iOS/iPadOS, Android, desktop (Steam) | Rich mobile feature set (filters, fonts, bead patterns, etc.); Pixweft is free and open source, uses one project across Web/PWA, desktop and Android, and is local-first |
+
+> Public information as of December 2026; features and prices are subject to each project's official site. For Pixweft's full capabilities and boundaries, see [Features](docs/FEATURES.md) and [Limits](docs/LIMITS.md).
+
+## Highlights
+
+- **Pixel drawing**: pencil, eraser, fill, eyedropper, hollow line/rectangle/ellipse, symmetry, pixel grid and reference images.
+- **Selection and transforms**: rectangle/ellipse/lasso/magic wand, move/nudge, flip/rotate/scale, crop, in-app clipboard.
+- **Layers and animation**: layer groups, six blend modes, linked cels, multi-frame timeline, per-frame duration, tags and playback direction, onion skin, FPS preview.
+- **Colors and themes**: HSV/RGB/HEX/Alpha, palette and `.gpl` import/export, fixed system/dark/light themes plus removable high-contrast/custom themes and the [theme repository](https://github.com/phonedu/Pixweft-themes), workspace background.
+- **Import and export**: lossless `.pxproj`, PNG, GIF, APNG, sprite sheet PNG+JSON, ZIP backup of all projects, and read-only `.aseprite` import from Settings (new project + loss report).
+- **Cross-device**: Web/PWA, Windows NSIS, Linux deb/AppImage, macOS Apple Silicon DMG and Android arm64 APK share one Rust/WASM core.
+- **Local first**: autosave, recovery snapshots, conflict copies; optional current-project Gitee sync, off by default.
+
+Out of scope: accounts/cloud backend, real-time collaboration, non-pixel painting, indexed color, layer styles, tilemaps, PSD/Tiled, and `.aseprite` write-back. See [docs/LIMITS.md](docs/LIMITS.md) for the full boundary.
+
 ## Data and format
 
 - **`.pxproj`**: ZIP container, public format frozen at `schemaVersion = 10`; layers, frames, cels, tags, palette, background, author fields and unknown resources round-trip losslessly. See [docs/FORMAT.md](docs/FORMAT.md).
 - **Local data**: autosave writes to each shell’s own IndexedDB; clearing site/app data or uninstalling removes that shell’s local records. See [docs/DATA-AND-SYNC.md](docs/DATA-AND-SYNC.md).
-- **Backup**: the complete cross-device/cross-shell backup is an exported `.pxproj`; PNG/GIF/APNG/sprite sheets are deliverables only and cannot restore layers or frames.
+- **Backup**: a single-file, directly re-importable full backup is an exported `.pxproj`; the all-projects ZIP backup exports every project's `.pxproj` plus `backup.json` (in v0.1.11, unzip and import the `.pxproj` files one by one); PNG/GIF/APNG/sprite sheets are deliverables only and cannot restore layers or frames.
 
 ## Documentation
 
@@ -115,7 +143,7 @@ Most detailed guides are currently in Chinese; this README summarizes installati
 
 ## Development and contributing
 
-The design principle is “document editing is all commands”: GUI, shortcuts, command palette and future script/CLI/AI consumers share one command surface; document editing already uses the command bus.
+The design principle is “document editing is all commands”: GUI, shortcuts, command palette and future script/CLI/AI consumers share one command surface; document editing already uses the command bus. The core is written in Rust and compiled to WebAssembly; all shells share it.
 
 Requirements: Node.js 22, Rust 1.99.1 (see `rust-toolchain.toml`), `wasm-pack`.
 
@@ -124,7 +152,7 @@ npm ci
 npm run build:web        # wasm-pack -> src/web/pkg (generated, not committed)
 npm run serve:web        # local HTTPS server; --http uses 8123 (no Service Worker)
 npm run check            # static/docs/privacy/public-face/UI/command/sync/Rust gates
-npm run test:e2e         # builds web, then 106 headless browser checks
+npm run test:e2e         # builds web, then runs headless browser checks
 npm run check:full       # check + test:e2e
 npm run check:desktop    # desktop static checks + clippy + unit tests
 npm run build:desktop    # Windows NSIS / Linux deb+AppImage
@@ -154,4 +182,3 @@ Sponsorship does not change the MPL-2.0 license or buy priority on the roadmap.
 ## License
 
 Mozilla Public License 2.0 (MPL-2.0), see [LICENSE](LICENSE) and [NOTICE](NOTICE). Copyright 2026 phonedu. Third-party licenses are in [THIRD_PARTY.md](THIRD_PARTY.md); provenance notes are in [PROVENANCE.md](PROVENANCE.md).
-

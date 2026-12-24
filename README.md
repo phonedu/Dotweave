@@ -4,20 +4,27 @@
 
 # Pixweft
 
-**跨设备的像素画与逐帧动画编辑器**
+**在电脑、手机和平板上都能画的开源像素画与逐帧动画编辑器**
+
+同一份 `.pxproj` 工程在 Web/PWA、Windows、Linux、macOS 与 Android 间接着改；支持只读导入 `.aseprite`；本地优先、无账号、无后端、无遥测，MPL-2.0 开源免费。
 
 [![License](https://img.shields.io/badge/license-MPL--2.0-3b82f6.svg)](LICENSE)
 [![Release](https://img.shields.io/badge/release-v0.1.11-56a8ff.svg)](https://github.com/phonedu/Pixweft/releases)
-[![Rust + WASM](https://img.shields.io/badge/Rust-WASM-orange.svg)](https://www.rust-lang.org/)
 [![Platforms](https://img.shields.io/badge/platforms-Web%20%7C%20Windows%20%7C%20Linux%20%7C%20macOS%20%7C%20Android-555.svg)](https://github.com/phonedu/Pixweft/releases)
+[![Rust + WASM](https://img.shields.io/badge/core-Rust%20%2B%20WASM-orange.svg)](https://www.rust-lang.org/)
 
-本地优先、无账号、无后端、无遥测。核心用 Rust 编写并编译为 WebAssembly，同一份 `.pxproj` 可编辑工程可在 Web/PWA、Windows/Linux 桌面与 Android 上继续编辑。
-
-<sub>Local-first, cross-device pixel art and frame-by-frame animation editor for Web/PWA, desktop and Android.</sub>
+<sub>Open-source pixel art and frame-by-frame animation editor for Web/PWA, Windows, Linux, macOS and Android. Local-first, no account, no backend, no telemetry.</sub>
 
 [下载最新版](https://github.com/phonedu/Pixweft/releases/latest) · [English](README.en.md) · [上手指南](docs/USER-GUIDE.md) · [功能与概念](docs/FEATURES.md) · [FAQ](docs/FAQ.md) · [支持项目](#支持项目)
 
 </div>
+
+## 为什么选 Pixweft
+
+- **跨设备接着画**：电脑上起稿，手机或平板接着补两笔；同一份 `.pxproj` 可在 Web/PWA、Windows、Linux、macOS（Apple Silicon）和 Android 上继续编辑。
+- **像素画 + 逐帧动画的完整闭环**：铅笔/橡皮/填充/形状/对称与参考图、选区与变换、图层组与 6 种混合模式、链接 Cel、时间轴/标签/洋葱皮，导出 PNG、GIF、APNG 与精灵表 PNG+JSON。
+- **免费开源、本地优先**：MPL-2.0，无账号、无云后端、无遥测；自动保存、恢复快照与冲突副本都在本机，工程数据默认不离开设备。
+- **接得住别人的工程**：只读导入 `.aseprite`（新工程 + 损失报告），`.pxproj` 为公开冻结格式（`schemaVersion = 10`）并无损往返。
 
 ## 预览
 
@@ -39,6 +46,48 @@
 
 以上均为真实界面截图；示例工程为「星点小鸟」。
 
+## 2 分钟上手
+
+1. **下载或打开**：从下方「下载与安装」按平台取安装包；Web/PWA 为自托管静态站点（见「开发与贡献」）。
+2. **新建或导入**：启动进入首页 → 新建工程（预设尺寸或自定义宽高），或到「设置 → 导入与存储」导入已有 `.pxproj`、PNG 或 `.aseprite`。
+3. **开始画**：`B` 铅笔、`E` 橡皮、`G` 填充、`I` 取色；`Ctrl/Cmd+Z` 撤销；「更多 → 显示时间轴」展开逐帧动画。
+4. **保存与带走**：自动保存只写当前设备的本地库；要跨设备或换壳，用「导出工程」得到 `.pxproj`，在另一处导入即可。
+
+完整操作、快捷键与数据说明见 [上手指南](docs/USER-GUIDE.md)、[数据与同步](docs/DATA-AND-SYNC.md)。
+
+## 下载与安装
+
+从 [GitHub Releases](https://github.com/phonedu/Pixweft/releases/latest) 获取对应平台的安装包、`SHA256SUMS` 与发布说明。下表是 `releases/latest/download/<文件名>` 固定直链（只发布稳定别名，不重复上传带版本号文件）：
+
+| 平台 | 下载 | 说明 |
+|---|---|---|
+| Windows 10/11 x64 | [`Pixweft-windows-x64-setup.exe`](https://github.com/phonedu/Pixweft/releases/latest/download/Pixweft-windows-x64-setup.exe) | 未签名，currentUser 安装，内嵌 WebView2 bootstrapper；SmartScreen 可能提示「更多信息 → 仍要运行」 |
+| macOS 11+ Apple Silicon | [`Pixweft-macos-arm64.dmg`](https://github.com/phonedu/Pixweft/releases/latest/download/Pixweft-macos-arm64.dmg) | 仅 Apple Silicon（M 系列）；ad-hoc 签名、未公证，首次启动需 Gatekeeper 放行 |
+| Linux x64 | [`Pixweft-linux-x64.deb`](https://github.com/phonedu/Pixweft/releases/latest/download/Pixweft-linux-x64.deb) / [`Pixweft-linux-x64.AppImage`](https://github.com/phonedu/Pixweft/releases/latest/download/Pixweft-linux-x64.AppImage) | 未签名；需要 WebKitGTK 4.1 / GTK3；AppImage 需 `chmod +x` |
+| Android 7.0+ arm64 | [`Pixweft-android-arm64.apk`](https://github.com/phonedu/Pixweft/releases/latest/download/Pixweft-android-arm64.apk) | 自签 APK（v2），侧载安装，无应用商店包；需允许安装未知来源应用 |
+| Web/PWA | 自托管静态站点 | 见下方「开发与贡献」；离线需要 HTTPS 或 localhost；iPad/iPhone 使用这一形态 |
+
+- **Windows**：运行 `Pixweft-windows-x64-setup.exe`，按当前用户安装、无需管理员权限。安装包未签名，SmartScreen 可能提示「Windows 已保护你的电脑」，选「更多信息 → 仍要运行」；Windows 11 Smart App Control 可能拦截未签名应用，必要时临时关闭。缺少 WebView2 时安装包会运行微软 WebView2 bootstrapper（需要联网）；离线安装请先装 WebView2 Runtime。
+- **Linux**：`.deb` 用 `sudo apt install ./Pixweft-linux-x64.deb`（需要 `libwebkit2gtk-4.1-0` 与 GTK3，Ubuntu 22.04/24.04 仓库提供）；`.AppImage` 先 `chmod +x` 再运行，同样需要系统 `libwebkit2gtk-4.1-0`，无 FUSE 时安装 `libfuse2` 或加 `--appimage-extract-and-run`。
+- **macOS**：仅支持 Apple Silicon（M 系列，macOS 11+），不提供 Intel/x86_64 或 universal 包。下载 `Pixweft-macos-arm64.dmg` 后拖入 Applications；应用为 ad-hoc 签名、未做 Apple 公证，首次打开若被 Gatekeeper 拦截：macOS 15+ 在「系统设置 → 隐私与安全性」点「仍要打开」；旧版可右键应用选「打开」；仍被拦时可在终端执行 `xattr -dr com.apple.quarantine /Applications/Pixweft.app`（每用户通常一次，更新后可能再次提示）。不提供应用商店包与自动更新。
+- **Android**：APK 为自签（v2）、仅 arm64，不上架应用商店、无自动更新，升级需同 key 签名；卸载或清除应用数据会删除该壳本机工程，重要工程先导出 `.pxproj`。Android 保存走系统文件选择器（SAF 截断写入，非 POSIX 原子替换），保存失败可能留下部分文件，请保留上一份导出备份；系统 WebView 需保持可用（编辑器可离线）。
+- **iPad / iPhone**：使用 Web/PWA 形态，在 Safari 打开自托管站点后「添加到主屏幕」；桌面与浏览器工程库互不共享，用 `.pxproj` 导出/导入迁移。
+- 桌面壳与 Android 壳不注册 Service Worker，前端资源随安装包内置，天然可离线；安装包签名与已知限制见 [docs/LIMITS.md](docs/LIMITS.md)。
+- **数据提醒**：工程只存在当前设备（浏览器 / 桌面 WebView / Android WebView 各自的 IndexedDB）；卸载、清除站点/应用数据或换设备前先导出 `.pxproj` 或全部工程备份 ZIP。浏览器 PWA、桌面壳与 Android 壳互不共享本机工程库、主题/偏好与同步凭据。
+- 第一次使用可以看 [上手指南](docs/USER-GUIDE.md)；数据位置、备份与跨设备见 [数据与同步](docs/DATA-AND-SYNC.md)。
+
+## 和其他像素编辑器怎么选
+
+| 项目 | 许可 / 价格 | 平台 | 和 Pixweft 的主要区别 |
+|---|---|---|---|
+| **Pixweft** | MPL-2.0，免费开源 | Web/PWA、Windows、Linux、macOS（Apple Silicon）、Android | 手机/平板/电脑共用同一份 `.pxproj`，本地优先、无账号；可只读导入 `.aseprite`；功能集比成熟竞品精简（无索引色、瓦片地图、脚本、CLI） |
+| [Aseprite](https://www.aseprite.org/) | 专有，$19.99 买断（源码可读） | Windows、macOS、Linux（无官方移动端/Web） | 功能覆盖广、生态成熟：索引色、瓦片地图、Lua 脚本、切片与扩展等；Pixweft 不替代其高级工作流，但能只读导入 `.aseprite` 起步 |
+| [Pixelorama](https://pixelorama.org/) | MIT，免费开源 | Windows、Linux、macOS、Web（实验性 Android） | 功能更丰富（3D 图层、瓦片地图、着色器效果、扩展 API、关键帧时间线），桌面优先；Pixweft 更轻量，强调移动触控与跨端同一份工程 |
+| [Piskel](https://www.piskelapp.com/) | Apache-2.0，免费开源 | Web、Windows、macOS、Linux（无移动端 App） | 定位轻量、功能较基础的像素画与动画入门工具；Pixweft 提供图层组/混合模式、链接 Cel、自定义主题、`.aseprite` 只读导入与移动端 |
+| [Resprite](https://resprite.fengeon.com/) | 专有，付费（订阅/买断，含免费试用） | iOS/iPadOS、Android、桌面版（Steam） | 移动端功能丰富（滤镜、字体、拼豆图纸等）；Pixweft 免费开源，Web/PWA + 桌面 + Android 用同一份工程，本地优先 |
+
+> 以上为截至 2026-12 的公开信息整理，功能与价格以各项目官网为准；Pixweft 的完整能力与边界见 [功能与概念](docs/FEATURES.md) 与 [已知限制](docs/LIMITS.md)。
+
 ## 功能亮点
 
 - **像素绘制**：铅笔、橡皮、填充、取色、空心直线/矩形/椭圆、对称绘制、像素网格与参考图。
@@ -46,34 +95,16 @@
 - **图层与动画**：图层组、六种混合模式、链接 Cel、多帧时间轴、逐帧时长、标签与播放方向、洋葱皮、FPS 预览。
 - **颜色与主题**：HSV/RGB/HEX/Alpha、调色板与 `.gpl` 导入导出、固定三主题（跟随系统/深色/浅色）+ 可删除的高对比/自定义主题与应用内默认拉取安装的[主题仓库](https://github.com/phonedu/Pixweft-themes)、工作区背景。
 - **导入与导出**：`.pxproj` 无损工程、PNG、GIF、APNG、精灵表 PNG+JSON、全部工程 ZIP 备份；设置中可只读导入 `.aseprite`（新工程 + loss report）。
-- **多端交付**：Web/PWA、Windows NSIS、Linux deb/AppImage、Android arm64 APK；三端共用同一 Rust/WASM 核心。
+- **多端交付**：Web/PWA、Windows NSIS、Linux deb/AppImage、macOS Apple Silicon DMG、Android arm64 APK；各端共用同一 Rust/WASM 核心。
 - **本地优先**：自动保存、恢复快照、冲突副本；可选 Gitee 当前工程同步，默认关闭。
 
 不包含账号/云后端、实时协作、非像素绘画、索引色、图层样式、瓦片地图、PSD/Tiled 或 `.aseprite` 写回；完整边界见 [docs/LIMITS.md](docs/LIMITS.md)。
-
-## 下载与安装
-
-从 [GitHub Releases](https://github.com/phonedu/Pixweft/releases/latest) 获取对应平台的安装包、`SHA256SUMS` 与三段发布说明。下表是 `releases/latest/download/<文件名>` 固定直链（只发布稳定别名，不重复上传带版本号文件）：
-
-| 平台 | 下载 | 说明 |
-|---|---|---|
-| Windows 10/11 x64 | [`Pixweft-windows-x64-setup.exe`](https://github.com/phonedu/Pixweft/releases/latest/download/Pixweft-windows-x64-setup.exe) | 未签名，currentUser 安装，内嵌 WebView2 bootstrapper |
-| macOS 11+ Apple Silicon | [`Pixweft-macos-arm64.dmg`](https://github.com/phonedu/Pixweft/releases/latest/download/Pixweft-macos-arm64.dmg) | 仅 Apple Silicon（M 系列）；ad-hoc 签名、未公证，首次启动需 Gatekeeper 放行 |
-| Linux x64 | [`Pixweft-linux-x64.deb`](https://github.com/phonedu/Pixweft/releases/latest/download/Pixweft-linux-x64.deb) / [`Pixweft-linux-x64.AppImage`](https://github.com/phonedu/Pixweft/releases/latest/download/Pixweft-linux-x64.AppImage) | 未签名；需要 WebKitGTK 4.1 / GTK3 |
-| Android 7.0+ arm64 | [`Pixweft-android-arm64.apk`](https://github.com/phonedu/Pixweft/releases/latest/download/Pixweft-android-arm64.apk) | 自签 APK（v2），侧载安装，无应用商店包 |
-| Web/PWA | 自托管静态站点 | 见下方「开发与贡献」；离线需要 HTTPS 或 localhost |
-
-- **Windows / Linux / Android**：在 Releases 里按平台下载即可；Android 需要允许安装未知来源应用。
-- **macOS**：仅支持 Apple Silicon（M 系列，macOS 11+），不提供 Intel/x86_64 或 universal 包。下载 `Pixweft-macos-arm64.dmg` 后拖入 Applications；应用为 ad-hoc 签名、未做 Apple 公证，首次打开若被 Gatekeeper 拦截：macOS 15+ 在「系统设置 → 隐私与安全性」点「仍要打开」；旧版可右键应用选「打开」；仍被拦时可在终端执行 `xattr -dr com.apple.quarantine /Applications/Pixweft.app`（每用户通常一次，更新后可能再次提示）。不提供应用商店包与自动更新。
-- **iPad / iPhone**：使用 Web/PWA（需要自托管静态站点）。
-- 桌面壳与 Android 壳不注册 Service Worker，前端资源随安装包内置，天然可离线；安装包签名与已知限制见 [docs/LIMITS.md](docs/LIMITS.md)。
-- 第一次使用可以看 [上手指南](docs/USER-GUIDE.md)；数据位置、备份与跨设备见 [数据与同步](docs/DATA-AND-SYNC.md)。
 
 ## 数据与格式
 
 - **`.pxproj`**：ZIP 容器，公开格式冻结在 `schemaVersion = 10`；图层、帧、Cel、标签、调色板、背景、作者字段与未知资源无损往返。详见 [docs/FORMAT.md](docs/FORMAT.md)。
 - **本机数据**：自动保存写入当前浏览器或桌面/Android 壳各自的本地 IndexedDB，三者数据目录互不共享；清除站点/应用数据或卸载会删除该壳的本机记录。详见 [docs/DATA-AND-SYNC.md](docs/DATA-AND-SYNC.md)。
-- **备份**：唯一完整、可跨设备/跨壳继续编辑的备份是导出的 `.pxproj`；PNG/GIF/APNG/精灵表只用于交付，不能还原图层与帧结构。
+- **备份**：单文件、可直接导入继续编辑的完整备份是导出的 `.pxproj`；全部工程备份 ZIP 可一次导出所有工程的 `.pxproj` 与 `backup.json`（v0.1.11 需解压后逐个导入 `.pxproj`）；PNG/GIF/APNG/精灵表只用于交付，不能还原图层与帧结构。
 
 ## 文档
 
@@ -88,7 +119,7 @@
 
 ## 开发与贡献
 
-设计理念是「文档编辑一切皆命令」：GUI、快捷键、命令面板与未来的脚本/CLI/AI 共用一套命令面；当前文档编辑已落地命令总线，壳层动作与外部消费者仍在逐步接入。
+设计理念是「文档编辑一切皆命令」：GUI、快捷键、命令面板与未来的脚本/CLI/AI 共用一套命令面；当前文档编辑已落地命令总线，壳层动作与外部消费者仍在逐步接入。核心用 Rust 编写并编译为 WebAssembly，三端共用。
 
 ### 快速开始
 
@@ -104,7 +135,7 @@ npm run serve:web        # 本地 HTTPS 服务；--http 走 8123（无 Service W
 
 ```bash
 npm run check            # 静态/文档/隐私/公开面/UI/命令总线/同步/Rust 全部门禁
-npm run test:e2e         # 先 build:web，再跑 106 项无头浏览器验收
+npm run test:e2e         # 先 build:web，再跑无头浏览器验收
 npm run check:full       # check + test:e2e
 npm run check:desktop    # 桌面壳静态检查 + clippy + 单测
 npm run build:desktop    # Windows NSIS / Linux deb+AppImage
@@ -165,4 +196,3 @@ Pixweft 由个人维护。如果这个项目对你有帮助，可以通过爱发
 ## 许可
 
 Mozilla Public License 2.0（MPL-2.0），见 [LICENSE](LICENSE) 与 [NOTICE](NOTICE)。Copyright 2026 phonedu。第三方组件许可见 [THIRD_PARTY.md](THIRD_PARTY.md)，项目来源说明见 [PROVENANCE.md](PROVENANCE.md)。
-
