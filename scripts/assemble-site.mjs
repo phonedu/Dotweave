@@ -13,8 +13,8 @@ const OUT = path.resolve(ROOT, outIndex >= 0 ? args[outIndex + 1] : "dist/site")
 const SITE = path.join(ROOT, "website");
 const WEB = path.join(ROOT, "src", "web");
 
-if (!OUT.startsWith(ROOT + path.sep) || OUT === ROOT) {
-  console.error("site: --out must be a directory inside the repository");
+if (!OUT.startsWith(path.join(ROOT, "dist") + path.sep)) {
+  console.error("site: --out must be a directory inside dist/ (for example dist/site)");
   process.exit(1);
 }
 for (const required of ["index.html", "assets/styles.css"]) {

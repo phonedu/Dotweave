@@ -15,10 +15,21 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const argv = process.argv.slice(2);
 const option = (name, fallback) => {
   const index = argv.indexOf(name);
-  return index >= 0 ? argv[index + 1] : fallback;
+  if (index < 0) return fallback;
+  const value = argv[index + 1];
+  if (!value || value.startsWith("--")) {
+    console.error(`serve-site: ${name} needs a value`);
+    process.exit(1);
+  }
+  return value;
 };
 const port = Number(option("--port", "5173")) || 5173;
-const host = argv.includes("--host") ? "0.0.0.0" : "127.0.0.1";
+const hostIndex = argv.indexOf("--host");
+const host = hostIndex < 0
+  ? "127.0.0.1"
+  : argv[hostIndex + 1] && !argv[hostIndex + 1].startsWith("--")
+    ? argv[hostIndex + 1]
+    : "0.0.0.0";
 const SITE = argv.includes("--root") ? path.resolve(option("--root", ".")) : path.resolve(HERE, "..");
 const rawBase = option("--base", "");
 const BASE = rawBase && !rawBase.startsWith("/") ? `/${rawBase}` : rawBase.replace(/\/$/, "");
@@ -66,6 +77,10 @@ const server = createServer((req, res) => {
   const file = path.resolve(SITE, `.${path.normalize(pathname)}`);
   if (!file.startsWith(SITE + path.sep)) {
     res.writeHead(403).end("forbidden");
+    return;
+  }
+  if (existsSync(file) && statSync(file).isDirectory()) {
+    res.writeHead(302, { location: `${url.pathname.replace(/\/?$/, "/")}` }).end();
     return;
   }
   if (!existsSync(file) || !statSync(file).isFile()) {

@@ -27,14 +27,29 @@ if (wasm.length < 8 || wasm.toString("ascii", 1, 4) !== "asm") {
 for (const rel of ["index.html", "404.html", "app/index.html"]) {
   const file = path.join(OUT, rel);
   const html = readFileSync(file, "utf8");
-  for (const match of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
-    const ref = match[1];
+  const refs = [];
+  for (const match of html.matchAll(/(?:href|src|poster)="([^"]+)"/g)) refs.push(match[1]);
+  for (const match of html.matchAll(/srcset="([^"]+)"/g)) {
+    for (const item of match[1].split(",")) refs.push(item.trim().split(/\s+/)[0]);
+  }
+  for (const ref of refs) {
     if (/^(https?:|data:|mailto:|#|\/\/)/.test(ref)) continue;
     const clean = ref.split(/[?#]/)[0];
     if (!clean) continue;
     const target = path.resolve(path.dirname(file), clean);
     if ((target !== OUT && !target.startsWith(OUT + path.sep)) || !existsSync(target)) {
       fail(`${rel}: broken local reference ${ref}`);
+    }
+  }
+}
+for (const file of walk(OUT).filter((name) => name.endsWith(".css"))) {
+  const css = readFileSync(file, "utf8");
+  for (const match of css.matchAll(/url\((['"]?)([^)'"]+)\1\)/g)) {
+    const ref = match[2].trim();
+    if (/^(https?:|data:|#|\/\/)/.test(ref)) continue;
+    const target = path.resolve(path.dirname(file), ref.split(/[?#]/)[0]);
+    if ((target !== OUT && !target.startsWith(OUT + path.sep)) || !existsSync(target)) {
+      fail(`${path.relative(OUT, file)}: broken local url() ${ref}`);
     }
   }
 }
