@@ -579,36 +579,49 @@ export async function run(ctx) {
         return Object.fromEntries(names.map((name) => [name, cs.getPropertyValue(name).trim()]));
       }, tokenNames);
       const previous = await page.evaluate(() => document.documentElement.getAttribute("data-theme"));
-      const dark = await readTokens();
-      for (const [name, value] of Object.entries(dark)) assert(value, `dark token missing: ${name}`);
-      await page.evaluate(() => { document.documentElement.dataset.theme = "light"; });
-      await page.waitForTimeout(60);
-      const light = await readTokens();
+      const helpButton = page.locator(".settings-panel.on .settings-help-btn").first();
+      await helpButton.click();
+      const surfaces = {};
+      for (const theme of ["dark", "light", "hc"]) {
+        await page.evaluate((value) => { document.documentElement.dataset.theme = value; }, theme);
+        await page.waitForTimeout(50);
+        surfaces[theme] = await page.evaluate(() => {
+          const card = getComputedStyle(document.querySelector(".settings-panel.on .settings-group")).backgroundColor;
+          const pop = getComputedStyle(document.querySelector("#settings-help-popover"));
+          return {
+            card,
+            pop: pop.backgroundColor,
+            edge: pop.borderTopColor,
+            blur: pop.backdropFilter || pop.webkitBackdropFilter,
+            tokens: Object.fromEntries(
+              ["--material-float-bg", "--material-float-strong-bg", "--material-float-edge"].map((name) => [
+                name,
+                getComputedStyle(document.documentElement).getPropertyValue(name).trim(),
+              ])
+            ),
+          };
+        });
+        const s = surfaces[theme];
+        assert(s.card.startsWith("rgb("), `${theme}: settings cards must stay solid, got ${s.card}`);
+        assert(s.pop.startsWith("rgba("), `${theme}: floating popover must use translucent material, got ${s.pop}`);
+        assert(s.blur.includes("blur("), `${theme}: floating popover lost backdrop blur: ${s.blur}`);
+        assert(s.edge !== "rgba(0, 0, 0, 0)" && s.edge !== "transparent", `${theme}: floating edge missing`);
+        for (const [name, value] of Object.entries(s.tokens)) assert(value, `${theme}: token missing ${name}`);
+      }
       assert(
-        light["--material-float-bg"] !== dark["--material-float-bg"] &&
-          light["--material-float-edge"] !== dark["--material-float-edge"],
-        `light material tokens did not change: ${JSON.stringify({ dark, light })}`
+        surfaces.dark.pop !== surfaces.light.pop && surfaces.dark.edge !== surfaces.light.edge,
+        `floating material must adapt to light/dark: ${JSON.stringify({ dark: surfaces.dark.pop, light: surfaces.light.pop })}`
       );
-      await page.evaluate(() => { document.documentElement.dataset.theme = "hc"; });
-      await page.waitForTimeout(60);
-      const hc = await readTokens();
-      assert(hc["--material-float-strong-bg"] !== dark["--material-float-strong-bg"],
-        `hc material tokens did not change: ${JSON.stringify({ dark, hc })}`);
+      assert(
+        surfaces.hc.tokens["--material-float-strong-bg"] !== surfaces.dark.tokens["--material-float-strong-bg"],
+        "hc material tokens did not change"
+      );
+      await page.keyboard.press("Escape");
       await page.evaluate((theme) => {
         if (theme === null) document.documentElement.removeAttribute("data-theme");
         else document.documentElement.dataset.theme = theme;
       }, previous);
       await page.waitForTimeout(60);
-      const helpButton = page.locator(".settings-panel.on .settings-help-btn").first();
-      await helpButton.click();
-      const pop = await page.evaluate(() => {
-        const el = document.querySelector("#settings-help-popover");
-        const cs = getComputedStyle(el);
-        return { bg: cs.backgroundColor, blur: cs.backdropFilter || cs.webkitBackdropFilter };
-      });
-      assert(pop.bg !== "rgba(0, 0, 0, 0)" && pop.blur.includes("blur("),
-        `help popover missing floating material: ${JSON.stringify(pop)}`);
-      await page.keyboard.press("Escape");
       await page.evaluate(() => { document.querySelector("#settings-dialog").hidden = true; });
     });
     await runStep("canvas adjustment fits without a scrollbar and closes from the header", async () => {
