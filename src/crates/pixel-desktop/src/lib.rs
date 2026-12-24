@@ -38,7 +38,7 @@ fn dialog_filter(kind: &str) -> (&'static str, &'static [&'static str]) {
     match kind {
         "png" => ("PNG image", &["png"]),
         "project" => ("Project files", &["pxproj", "zip"]),
-        "import" => ("Projects and PNG", &["pxproj", "zip", "png"]),
+        "import" => ("Projects, PNG and Aseprite", &["pxproj", "zip", "png", "aseprite"]),
         "image" => ("Images", &["png", "jpg", "jpeg", "webp"]),
         "json" => ("JSON", &["json"]),
         "gpl" => ("GIMP palette", &["gpl"]),
@@ -192,11 +192,17 @@ async fn desktop_open_file(window: WebviewWindow, kind: String) -> Result<Respon
     let (label, extensions) = dialog_filter(&kind);
     let dialog = window.dialog().file();
     #[cfg(desktop)]
-    let dialog = dialog.set_parent(&window);
-    let picked = dialog
-        .set_title("打开")
-        .add_filter(label, extensions)
-        .blocking_pick_file();
+    let dialog = dialog.set_parent(&window).add_filter(label, extensions);
+    // Android maps extensions to MIME types; `.pxproj` and `.aseprite` have no
+    // standard MIME type, so the document picker would hide those files.
+    // Leave generic project/import pickers unfiltered there so every file is selectable.
+    #[cfg(target_os = "android")]
+    let dialog = if kind == "import" || kind == "project" {
+        dialog
+    } else {
+        dialog.add_filter(label, extensions)
+    };
+    let picked = dialog.set_title("打开").blocking_pick_file();
     let Some(file) = picked else {
         return Ok(Response::new(Vec::new()));
     };
@@ -348,6 +354,16 @@ mod tests {
         assert_eq!(data, &[1, 2, 3]);
         assert!(parse_opened_file(&[]).is_none());
         assert!(parse_opened_file(&[5, 0, 0, 0]).is_none());
+    }
+
+    #[test]
+    fn import_dialog_filter_accepts_projects_png_and_aseprite() {
+        let (_, extensions) = dialog_filter("import");
+        for expected in ["pxproj", "zip", "png", "aseprite"] {
+            assert!(extensions.contains(&expected), "missing import extension {expected}");
+        }
+        let (_, project) = dialog_filter("project");
+        assert_eq!(project, &["pxproj", "zip"]);
     }
 
     #[test]
