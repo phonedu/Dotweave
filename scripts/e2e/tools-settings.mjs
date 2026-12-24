@@ -560,6 +560,57 @@ export async function run(ctx) {
       await page.setViewportSize({ width: 1280, height: 800 });
       await page.waitForTimeout(100);
     });
+    await runStep("material tokens cover dark/light/high-contrast and settings groups categories", async () => {
+      await page.evaluate(() => window.__openSettings("appearance"));
+      await page.waitForSelector("#settings-dialog:not([hidden])");
+      const groups = await page.evaluate(() =>
+        [...document.querySelectorAll("#settings-nav-list .settings-nav-group")].map((group) =>
+          [...group.querySelectorAll("[data-settings-cat]")].map((button) => button.dataset.settingsCat)));
+      assert(
+        groups.length === 3 &&
+          groups[0].join(",") === "appearance,editor,author" &&
+          groups[1].join(",") === "sync,storage" &&
+          groups[2].join(",") === "about",
+        `settings nav groups mismatch: ${JSON.stringify(groups)}`
+      );
+      const tokenNames = ["--material-float-bg", "--material-float-strong-bg", "--material-float-edge"];
+      const readTokens = () => page.evaluate((names) => {
+        const cs = getComputedStyle(document.documentElement);
+        return Object.fromEntries(names.map((name) => [name, cs.getPropertyValue(name).trim()]));
+      }, tokenNames);
+      const previous = await page.evaluate(() => document.documentElement.getAttribute("data-theme"));
+      const dark = await readTokens();
+      for (const [name, value] of Object.entries(dark)) assert(value, `dark token missing: ${name}`);
+      await page.evaluate(() => { document.documentElement.dataset.theme = "light"; });
+      await page.waitForTimeout(60);
+      const light = await readTokens();
+      assert(
+        light["--material-float-bg"] !== dark["--material-float-bg"] &&
+          light["--material-float-edge"] !== dark["--material-float-edge"],
+        `light material tokens did not change: ${JSON.stringify({ dark, light })}`
+      );
+      await page.evaluate(() => { document.documentElement.dataset.theme = "hc"; });
+      await page.waitForTimeout(60);
+      const hc = await readTokens();
+      assert(hc["--material-float-strong-bg"] !== dark["--material-float-strong-bg"],
+        `hc material tokens did not change: ${JSON.stringify({ dark, hc })}`);
+      await page.evaluate((theme) => {
+        if (theme === null) document.documentElement.removeAttribute("data-theme");
+        else document.documentElement.dataset.theme = theme;
+      }, previous);
+      await page.waitForTimeout(60);
+      const helpButton = page.locator(".settings-panel.on .settings-help-btn").first();
+      await helpButton.click();
+      const pop = await page.evaluate(() => {
+        const el = document.querySelector("#settings-help-popover");
+        const cs = getComputedStyle(el);
+        return { bg: cs.backgroundColor, blur: cs.backdropFilter || cs.webkitBackdropFilter };
+      });
+      assert(pop.bg !== "rgba(0, 0, 0, 0)" && pop.blur.includes("blur("),
+        `help popover missing floating material: ${JSON.stringify(pop)}`);
+      await page.keyboard.press("Escape");
+      await page.evaluate(() => { document.querySelector("#settings-dialog").hidden = true; });
+    });
     await runStep("canvas adjustment fits without a scrollbar and closes from the header", async () => {
       await page.setViewportSize({ width: 390, height: 844 });
       await newCanvas(page, 32, 32, "canvas-dialog-fit");

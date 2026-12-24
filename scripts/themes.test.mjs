@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   CORE_TOKENS,
+  buildThemeVars,
   contrastFailures,
   contrastRows,
   resolveSystemTheme,
@@ -141,4 +142,12 @@ test("invalid metadata, colors and schema are rejected", () => {
   const badColor = theme();
   badColor.colors["brand"] = "not-a-color";
   assert.throws(() => validateTheme(badColor), /brand/);
+});
+
+test("custom themes derive floating material tokens from semantic colours", () => {
+  const vars = buildThemeVars({ base: "light", colors: COLORS, options: {} });
+  assert.ok(vars["--material-float-bg"].startsWith("#") || vars["--material-float-bg"].startsWith("rgb"));
+  assert.ok(vars["--material-float-strong-bg"].startsWith("#") || vars["--material-float-strong-bg"].startsWith("rgb"));
+  assert.ok(vars["--material-float-edge"].startsWith("#") || vars["--material-float-edge"].startsWith("rgb"));
+  assert.notEqual(vars["--material-float-bg"], vars["--material-float-strong-bg"]);
 });

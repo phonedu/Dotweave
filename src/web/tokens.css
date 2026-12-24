@@ -85,6 +85,9 @@
   --hud-bg: rgba(0, 0, 0, .72);
   --hud-text: #bfe3ff;
   --mobile-save-bg: rgba(44, 44, 46, .78);
+  --material-float-bg: rgba(44, 44, 46, .80);
+  --material-float-strong-bg: rgba(44, 44, 46, .92);
+  --material-float-edge: rgba(255, 255, 255, .16);
   --shadow-dot: rgba(0, 0, 0, .25);
 
   /* ---------- canvas overlays ---------- */
@@ -228,6 +231,9 @@ html[data-theme="light"] {
   --hud-bg: rgba(255, 255, 255, .90);
   --hud-text: #0057B8;
   --mobile-save-bg: rgba(255, 255, 255, .86);
+  --material-float-bg: rgba(255, 255, 255, .80);
+  --material-float-strong-bg: rgba(255, 255, 255, .93);
+  --material-float-edge: rgba(0, 0, 0, .10);
   --shadow-dot: rgba(0, 0, 0, .18);
   --checker-a: #FFFFFF;
   --checker-b: #E9E9EE;
@@ -290,6 +296,9 @@ html[data-theme="hc"] {
   --hud-bg: rgba(0, 0, 0, .88);
   --hud-text: #F4EBDD;
   --mobile-save-bg: rgba(30, 26, 21, .92);
+  --material-float-bg: rgba(30, 26, 21, .94);
+  --material-float-strong-bg: rgba(30, 26, 21, .98);
+  --material-float-edge: rgba(244, 235, 221, .55);
   --shadow-dot: rgba(0, 0, 0, .50);
   --checker-a: #191612;
   --checker-b: #221D18;

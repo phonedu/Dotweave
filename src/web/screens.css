@@ -344,7 +344,7 @@
   #statusbar .status-save,
   #statusbar .status-selection { background: var(--surface-panel); }
   #statusbar { background: var(--surface-chrome); }
-  #toast { background: var(--surface-menu); }
+  #toast, #more-menu, .project-menu, .zoom-menu, .settings-help-popover { background: var(--surface-menu); }
   #command-palette { background: var(--scrim); }
   #projects-dialog,
   #loss-dialog,

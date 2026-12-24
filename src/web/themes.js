@@ -639,7 +639,12 @@ export function buildThemeVars(theme) {
   }
   if (colors['text-primary']) vars['--line-strong'] = withAlpha(colors['text-primary'], options.lineStrength);
   if (colors['brand']) vars['--field-focus-bg'] = withAlpha(colors['brand'], 0.10);
-  if (colors['surface-menu']) vars['--toast-bg'] = withAlpha(colors['surface-menu'], 0.96);
+  if (colors['surface-menu']) {
+    vars['--toast-bg'] = withAlpha(colors['surface-menu'], 0.96);
+    vars['--material-float-bg'] = withAlpha(colors['surface-menu'], 0.80);
+    vars['--material-float-strong-bg'] = withAlpha(colors['surface-menu'], 0.92);
+  }
+  if (colors['text-primary']) vars['--material-float-edge'] = withAlpha(colors['text-primary'], 0.16);
   if (colors['surface-panel']) vars['--mobile-save-bg'] = withAlpha(colors['surface-panel'], 0.80);
   if (colors['surface-desk']) vars['--hud-bg'] = withAlpha(colors['surface-desk'], 0.78);
   if (colors['brand-text']) vars['--hud-text'] = colors['brand-text'];
