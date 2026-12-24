@@ -6,7 +6,8 @@
 
 import init from './pkg/pixel_wasm.js';
 import { initModalFocus } from './modal.js';
-import { initDesktop, isDesktop, saveBytes } from './desktop.js';
+import { initDesktop, isDesktop, pickFolderFiles, saveBytes } from './desktop.js';
+import { readFolderEntries } from './folder-import.js';
 import { handSide, initLayout, layoutMode, placeBeside, setHand } from './layout.js';
 import {
   applyTheme,
@@ -152,6 +153,7 @@ import {
   applyExportPreset,
   regenerateExportTrace,
   backupAllProjects,
+  importFolderFiles,
   importPngAsLayer,
   formatStamp,
   saveDraft,
@@ -3841,10 +3843,47 @@ function wire() {
   document.querySelectorAll('[data-settings-cat]').forEach((b) => {
     b.addEventListener('click', () => selectSettingsCategory(b.dataset.settingsCat, true));
   });
+  const importDialog = $('#import-dialog');
+  const closeImportChooser = () => { importDialog.hidden = true; };
+  const chooseImportFolder = async () => {
+    closeImportChooser();
+    if (!isDesktop()) {
+      $('#folder-input').click();
+      return;
+    }
+    try {
+      const files = await pickFolderFiles();
+      if (files === null) return;
+      if (!files.length) {
+        toast('文件夹里没有 .pxproj 工程文件');
+        return;
+      }
+      await importFolderFiles(files);
+    } catch (e) {
+      toast(`无法导入文件夹：${e.message || e}`);
+    }
+  };
   $('#settings-import').addEventListener('click', () => {
     $('#settings-dialog').hidden = true;
     $('#projects-dialog').hidden = true;
+    importDialog.hidden = false;
+    $('#import-choose-file').focus();
+  });
+  $('#import-choose-file').addEventListener('click', () => {
+    closeImportChooser();
     $('#file-input').click();
+  });
+  $('#import-choose-folder').addEventListener('click', () => { void chooseImportFolder(); });
+  $('#import-cancel').addEventListener('click', closeImportChooser);
+  $('#folder-input').addEventListener('change', async (event) => {
+    const files = Array.from(event.target.files || []);
+    event.target.value = '';
+    try {
+      const entries = await readFolderEntries(files);
+      await importFolderFiles(entries);
+    } catch (e) {
+      toast(`无法导入文件夹：${e.message || e}`);
+    }
   });
   $('#settings-backup').addEventListener('click', () => {
     $('#settings-dialog').hidden = true;

@@ -16,6 +16,7 @@ import {
 import { $ } from './dom.js';
 import * as store from './storage.js';
 import { storeZip } from './zip.js';
+import { normalizeFolderItems } from './folder-import.js';
 import {
   BACKUP_FORMAT,
   BACKUP_KIND,
@@ -868,6 +869,8 @@ function closeImportDialogs() {
   if (projects) projects.hidden = true;
   const settings = $('#settings-dialog');
   if (settings) settings.hidden = true;
+  const chooser = $('#import-dialog');
+  if (chooser) chooser.hidden = true;
 }
 
 export async function openFile(file) {
@@ -1701,12 +1704,12 @@ function showAsepriteReport(result) {
   });
 }
 
-function showImportReport(hint, lines) {
+function showImportReport(title, hint, lines) {
   return new Promise((resolve) => {
     const dialog = $('#loss-dialog');
     const opener = document.activeElement;
     resetLossDialogChrome();
-    $('#loss-title').textContent = '备份导入结果';
+    $('#loss-title').textContent = title;
     const hintEl = $('#loss-hint');
     hintEl.textContent = hint;
     hintEl.hidden = false;
@@ -1735,14 +1738,10 @@ function showImportReport(hint, lines) {
   });
 }
 
-async function importBackupProjects(archive) {
-  if (!archive.projects.length) {
-    toast('备份里没有工程');
-    return;
-  }
+async function importProjectCopies(items, { title, sourceLabel, sourceKind }) {
   const imported = [];
   const failed = [];
-  for (const item of archive.projects) {
+  for (const item of items) {
     let session = null;
     try {
       session = Session.from_bytes(item.bytes);
@@ -1752,11 +1751,12 @@ async function importBackupProjects(archive) {
       session.set_document_name(name);
       const bytes = session.to_bytes();
       await store.createProject(projectId, name, bytes, null);
-      imported.push({ id: projectId, name });
+      const label = item.label || item.path || name;
+      imported.push({ id: projectId, name, label });
       markRecentProject(projectId);
     } catch (e) {
-      failed.push({ name: item.name || item.file, error: e.message || String(e) });
-      console.warn('backup project import failed', item.file, e);
+      failed.push({ label: item.label || item.path || item.name || '未命名', error: e.message || String(e) });
+      console.warn('imported project failed', item.label || item.path || item.name, e);
     } finally {
       try { session?.free?.(); } catch { /* best-effort */ }
     }
@@ -1769,15 +1769,45 @@ async function importBackupProjects(archive) {
   }
   closeImportDialogs();
   const lines = [];
-  for (const item of imported) lines.push(`已导入：${item.name}`);
-  for (const item of failed) lines.push(`失败：${item.name}（${item.error}）`);
+  for (const item of imported) lines.push(`已导入：${item.label}`);
+  for (const item of failed) lines.push(`失败：${item.label}（${item.error}）`);
   const hint = imported.length
-    ? `已从备份导入 ${imported.length} 个工程${failed.length ? `，${failed.length} 个失败` : ''}${opened ? `；已打开「${opened}」` : ''}。工程已复制到本机工程库，删除来源 ZIP 不影响。`
+    ? `已从${sourceLabel}导入 ${imported.length} 个工程${failed.length ? `，${failed.length} 个失败` : ''}${opened ? `；已打开「${opened}」` : ''}。工程已复制到本机工程库，删除来源${sourceKind}不影响。`
     : `没有工程导入成功（${failed.length} 个失败）。`;
-  await showImportReport(hint, lines);
+  await showImportReport(title, hint, lines);
   toast(failed.length
-    ? `已导入 ${imported.length}/${archive.projects.length} 个工程`
+    ? `已导入 ${imported.length}/${items.length} 个工程`
     : `已导入 ${imported.length} 个工程`);
+}
+
+async function importBackupProjects(archive) {
+  if (!archive.projects.length) {
+    toast('备份里没有工程');
+    return;
+  }
+  await importProjectCopies(
+    archive.projects.map((item) => ({ name: item.name, label: item.name, bytes: item.bytes })),
+    { title: '备份导入结果', sourceLabel: '备份', sourceKind: ' ZIP' }
+  );
+}
+
+export async function importFolderFiles(items) {
+  let normalized;
+  try {
+    normalized = normalizeFolderItems(items);
+  } catch (e) {
+    toast(`无法导入文件夹：${e.message || e}`);
+    return;
+  }
+  if (!normalized.length) {
+    toast('文件夹里没有可导入的 .pxproj 工程');
+    return;
+  }
+  closeImportDialogs();
+  await importProjectCopies(
+    normalized.map((item) => ({ name: item.name, label: item.path || item.name, bytes: item.bytes })),
+    { title: '文件夹导入结果', sourceLabel: '文件夹', sourceKind: '文件夹' }
+  );
 }
 
 export async function exportProject() {

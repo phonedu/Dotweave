@@ -98,17 +98,20 @@ if (!errors.length) {
 
   const lib = read("src/crates/pixel-desktop/src/lib.rs");
   const commands = [...lib.matchAll(/#\[tauri::command\][\s\S]*?fn\s+(\w+)/g)].map((m) => m[1]);
-  const expected = ["desktop_open_file", "desktop_save_file"];
+  const expected = ["desktop_open_file", "desktop_open_folder", "desktop_save_file"];
   if (commands.join(",") !== expected.join(",")) {
     errors.push(`custom commands must be exactly ${expected.join(", ")} (got ${commands.join(", ") || "none"})`);
+  }
+  if (!lib.includes("blocking_pick_folder") || !lib.includes("MAX_FOLDER_FILES")) {
+    errors.push("desktop folder command must use the native folder picker and bounded scan limits");
   }
   if (!lib.includes("pixel_io::write_atomic")) errors.push("desktop save command must use pixel_io::write_atomic");
   if (!lib.includes("MAX_ARCHIVE_BYTES")) errors.push("desktop open command must enforce the project size cap");
 
   const bridge = read("src/web/desktop.js");
   const invokes = [...new Set([...bridge.matchAll(/invoke\('([^']+)'/g)].map((m) => m[1]))].sort();
-  if (invokes.join(",") !== "desktop_open_file,desktop_save_file") {
-    errors.push(`web bridge must invoke only the two desktop commands (got ${invokes.join(", ") || "none"})`);
+  if (invokes.join(",") !== "desktop_open_file,desktop_open_folder,desktop_save_file") {
+    errors.push(`web bridge must invoke only the three desktop commands (got ${invokes.join(", ") || "none"})`);
   }
   for (const cmd of expected) {
     if (!bridge.includes(`'${cmd}'`)) errors.push(`web bridge missing ${cmd}`);

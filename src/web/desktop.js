@@ -6,6 +6,7 @@
 // bridge, so Web/PWA behavior stays unchanged.
 
 import { toast } from './bridge.js';
+import { decodeFolderFrame } from './folder-import.js';
 
 export function isDesktop() {
   return Boolean(
@@ -146,6 +147,53 @@ function interceptFileInputs() {
     },
     true
   );
+}
+
+function decodeBase64Bytes(text) {
+  const binary = atob(String(text || ''));
+  const out = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) out[i] = binary.charCodeAt(i);
+  return out;
+}
+
+function pickAndroidFolder() {
+  if (!window.pixweftFolder || typeof window.pixweftFolder.pick !== 'function') {
+    return Promise.reject(new Error('当前平台不支持选择文件夹'));
+  }
+  return new Promise((resolve, reject) => {
+    const id = `folder-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    const cleanup = () => { delete window.__pixweftFolderResult; };
+    window.__pixweftFolderResult = (requestId, rawPayload) => {
+      if (requestId !== id) return;
+      cleanup();
+      try {
+        const payload = JSON.parse(String(rawPayload || '{}'));
+        if (payload.cancelled) { resolve(null); return; }
+        if (payload.error) { reject(new Error(payload.error)); return; }
+        const items = (Array.isArray(payload.files) ? payload.files : []).map((entry) => ({
+          path: String(entry.path || ''),
+          bytes: decodeBase64Bytes(entry.data),
+        }));
+        resolve(items);
+      } catch (error) {
+        reject(error instanceof Error ? error : new Error(String(error)));
+      }
+    };
+    try {
+      window.pixweftFolder.pick(id);
+    } catch (error) {
+      cleanup();
+      reject(error instanceof Error ? error : new Error(String(error)));
+    }
+  });
+}
+
+/** Open a native folder picker and return .pxproj items ({path, bytes}) or null on cancel. */
+export async function pickFolderFiles() {
+  if (!isDesktop()) throw new Error('浏览器使用文件夹输入选择');
+  if (isAndroid()) return pickAndroidFolder();
+  const raw = await invoke('desktop_open_folder');
+  return decodeFolderFrame(raw);
 }
 
 /** Wire native title syncing and file-input interception once at boot. */

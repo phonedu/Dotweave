@@ -1,4 +1,4 @@
-import { readFileSync, existsSync, writeFileSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, existsSync, writeFileSync, rmSync } from "node:fs";
 import { deflateRawSync, deflateSync } from "node:zlib";
 import os from "node:os";
 import path from "node:path";
@@ -114,6 +114,7 @@ export async function run(ctx) {
         await imported.waitForSelector("#projects-dialog:not([hidden])");
         await imported.evaluate(() => window.__openSettings("storage"));
         await imported.locator("#settings-import").click();
+        await imported.locator("#import-choose-file").click();
         await imported.setInputFiles("#file-input", file);
         await imported.waitForFunction(
           (expected) => window.__pt.session().project_id() !== expected,
@@ -178,6 +179,7 @@ export async function run(ctx) {
         await waitSession(imported);
         await imported.evaluate(() => window.__openSettings("storage"));
         await imported.locator("#settings-import").click();
+        await imported.locator("#import-choose-file").click();
         await imported.setInputFiles("#file-input", {
           name: "pixweft-backup-2026-12-24.zip",
           mimeType: "application/zip",
@@ -202,6 +204,55 @@ export async function run(ctx) {
         await fresh.close();
       }
       assert(backup.equals(before), "backup import mutated the source ZIP");
+    });
+
+    await runStep("importing a folder copies every .pxproj project", async () => {
+      const fixtureDir = path.join(ROOT, "src/crates/pixel-io/tests/fixtures/pxproj");
+      const one = readFileSync(path.join(fixtureDir, "minimal.pxproj"));
+      const two = readFileSync(path.join(fixtureDir, "frames_tags_animation.pxproj"));
+      const folder = mkdtempSync(path.join(os.tmpdir(), "pixweft-folder-e2e-"));
+      writeFileSync(path.join(folder, "folder-one.pxproj"), one);
+      mkdirSync(path.join(folder, "nested"));
+      writeFileSync(path.join(folder, "nested", "folder-two.pxproj"), two);
+      writeFileSync(path.join(folder, "notes.txt"), "ignore");
+      const fresh = await browser.newContext({ acceptDownloads: true, serviceWorkers: "block" });
+      try {
+        const imported = await fresh.newPage();
+        imported.on("pageerror", (error) => pageErrors.push(`folder import: ${String(error)}`));
+        await imported.goto(`${base}/?debug=1`);
+        await waitSession(imported);
+        await imported.evaluate(() => window.__openSettings("storage"));
+        await imported.locator("#settings-import").click();
+        await imported.waitForSelector("#import-dialog:not([hidden])");
+        assert((await imported.locator("#import-choose-file").isVisible())
+          && (await imported.locator("#import-choose-folder").isVisible()),
+          "import chooser must offer file and folder sources");
+        const [chooser] = await Promise.all([
+          imported.waitForEvent("filechooser"),
+          imported.locator("#import-choose-folder").click(),
+        ]);
+        await chooser.setFiles(folder);
+        await imported.waitForFunction(() => !document.querySelector("#loss-dialog").hidden, undefined, { timeout: 10000 });
+        assert((await imported.locator("#loss-title").textContent()) === "文件夹导入结果",
+          "folder import report missing");
+        assert((await imported.locator("#loss-list li").count()) === 2,
+          "folder import report should list both projects");
+        assert(/已从文件夹导入 2 个工程/.test(await imported.locator("#loss-hint").textContent()),
+          "folder import hint mismatch");
+        assert(/复制到本机工程库/.test(await imported.locator("#loss-hint").textContent()),
+          "folder import hint must explain copy semantics");
+        await imported.locator("#loss-ok").click();
+        await imported.waitForFunction(() => document.querySelector("#loss-dialog").hidden);
+        assert((await imported.locator(".doc-tab.active .name").textContent()) === "folder-one",
+          "first folder project was not opened");
+        await imported.locator("#btn-home").click();
+        await imported.waitForSelector("#projects-dialog:not([hidden])");
+        assert((await imported.locator(".project-card").count()) >= 2,
+          "folder import did not add two local records");
+      } finally {
+        await fresh.close();
+        rmSync(folder, { recursive: true, force: true });
+      }
     });
 
     await runStep("project gallery lists, continues and creates projects", async () => {

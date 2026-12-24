@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Main window: shell window title updates plus the two custom file commands.",
+  "description": "Main window: shell window title updates plus the three custom file commands.",
   "windows": ["main"],
   "permissions": [
     "core:default",

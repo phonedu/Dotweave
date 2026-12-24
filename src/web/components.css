@@ -1325,6 +1325,7 @@ html[data-hand="left"] #panels.collapsed {
 #new-dialog,
 #export-dialog,
 #project-action-dialog,
+#import-dialog,
 #canvas-dialog {
   position: fixed;
   inset: 0;
@@ -1343,6 +1344,7 @@ html[data-hand="left"] #panels.collapsed {
 #new-dialog { z-index: 74; }
 #export-dialog { z-index: 76; }
 #project-action-dialog { z-index: 77; }
+#import-dialog { z-index: 78; }
 #canvas-dialog { z-index: 75; }
 #projects-dialog[hidden],
 #loss-dialog[hidden],
@@ -1351,6 +1353,7 @@ html[data-hand="left"] #panels.collapsed {
 #new-dialog[hidden],
 #export-dialog[hidden],
 #project-action-dialog[hidden],
+#import-dialog[hidden],
 #canvas-dialog[hidden] { display: none; }
 
 #projects-dialog .dialog,
@@ -1360,6 +1363,7 @@ html[data-hand="left"] #panels.collapsed {
 #new-dialog .dialog,
 #export-dialog .dialog,
 #project-action-dialog .dialog,
+#import-dialog .dialog,
 #canvas-dialog .dialog {
   width: min(var(--dialog-w), 92vw);
   max-height: 76vh;
@@ -1378,6 +1382,7 @@ html[data-hand="left"] #panels.collapsed {
 #new-dialog h2,
 #export-dialog h2,
 #project-action-dialog h2,
+#import-dialog h2,
 #canvas-dialog h2 { margin: 0 0 12px; font-size: 16px; font-weight: 600; }
 
 #tag-dialog .dialog { width: min(420px, 92vw); }
@@ -1525,6 +1530,7 @@ html[data-hand="left"] #panels.collapsed {
 }
 #settings-dialog .author-ledger-actions button:hover { background: var(--state-active); }
 #project-action-dialog .dialog { width: min(380px, 92vw); }
+#import-dialog .dialog { width: min(400px, 92vw); }
 #project-action-dialog .dialog-row { flex-wrap: wrap; }
 #project-action-dialog .dialog-row input {
   background: var(--state-hover); color: var(--text-primary); border: .5px solid var(--line-hairline);

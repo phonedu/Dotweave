@@ -124,7 +124,7 @@ npm ci
 npm run build:web        # wasm-pack -> src/web/pkg (generated, not committed)
 npm run serve:web        # local HTTPS server; --http uses 8123 (no Service Worker)
 npm run check            # static/docs/privacy/public-face/UI/command/sync/Rust gates
-npm run test:e2e         # builds web, then 105 headless browser checks
+npm run test:e2e         # builds web, then 106 headless browser checks
 npm run check:full       # check + test:e2e
 npm run check:desktop    # desktop static checks + clippy + unit tests
 npm run build:desktop    # Windows NSIS / Linux deb+AppImage

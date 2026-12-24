@@ -590,6 +590,7 @@
 </div>
 
 <input type="file" id="file-input" accept="*/*" hidden>
+<input type="file" id="folder-input" webkitdirectory multiple hidden>
 <input type="file" id="layer-file-input" accept="image/png" hidden>
 <input type="file" id="theme-file-input" accept=".json,application/json" hidden>
 <input type="file" id="theme-bg-input" accept="image/png,image/jpeg,image/webp" hidden>
@@ -891,6 +892,18 @@
     <div class="dialog-actions">
       <button id="project-action-cancel" type="button">取消</button>
       <button id="project-action-ok" type="button" class="primary">确定</button>
+    </div>
+  </div>
+</div>
+
+<div id="import-dialog" hidden role="dialog" aria-modal="true" aria-labelledby="import-title">
+  <div class="dialog">
+    <h2 id="import-title">选择导入方式</h2>
+    <p class="dialog-hint">选择文件（工程 / 备份 ZIP / PNG / Aseprite）或选择文件夹（递归导入其中全部 .pxproj）。导入会把工程复制到本机工程库，不覆盖已有工程，也不会修改或删除来源文件/文件夹。</p>
+    <div class="dialog-actions">
+      <button id="import-cancel" type="button">取消</button>
+      <button id="import-choose-folder" type="button">选择文件夹</button>
+      <button id="import-choose-file" type="button" class="primary">选择文件</button>
     </div>
   </div>
 </div>

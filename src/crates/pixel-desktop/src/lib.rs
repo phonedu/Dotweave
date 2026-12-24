@@ -22,6 +22,11 @@ mod android;
 
 /// Largest file the open dialog will read; matches the `.pxproj` container cap.
 const MAX_OPEN_BYTES: u64 = pixel_io::limits::MAX_ARCHIVE_BYTES;
+/// Folder import limits: at most 512 `.pxproj` files and 512 MiB total bytes.
+/// Each file is still bounded by `MAX_OPEN_BYTES`.
+const MAX_FOLDER_FILES: usize = 512;
+const MAX_FOLDER_TOTAL_BYTES: u64 = 512 * 1024 * 1024;
+const MAX_FOLDER_DEPTH: usize = 32;
 /// Largest payload the save command accepts (desktop and Android fallback).
 const MAX_SAVE_BYTES: usize = pixel_io::limits::MAX_ARCHIVE_BYTES as usize;
 
@@ -101,6 +106,119 @@ fn parse_opened_file(framed: &[u8]) -> Option<(String, &[u8])> {
     let name = framed.get(4..4 + name_len)?;
     let data = framed.get(4 + name_len..)?;
     Some((String::from_utf8_lossy(name).into_owned(), data))
+}
+
+fn frame_opened_folder(files: &[(String, Vec<u8>)]) -> Result<Vec<u8>, String> {
+    let count = u32::try_from(files.len()).map_err(|_| "文件数量过多".to_string())?;
+    let mut out = Vec::new();
+    out.extend_from_slice(&count.to_le_bytes());
+    for (name, data) in files {
+        let name_bytes = name.as_bytes();
+        let name_len = u32::try_from(name_bytes.len()).map_err(|_| "文件名过长".to_string())?;
+        let data_len = u32::try_from(data.len()).map_err(|_| "文件过大".to_string())?;
+        out.extend_from_slice(&name_len.to_le_bytes());
+        out.extend_from_slice(name_bytes);
+        out.extend_from_slice(&data_len.to_le_bytes());
+        out.extend_from_slice(data);
+    }
+    Ok(out)
+}
+
+#[cfg(test)]
+fn parse_opened_folder(framed: &[u8]) -> Option<Vec<(String, Vec<u8>)>> {
+    let count = u32::from_le_bytes(framed.get(..4)?.try_into().ok()?) as usize;
+    let mut at = 4usize;
+    let mut files = Vec::with_capacity(count);
+    for _ in 0..count {
+        let name_len = u32::from_le_bytes(framed.get(at..at + 4)?.try_into().ok()?) as usize;
+        at += 4;
+        let name = String::from_utf8_lossy(framed.get(at..at + name_len)?).into_owned();
+        at += name_len;
+        let data_len = u32::from_le_bytes(framed.get(at..at + 4)?.try_into().ok()?) as usize;
+        at += 4;
+        let data = framed.get(at..at + data_len)?.to_vec();
+        at += data_len;
+        files.push((name, data));
+    }
+    if at != framed.len() {
+        return None;
+    }
+    Some(files)
+}
+
+fn collect_pxproj_files(
+    dir: &Path,
+    prefix: &str,
+    depth: usize,
+    out: &mut Vec<PathBuf>,
+) -> Result<(), String> {
+    if depth > MAX_FOLDER_DEPTH {
+        return Ok(());
+    }
+    let entries = fs::read_dir(dir).map_err(|e| format!("无法读取文件夹：{e}"))?;
+    let mut names = Vec::new();
+    for entry in entries {
+        let entry = entry.map_err(|e| format!("无法读取文件夹条目：{e}"))?;
+        names.push(entry.file_name().to_string_lossy().into_owned());
+    }
+    names.sort();
+    for name in names {
+        let path = dir.join(&name);
+        let meta = match fs::symlink_metadata(&path) {
+            Ok(meta) => meta,
+            Err(_) => continue,
+        };
+        if meta.file_type().is_symlink() {
+            continue;
+        }
+        let rel = if prefix.is_empty() {
+            name.clone()
+        } else {
+            format!("{prefix}/{name}")
+        };
+        if meta.is_dir() {
+            collect_pxproj_files(&path, &rel, depth + 1, out)?;
+        } else if meta.is_file()
+            && name.to_ascii_lowercase().ends_with(".pxproj")
+            && !name.starts_with("._")
+            && !rel.split('/').any(|part| part == "__MACOSX")
+        {
+            if out.len() >= MAX_FOLDER_FILES {
+                return Err(format!("文件夹中的工程数量超过上限（{MAX_FOLDER_FILES}）"));
+            }
+            out.push(path);
+        }
+    }
+    Ok(())
+}
+
+fn read_pxproj_folder(root: &Path) -> Result<Vec<(String, Vec<u8>)>, String> {
+    let mut paths = Vec::new();
+    collect_pxproj_files(root, "", 0, &mut paths)?;
+    let mut files = Vec::with_capacity(paths.len());
+    let mut total: u64 = 0;
+    for path in paths {
+        let rel = path
+            .strip_prefix(root)
+            .map_err(|_| "无法计算相对路径".to_string())?
+            .to_string_lossy()
+            .replace('\\', "/");
+        let mut file = fs::File::open(&path).map_err(|e| format!("无法打开 {rel}：{e}"))?;
+        let mut bytes = Vec::new();
+        let mut limited = (&mut file).take(MAX_OPEN_BYTES + 1);
+        limited
+            .read_to_end(&mut bytes)
+            .map_err(|e| format!("无法读取 {rel}：{e}"))?;
+        if bytes.len() as u64 > MAX_OPEN_BYTES {
+            return Err(format!("{rel} 超过文件大小上限"));
+        }
+        total = total.saturating_add(bytes.len() as u64);
+        if total > MAX_FOLDER_TOTAL_BYTES {
+            return Err("文件夹内工程总量超过上限".to_string());
+        }
+        files.push((rel, bytes));
+    }
+    Ok(files)
 }
 
 fn resolve_save_path(path: PathBuf, suggested: &str) -> Result<PathBuf, String> {
@@ -225,6 +343,36 @@ async fn desktop_open_file(window: WebviewWindow, kind: String) -> Result<Respon
     Ok(Response::new(framed))
 }
 
+/// Pick a folder on desktop and return every `.pxproj` inside it (recursive,
+/// no symlinks) framed as `[u32 count]` followed by
+/// `[u32 name_len][name][u32 data_len][data]` entries. On Android the web layer
+/// uses the SAF tree picker bridge instead.
+#[tauri::command]
+async fn desktop_open_folder(window: WebviewWindow) -> Result<Response, String> {
+    #[cfg(desktop)]
+    {
+        let picked = window
+            .dialog()
+            .file()
+            .set_parent(&window)
+            .set_title("选择包含工程的文件夹")
+            .blocking_pick_folder();
+        let Some(folder) = picked else {
+            return Ok(Response::new(Vec::new()));
+        };
+        let dir = folder
+            .into_path()
+            .map_err(|e| format!("无法读取文件夹路径：{e}"))?;
+        let files = read_pxproj_folder(&dir)?;
+        Ok(Response::new(frame_opened_folder(&files)?))
+    }
+    #[cfg(not(desktop))]
+    {
+        let _ = window;
+        Err("当前平台不支持原生目录选择".to_string())
+    }
+}
+
 /// Save raw request bytes to a user-chosen path using the shell's atomic write.
 /// Desktop passes raw binary plus a URL-encoded `x-filename` header; Android
 /// passes `{ filename, data: base64 }` JSON because its IPC bridge has no raw
@@ -334,6 +482,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             desktop_open_file,
+            desktop_open_folder,
             desktop_save_file
         ])
         .run(tauri::generate_context!());
@@ -370,6 +519,30 @@ mod tests {
         }
         let (_, project) = dialog_filter("project");
         assert_eq!(project, &["pxproj", "zip"]);
+    }
+
+    #[test]
+    fn folder_scan_frames_pxproj_files_recursively_and_skips_others() {
+        let root = std::env::temp_dir().join(format!("pixweft-folder-{}", std::process::id()));
+        let nested = root.join("nested");
+        fs::create_dir_all(&nested).unwrap();
+        fs::write(root.join("one.pxproj"), b"one").unwrap();
+        fs::write(root.join("ignored.txt"), b"txt").unwrap();
+        fs::write(nested.join("two.PXPROJ"), b"two").unwrap();
+        fs::write(nested.join("._metadata.pxproj"), b"meta").unwrap();
+        let files = read_pxproj_folder(&root).unwrap();
+        assert_eq!(
+            files
+                .iter()
+                .map(|(name, _)| name.as_str())
+                .collect::<Vec<_>>(),
+            vec!["nested/two.PXPROJ", "one.pxproj"]
+        );
+        let framed = frame_opened_folder(&files).unwrap();
+        let parsed = parse_opened_folder(&framed).unwrap();
+        assert_eq!(parsed, files);
+        assert!(parse_opened_folder(&framed[..framed.len() - 1]).is_none());
+        fs::remove_dir_all(&root).unwrap();
     }
 
     #[test]

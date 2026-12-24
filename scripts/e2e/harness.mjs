@@ -122,6 +122,7 @@ async function openMore(page) {
 async function openSettingsImport(page) {
   await page.evaluate(() => window.__openSettings("storage"));
   await page.locator("#settings-import").click();
+  await page.locator("#import-choose-file").click();
 }
 
 // New document + name + one stroke + a forced save. Used by the multi-project

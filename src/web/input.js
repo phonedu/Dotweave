@@ -747,7 +747,7 @@ function dialogOpen() {
   return commandPaletteOpen() || !$('#loss-dialog').hidden || !$('#projects-dialog').hidden
     || !$('#settings-dialog').hidden || !$('#tag-dialog').hidden
     || !$('#new-dialog').hidden || !$('#canvas-dialog').hidden || !$('#export-dialog').hidden
-    || !$('#project-action-dialog').hidden;
+    || !$('#project-action-dialog').hidden || !$('#import-dialog').hidden;
 }
 
 function onKeyDown(e) {
@@ -763,6 +763,7 @@ function onKeyDown(e) {
       const loss = $('#loss-dialog');
       if (commandPaletteOpen()) closeCommandPalette();
       else if (!loss.hidden && loss._cancel) loss._cancel();
+      else if (!$('#import-dialog').hidden) $('#import-dialog').hidden = true;
       else if (!$('#tag-dialog').hidden) closeTagDialog();
       else if (!$('#settings-dialog').hidden) $('#settings-dialog').hidden = true;
       else if (!$('#new-dialog').hidden) $('#new-cancel').click();
@@ -887,7 +888,7 @@ function projectsOverlayOpen() {
 function backActionAvailable() {
   if (commandPaletteOpen()) return true;
   for (const id of [
-    'loss-dialog', 'tag-dialog', 'export-dialog', 'new-dialog',
+    'loss-dialog', 'import-dialog', 'tag-dialog', 'export-dialog', 'new-dialog',
     'canvas-dialog', 'project-action-dialog', 'settings-dialog',
   ]) {
     if (overlayOpen(id)) return true;
@@ -905,6 +906,10 @@ function closeTopBackLayer() {
   if (!loss.hidden) {
     if (typeof loss._cancel === 'function') loss._cancel();
     else $('#loss-cancel').click();
+    return true;
+  }
+  if (!$('#import-dialog').hidden) {
+    $('#import-cancel').click();
     return true;
   }
   if (!$('#tag-dialog').hidden) {
@@ -1011,7 +1016,7 @@ async function wireNativeBack() {
 
 function wireBackNavigation() {
   const ids = [
-    'command-palette', 'loss-dialog', 'tag-dialog', 'export-dialog', 'new-dialog',
+    'command-palette', 'loss-dialog', 'import-dialog', 'tag-dialog', 'export-dialog', 'new-dialog',
     'canvas-dialog', 'project-action-dialog', 'settings-dialog', 'projects-dialog',
   ];
   const observer = new MutationObserver(() => syncBackGuard());
