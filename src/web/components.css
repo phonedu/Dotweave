@@ -2957,6 +2957,11 @@ body.timeline-resizing { cursor: ns-resize; user-select: none; }
   font-size: var(--font-13);
   text-align: end;
 }
+#settings-dialog a.settings-value {
+  color: var(--brand-text);
+  overflow-wrap: anywhere;
+}
+#settings-dialog a.settings-value:hover { text-decoration: underline; text-underline-offset: 3px; }
 #settings-dialog .author-signature-preview {
   margin: 0 20px 12px;
   padding: 12px;
