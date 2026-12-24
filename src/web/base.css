@@ -44,9 +44,7 @@ svg { display: block; }
     transition-delay: 0ms !important;
     scroll-behavior: auto !important;
   }
-  button:active,
-  .swatch:hover,
-  .swatch:active {
+  .swatch:hover {
     transform: none !important;
   }
 }

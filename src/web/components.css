@@ -116,9 +116,8 @@ button {
   border-radius: var(--radius-8);
   padding: 6px 12px;
   cursor: pointer;
-  transition: background var(--motion-120) var(--ease-standard), color var(--motion-120) var(--ease-standard), opacity var(--motion-120) var(--ease-standard), transform var(--motion-90) var(--ease-standard);
+  transition: background var(--motion-150) var(--ease-standard), color var(--motion-150) var(--ease-standard), opacity var(--motion-150) var(--ease-standard);
 }
-button:not(:disabled):active { transform: scale(.97); }
 button:hover { background: var(--state-hover); }
 button:active { background: var(--state-active); }
 button svg {
@@ -387,10 +386,9 @@ button.icon:hover { color: var(--text-primary); }
   background: var(--brand);
   pointer-events: none;
   opacity: 0;
-  transform: scale(.4);
-  transition: opacity var(--motion-120) var(--ease-standard), transform var(--motion-120) var(--ease-out);
+  transition: opacity var(--motion-150) var(--ease-standard);
 }
-.tool.active::after { opacity: 1; transform: scale(1); }
+.tool.active::after { opacity: 1; }
 .tool:disabled { opacity: .32; cursor: default; background: transparent; }
 
 .tool-sep { width: 24px; height: 1px; margin: 4px 0; background: var(--line-hairline); flex: 0 0 auto; }
@@ -830,9 +828,8 @@ html[data-hand="left"] #panels.collapsed {
   border: .5px solid var(--line-soft);
   cursor: pointer;
 }
-.swatch { transition: transform var(--motion-120) var(--ease-out); }
-.swatch:hover { transform: scale(1.08); }
-.swatch:active { transform: scale(.94); }
+.swatch { transition: transform var(--motion-150) var(--ease-out); }
+.swatch:hover { transform: scale(1.04); }
 .swatch.active { outline: 2px solid var(--focus); outline-offset: 1px; }
 
 /* ---------- animation tags ---------- */
@@ -1220,7 +1217,7 @@ html[data-hand="left"] #panels.collapsed {
   position: fixed;
   left: 50%;
   bottom: 56px;
-  transform: translateX(-50%) translateY(6px) scale(.98);
+  transform: translateX(-50%) translateY(4px);
   opacity: 0;
   max-width: calc(100vw - 32px);
   background: var(--toast-bg);
@@ -1236,15 +1233,15 @@ html[data-hand="left"] #panels.collapsed {
   z-index: 80;
 }
 #toast.in { animation: toast-in var(--motion-200) var(--ease-out) forwards; }
-#toast.out { animation: toast-out var(--motion-120) var(--ease-in) forwards; }
+#toast.out { animation: toast-out var(--motion-150) var(--ease-standard) forwards; }
 #toast[hidden] { display: none; }
 @keyframes toast-in {
-  from { opacity: 0; transform: translateX(-50%) translateY(6px) scale(.98); }
-  to { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
+  from { opacity: 0; transform: translateX(-50%) translateY(4px); }
+  to { opacity: 1; transform: translateX(-50%) translateY(0); }
 }
 @keyframes toast-out {
-  from { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
-  to { opacity: 0; transform: translateX(-50%) translateY(4px) scale(.98); }
+  from { opacity: 1; transform: translateX(-50%) translateY(0); }
+  to { opacity: 0; transform: translateX(-50%) translateY(2px); }
 }
 
 /* ---------- snapshot recovery ---------- */
@@ -2277,7 +2274,7 @@ html[data-hand="left"] #panels.collapsed {
 .settings-seg button {
   min-width: 64px; height: 100%; padding: 0 10px; border: 0; background: none;
   color: var(--text-secondary); font-size: var(--font-12);
-  transition: background var(--motion-150) var(--ease-standard), color var(--motion-150) var(--ease-standard), transform var(--motion-90) var(--ease-standard);
+  transition: background var(--motion-150) var(--ease-standard), color var(--motion-150) var(--ease-standard);
 }
 .settings-seg button.on { background: var(--state-selected); color: var(--brand-text); }
 .settings-row > button {
@@ -3023,7 +3020,7 @@ body.timeline-resizing { cursor: ns-resize; user-select: none; }
   background: transparent;
   color: var(--text-secondary);
   font-size: var(--font-12);
-  transition: background var(--motion-150) var(--ease-standard), color var(--motion-150) var(--ease-standard), transform var(--motion-90) var(--ease-standard);
+  transition: background var(--motion-150) var(--ease-standard), color var(--motion-150) var(--ease-standard);
 }
 #settings-dialog .settings-seg button.on {
   background: var(--surface-panel);

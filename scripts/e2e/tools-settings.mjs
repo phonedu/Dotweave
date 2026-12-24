@@ -398,27 +398,27 @@ export async function run(ctx) {
           saveTransition: save.transitionProperty,
         };
       });
-      assert(computed.buttonTransition.includes("transform"),
-        `button lacks transform transition: ${computed.buttonTransition}`);
-      assert(computed.buttonDuration.includes("0.09s"),
-        `button press duration mismatch: ${computed.buttonDuration}`);
+      assert(!computed.buttonTransition.includes("transform"),
+        `buttons must not scale or transform on press: ${computed.buttonTransition}`);
+      assert(computed.buttonDuration.includes("0.15s"),
+        `button feedback duration mismatch: ${computed.buttonDuration}`);
       assert(computed.toolDotOpacity === "1", `active tool dot not visible: ${computed.toolDotOpacity}`);
-      assert(computed.toolDotTransition.includes("opacity") && computed.toolDotTransition.includes("transform"),
-        `tool dot lacks transition: ${computed.toolDotTransition}`);
+      assert(computed.toolDotTransition.includes("opacity") && !computed.toolDotTransition.includes("transform"),
+        `tool dot should fade only: ${computed.toolDotTransition}`);
       assert(computed.swatchTransition.includes("transform"),
-        `swatch lacks transform transition: ${computed.swatchTransition}`);
-      assert(computed.segTransition.includes("background") && computed.segTransition.includes("transform"),
-        `segmented buttons lack motion: ${computed.segTransition}`);
+        `swatch lacks hover transition: ${computed.swatchTransition}`);
+      assert(computed.segTransition.includes("background") && !computed.segTransition.includes("transform"),
+        `segmented buttons should only fade colour: ${computed.segTransition}`);
       assert(computed.saveTransition.includes("color") && computed.saveTransition.includes("background"),
         `save status lacks motion: ${computed.saveTransition}`);
 
       const saveButton = await page.locator("#btn-save").boundingBox();
       await page.mouse.move(saveButton.x + saveButton.width / 2, saveButton.y + saveButton.height / 2);
       await page.mouse.down();
-      await page.waitForTimeout(140);
+      await page.waitForTimeout(160);
       const pressed = await page.evaluate(() => getComputedStyle(document.querySelector("#btn-save")).transform);
       await page.mouse.up();
-      assert(pressed.startsWith("matrix(") && pressed !== "none", `button pressed without scale: ${pressed}`);
+      assert(pressed === "none", `button pressed with transform: ${pressed}`);
 
       await page.evaluate(() => document.querySelector("#btn-save").click());
       await page.waitForFunction(() => /已保存/.test(document.querySelector("#toast").textContent));
@@ -436,6 +436,15 @@ export async function run(ctx) {
         `toast did not enter with in class: ${JSON.stringify(toastEnter)}`);
       assert(toastEnter.name === "toast-in", `toast enter animation mismatch: ${toastEnter.name}`);
       assert(parseFloat(toastEnter.duration) <= 0.2, `toast enter too slow: ${toastEnter.duration}`);
+      await page.waitForTimeout(80);
+      const toastScale = await page.evaluate(() => {
+        const transform = getComputedStyle(document.querySelector("#toast")).transform;
+        if (transform === "none") return { a: 1, d: 1 };
+        const nums = transform.slice(transform.indexOf("(") + 1, -1).split(",").map(Number);
+        return { a: nums[0], d: nums[3] };
+      });
+      assert(Math.abs(toastScale.a - 1) < 0.01 && Math.abs(toastScale.d - 1) < 0.01,
+        `toast must not scale: ${JSON.stringify(toastScale)}`);
       await page.waitForFunction(() => document.querySelector("#toast").classList.contains("out"),
         undefined, { timeout: 4000 });
       assert(
