@@ -28,6 +28,7 @@ html[data-theme-switching] *::after { transition: none !important; }
 #topbar-save-state {
   max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   color: var(--text-secondary); font-size: var(--font-13);
+  transition: color var(--motion-150) var(--ease-standard);
 }
 
 #doc-tabs {
@@ -115,8 +116,9 @@ button {
   border-radius: var(--radius-8);
   padding: 6px 12px;
   cursor: pointer;
-  transition: background var(--motion-120) ease, color var(--motion-120) ease, opacity var(--motion-120) ease;
+  transition: background var(--motion-120) var(--ease-standard), color var(--motion-120) var(--ease-standard), opacity var(--motion-120) var(--ease-standard), transform var(--motion-90) var(--ease-standard);
 }
+button:not(:disabled):active { transform: scale(.97); }
 button:hover { background: var(--state-hover); }
 button:active { background: var(--state-active); }
 button svg {
@@ -374,7 +376,7 @@ button.icon:hover { color: var(--text-primary); }
   background: var(--state-selected);
   color: var(--brand-text);
 }
-.tool.active::after {
+.tool::after {
   content: "";
   position: absolute;
   inset-inline-end: 4px;
@@ -384,7 +386,11 @@ button.icon:hover { color: var(--text-primary); }
   border-radius: 50%;
   background: var(--brand);
   pointer-events: none;
+  opacity: 0;
+  transform: scale(.4);
+  transition: opacity var(--motion-120) var(--ease-standard), transform var(--motion-120) var(--ease-out);
 }
+.tool.active::after { opacity: 1; transform: scale(1); }
 .tool:disabled { opacity: .32; cursor: default; background: transparent; }
 
 .tool-sep { width: 24px; height: 1px; margin: 4px 0; background: var(--line-hairline); flex: 0 0 auto; }
@@ -424,7 +430,7 @@ button.icon:hover { color: var(--text-primary); }
   overflow-y: auto;
   overflow-x: hidden;
   z-index: 35;
-  transition: transform var(--motion-200) ease, opacity var(--motion-200) ease;
+  transition: transform var(--motion-200) var(--ease-out), opacity var(--motion-200) var(--ease-out);
 }
 #panels.collapsed {
   transform: translateX(calc(100% + 24px));
@@ -824,7 +830,9 @@ html[data-hand="left"] #panels.collapsed {
   border: .5px solid var(--line-soft);
   cursor: pointer;
 }
+.swatch { transition: transform var(--motion-120) var(--ease-out); }
 .swatch:hover { transform: scale(1.08); }
+.swatch:active { transform: scale(.94); }
 .swatch.active { outline: 2px solid var(--focus); outline-offset: 1px; }
 
 /* ---------- animation tags ---------- */
@@ -1101,6 +1109,7 @@ html[data-hand="left"] #panels.collapsed {
   font: inherit;
   padding: 2px 8px;
   cursor: pointer;
+  transition: color var(--motion-150) var(--ease-standard), background var(--motion-150) var(--ease-standard);
 }
 .status-save:hover { color: var(--text-primary); background: var(--state-hover); }
 .status-save.error { color: var(--status-danger-text); }
@@ -1211,7 +1220,8 @@ html[data-hand="left"] #panels.collapsed {
   position: fixed;
   left: 50%;
   bottom: 56px;
-  transform: translateX(-50%);
+  transform: translateX(-50%) translateY(6px) scale(.98);
+  opacity: 0;
   max-width: calc(100vw - 32px);
   background: var(--toast-bg);
   -webkit-backdrop-filter: var(--material-blur-thin);
@@ -1225,7 +1235,17 @@ html[data-hand="left"] #panels.collapsed {
   pointer-events: none;
   z-index: 80;
 }
+#toast.in { animation: toast-in var(--motion-200) var(--ease-out) forwards; }
+#toast.out { animation: toast-out var(--motion-120) var(--ease-in) forwards; }
 #toast[hidden] { display: none; }
+@keyframes toast-in {
+  from { opacity: 0; transform: translateX(-50%) translateY(6px) scale(.98); }
+  to { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
+}
+@keyframes toast-out {
+  from { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
+  to { opacity: 0; transform: translateX(-50%) translateY(4px) scale(.98); }
+}
 
 /* ---------- snapshot recovery ---------- */
 
@@ -2257,6 +2277,7 @@ html[data-hand="left"] #panels.collapsed {
 .settings-seg button {
   min-width: 64px; height: 100%; padding: 0 10px; border: 0; background: none;
   color: var(--text-secondary); font-size: var(--font-12);
+  transition: background var(--motion-150) var(--ease-standard), color var(--motion-150) var(--ease-standard), transform var(--motion-90) var(--ease-standard);
 }
 .settings-seg button.on { background: var(--state-selected); color: var(--brand-text); }
 .settings-row > button {
@@ -2997,6 +3018,7 @@ body.timeline-resizing { cursor: ns-resize; user-select: none; }
   background: transparent;
   color: var(--text-secondary);
   font-size: var(--font-12);
+  transition: background var(--motion-150) var(--ease-standard), color var(--motion-150) var(--ease-standard), transform var(--motion-90) var(--ease-standard);
 }
 #settings-dialog .settings-seg button.on {
   background: var(--surface-panel);
@@ -3060,6 +3082,72 @@ body.timeline-resizing { cursor: ns-resize; user-select: none; }
   font-size: var(--font-13);
   line-height: 1.4;
 }
+/* ---------- settings section headings + floating help popover ---------- */
+#settings-dialog .settings-section-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  margin: 24px 0 8px;
+  padding: 0 4px;
+}
+#settings-dialog .settings-panel > .settings-section-row:first-child { margin-top: 0; }
+#settings-dialog .settings-section-row .settings-section { margin: 0; padding: 0; }
+#settings-dialog .settings-section-row.te-bg-row { margin: 0; padding: 12px 16px 8px; }
+#settings-dialog .settings-section-row.te-bg-row h3 { padding: 0; }
+#settings-dialog .settings-help-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: var(--control-24);
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
+  color: var(--text-secondary);
+  font-size: var(--font-11);
+  font-weight: 400;
+  letter-spacing: 0;
+  transition: color var(--motion-120) var(--ease-standard), background var(--motion-120) var(--ease-standard);
+}
+#settings-dialog .settings-help-btn:hover,
+#settings-dialog .settings-help-btn[aria-expanded="true"] {
+  color: var(--text-primary);
+  background: var(--state-hover);
+}
+#settings-dialog .settings-help-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: var(--icon-16);
+  height: var(--icon-16);
+  border: .5px solid var(--line-strong);
+  border-radius: 50%;
+  color: var(--text-secondary);
+  font-size: var(--font-11);
+  line-height: 1;
+  transition: background var(--motion-120) var(--ease-standard), color var(--motion-120) var(--ease-standard), border-color var(--motion-120) var(--ease-standard);
+}
+#settings-dialog .settings-help-btn[aria-expanded="true"] .settings-help-mark {
+  background: var(--state-selected);
+  border-color: var(--brand-text);
+  color: var(--brand-text);
+}
+#settings-dialog .settings-help-source { display: none !important; }
+.settings-help-popover {
+  position: fixed;
+  z-index: 95;
+  max-width: min(360px, calc(100vw - 24px));
+  margin: 0;
+  padding: 10px 12px;
+  border: .5px solid var(--line-hairline);
+  border-radius: var(--radius-12);
+  background: var(--surface-menu);
+  box-shadow: var(--shadow-menu);
+  color: var(--text-secondary);
+  font-size: var(--font-13);
+  line-height: 1.5;
+}
+.settings-help-popover[hidden] { display: none; }
+.settings-help-popover p { margin: 0; }
 #settings-dialog .settings-status { margin: 8px 4px 0; color: var(--text-secondary); font-size: var(--font-13); }
 #settings-dialog .settings-status-card {
   display: grid;
@@ -3194,7 +3282,7 @@ body.timeline-resizing { cursor: ns-resize; user-select: none; }
     padding: 16px 16px calc(24px + env(safe-area-inset-bottom));
     background: var(--surface-desk);
     transform: translateX(100%);
-    transition: transform 320ms cubic-bezier(.32, .72, 0, 1);
+    transition: transform var(--motion-320) var(--ease-out);
     pointer-events: none;
   }
   #settings-shell.cat-open .settings-content { transform: translateX(0); pointer-events: auto; }
@@ -3223,6 +3311,8 @@ body.timeline-resizing { cursor: ns-resize; user-select: none; }
   #settings-dialog .settings-seg { height: 40px; }
   #settings-dialog .settings-seg button { min-width: 56px; height: 36px; font-size: var(--font-13); }
   #settings-dialog .settings-note { font-size: var(--font-13); margin-bottom: 24px; }
+  #settings-dialog .settings-help-btn { min-height: var(--control-44); padding: 0 10px; font-size: var(--font-12); }
+  #settings-dialog .settings-help-mark { width: var(--icon-18); height: var(--icon-18); font-size: var(--font-12); }
   #settings-dialog .settings-row > button { height: 40px; font-size: var(--font-15); }
   #settings-dialog .settings-actions button { min-height: 40px; font-size: var(--font-15); }
 }

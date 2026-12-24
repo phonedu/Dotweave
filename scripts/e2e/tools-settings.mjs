@@ -336,6 +336,221 @@ export async function run(ctx) {
       assert((await page.evaluate(() => document.documentElement.dataset.rail)) === "left",
         "right hand did not restore the rail");
     });
+    await runStep("motion tokens drive transitions and reduced motion disables them", async () => {
+      const tokens = await page.evaluate(() => {
+        const cs = getComputedStyle(document.documentElement);
+        const names = [
+          "--motion-90", "--motion-120", "--motion-150", "--motion-200", "--motion-260", "--motion-320",
+          "--ease-standard", "--ease-out", "--ease-in", "--ease-spring",
+        ];
+        return Object.fromEntries(names.map((name) => [name, cs.getPropertyValue(name).trim()]));
+      });
+      for (const [name, value] of Object.entries(tokens)) {
+        assert(value, `motion token missing: ${name}`);
+      }
+      assert(tokens["--motion-320"] === "320ms", "motion-320 mismatch");
+      assert(tokens["--ease-out"].startsWith("cubic-bezier"), "ease-out is not a curve");
+      const normal = await page.evaluate(() => {
+        const panels = getComputedStyle(document.querySelector("#panels"));
+        return {
+          duration: panels.transitionDuration,
+          timing: panels.transitionTimingFunction,
+          canvasDuration: getComputedStyle(document.querySelector("#view")).transitionDuration,
+        };
+      });
+      assert(normal.duration.includes("0.2s"), `panels motion duration not token-driven: ${normal.duration}`);
+      assert(normal.timing.includes("cubic-bezier(0.32, 0.72, 0, 1)"),
+        `panels easing mismatch: ${normal.timing}`);
+      assert(normal.canvasDuration === "0s", `canvas draw path must not transition: ${normal.canvasDuration}`);
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      try {
+        const reduced = await page.evaluate(() => {
+          const panels = getComputedStyle(document.querySelector("#panels"));
+          const button = getComputedStyle(document.querySelector("#btn-save"));
+          return {
+            panels: panels.transitionDuration,
+            button: button.transitionDuration,
+            delay: button.transitionDelay,
+          };
+        });
+        assert(parseFloat(reduced.panels) <= 0.001, `reduced-motion panels duration: ${reduced.panels}`);
+        assert(parseFloat(reduced.button) <= 0.001, `reduced-motion button duration: ${reduced.button}`);
+        assert(parseFloat(reduced.delay) === 0, `reduced-motion button delay: ${reduced.delay}`);
+      } finally {
+        await page.emulateMedia({ reducedMotion: "no-preference" });
+      }
+    });
+    await runStep("control feedback uses motion tokens for press, tool, swatch and toast", async () => {
+      const computed = await page.evaluate(() => {
+        const button = getComputedStyle(document.querySelector("#btn-save"));
+        const tool = document.querySelector("#tools .tool.active");
+        const toolDot = tool ? getComputedStyle(tool, "::after") : null;
+        const swatch = getComputedStyle(document.querySelector(".swatch"));
+        const seg = document.querySelector("#settings-dialog .settings-seg button");
+        const save = getComputedStyle(document.querySelector("#status-save"));
+        return {
+          buttonTransition: button.transitionProperty,
+          buttonDuration: button.transitionDuration,
+          toolDotOpacity: toolDot?.opacity,
+          toolDotTransition: toolDot?.transitionProperty,
+          swatchTransition: swatch.transitionProperty,
+          segTransition: seg ? getComputedStyle(seg).transitionProperty : "",
+          saveTransition: save.transitionProperty,
+        };
+      });
+      assert(computed.buttonTransition.includes("transform"),
+        `button lacks transform transition: ${computed.buttonTransition}`);
+      assert(computed.buttonDuration.includes("0.09s"),
+        `button press duration mismatch: ${computed.buttonDuration}`);
+      assert(computed.toolDotOpacity === "1", `active tool dot not visible: ${computed.toolDotOpacity}`);
+      assert(computed.toolDotTransition.includes("opacity") && computed.toolDotTransition.includes("transform"),
+        `tool dot lacks transition: ${computed.toolDotTransition}`);
+      assert(computed.swatchTransition.includes("transform"),
+        `swatch lacks transform transition: ${computed.swatchTransition}`);
+      assert(computed.segTransition.includes("background") && computed.segTransition.includes("transform"),
+        `segmented buttons lack motion: ${computed.segTransition}`);
+      assert(computed.saveTransition.includes("color") && computed.saveTransition.includes("background"),
+        `save status lacks motion: ${computed.saveTransition}`);
+
+      const saveButton = await page.locator("#btn-save").boundingBox();
+      await page.mouse.move(saveButton.x + saveButton.width / 2, saveButton.y + saveButton.height / 2);
+      await page.mouse.down();
+      await page.waitForTimeout(140);
+      const pressed = await page.evaluate(() => getComputedStyle(document.querySelector("#btn-save")).transform);
+      await page.mouse.up();
+      assert(pressed.startsWith("matrix(") && pressed !== "none", `button pressed without scale: ${pressed}`);
+
+      await page.evaluate(() => document.querySelector("#btn-save").click());
+      await page.waitForFunction(() => /已保存/.test(document.querySelector("#toast").textContent));
+      const toastEnter = await page.evaluate(() => {
+        const el = document.querySelector("#toast");
+        const cs = getComputedStyle(el);
+        return {
+          hidden: el.hidden,
+          inClass: el.classList.contains("in"),
+          name: cs.animationName,
+          duration: cs.animationDuration,
+        };
+      });
+      assert(!toastEnter.hidden && toastEnter.inClass,
+        `toast did not enter with in class: ${JSON.stringify(toastEnter)}`);
+      assert(toastEnter.name === "toast-in", `toast enter animation mismatch: ${toastEnter.name}`);
+      assert(parseFloat(toastEnter.duration) <= 0.2, `toast enter too slow: ${toastEnter.duration}`);
+      await page.waitForFunction(() => document.querySelector("#toast").classList.contains("out"),
+        undefined, { timeout: 4000 });
+      assert(
+        (await page.evaluate(() => getComputedStyle(document.querySelector("#toast")).animationName)) === "toast-out",
+        "toast exit animation mismatch"
+      );
+      await page.waitForFunction(() => document.querySelector("#toast").hidden, undefined, { timeout: 2000 });
+    });
+    await runStep("settings help buttons open an anchored floating popover", async () => {
+      await page.evaluate(() => window.__openSettings("appearance"));
+      await page.waitForSelector("#settings-dialog:not([hidden])");
+      const initial = await page.evaluate(() => {
+        const buttons = [...document.querySelectorAll("#settings-dialog .settings-help-btn")];
+        return {
+          count: buttons.length,
+          expanded: buttons.filter((button) => button.getAttribute("aria-expanded") === "true").length,
+          labelled: buttons.every((button) =>
+            button.getAttribute("aria-controls") === "settings-help-popover" &&
+            button.querySelector(".settings-help-mark")?.textContent === "?" &&
+            button.getAttribute("aria-label")?.endsWith(" 说明")),
+          popoverHidden: document.querySelector("#settings-help-popover").hidden,
+        };
+      });
+      assert(initial.count >= 8, `expected settings help buttons, got ${initial.count}`);
+      assert(initial.expanded === 0, `help buttons should start collapsed: ${initial.expanded} open`);
+      assert(initial.labelled, "help button is missing its ? marker or accessible name");
+      assert(initial.popoverHidden, "help popover starts visible");
+
+      await page.locator('[data-settings-cat="storage"]').click();
+      await page.waitForTimeout(120);
+      const compact = await page.locator(".settings-panel.on .settings-note").first().textContent();
+      assert(
+        /工程只存本机/.test(compact) && /不覆盖已有工程/.test(compact) && /不改动或删除来源/.test(compact),
+        `storage compact data-safety note missing: ${compact}`
+      );
+      const helpButton = page.locator(".settings-panel.on .settings-help-btn").first();
+      const groupBefore = await page.locator(".settings-panel.on .settings-group").first().boundingBox();
+      await helpButton.click();
+      assert(await page.locator("#settings-help-popover").isVisible(), "help popover did not open");
+      assert((await helpButton.getAttribute("aria-expanded")) === "true", "help button aria-expanded not set");
+      const pop = await page.locator("#settings-help-popover").boundingBox();
+      const btn = await helpButton.boundingBox();
+      const viewport = page.viewportSize();
+      assert(
+        pop.x >= 0 && pop.x + pop.width <= viewport.width + 1 &&
+          pop.y >= 0 && pop.y + pop.height <= viewport.height + 1,
+        `help popover escapes the viewport: ${JSON.stringify(pop)}`
+      );
+      assert(
+        pop.y >= btn.y + btn.height - 1 || pop.y + pop.height <= btn.y + 1,
+        `help popover is not anchored to its button: ${JSON.stringify({ pop, btn })}`
+      );
+      const body = await page.locator("#settings-help-popover-text").textContent();
+      assert(body.includes("导入后删除来源 ZIP/文件/文件夹不影响软件内工程"),
+        `storage help copy missing: ${body}`);
+      const groupAfter = await page.locator(".settings-panel.on .settings-group").first().boundingBox();
+      assert(Math.abs(groupAfter.y - groupBefore.y) <= 1, "help popover shifted the settings layout inline");
+
+      await page.locator("#settings-title").click();
+      assert(await page.locator("#settings-help-popover").isHidden(), "outside click did not close the help popover");
+      assert((await helpButton.getAttribute("aria-expanded")) === "false",
+        "aria-expanded stayed true after outside click");
+
+      await helpButton.click();
+      assert(await page.locator("#settings-help-popover").isVisible(), "help popover did not reopen");
+      await page.keyboard.press("Escape");
+      assert(await page.locator("#settings-help-popover").isHidden(), "Escape did not close the help popover");
+      assert(await page.locator("#settings-dialog").isVisible(), "Escape also closed the settings dialog");
+
+      await helpButton.focus();
+      await page.keyboard.press("Enter");
+      assert(await page.locator("#settings-help-popover").isVisible(), "keyboard Enter did not open help popover");
+      await page.keyboard.press("Enter");
+      assert(await page.locator("#settings-help-popover").isHidden(), "keyboard toggle did not close help popover");
+
+      await page.evaluate(() => { document.querySelector("#settings-dialog").hidden = true; });
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.waitForTimeout(150);
+      await page.evaluate(() => window.__openSettings("storage"));
+      await page.waitForSelector("#settings-dialog:not([hidden])");
+      if (await page.locator('[data-settings-cat="storage"]').isVisible()) {
+        await page.locator('[data-settings-cat="storage"]').click();
+        await page.waitForTimeout(120);
+      }
+      const mobileButton = page.locator(".settings-panel.on .settings-help-btn").first();
+      const mobileRect = await mobileButton.boundingBox();
+      const contentInfo = await page.evaluate(() => {
+        const content = document.querySelector("#settings-dialog .settings-content");
+        const button = document.querySelector("#settings-dialog .settings-panel.on .settings-help-btn");
+        return {
+          overflow: content.scrollWidth - content.clientWidth,
+          buttonRight: button.getBoundingClientRect().right,
+          width: innerWidth,
+        };
+      });
+      assert(mobileRect.height >= 44, `mobile help button touch height ${mobileRect.height}px`);
+      assert(contentInfo.overflow <= 1, `settings content overflows 390 by ${contentInfo.overflow}px`);
+      assert(contentInfo.buttonRight <= contentInfo.width + 1,
+        `mobile help button overflows: ${contentInfo.buttonRight}/${contentInfo.width}`);
+      await mobileButton.click();
+      const mobilePop = await page.locator("#settings-help-popover").boundingBox();
+      assert(
+        mobilePop.x >= 0 && mobilePop.x + mobilePop.width <= 390 + 1 &&
+          mobilePop.y >= 0 && mobilePop.y + mobilePop.height <= 844 + 1,
+        `mobile help popover escapes the viewport: ${JSON.stringify(mobilePop)}`
+      );
+      await page.keyboard.press("Escape");
+      assert(await page.locator("#settings-help-popover").isHidden(), "mobile Escape did not close help popover");
+      await page.evaluate(() => {
+        document.querySelector("#settings-dialog").hidden = true;
+        document.querySelector("#settings-shell").classList.remove("cat-open");
+      });
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await page.waitForTimeout(100);
+    });
     await runStep("canvas adjustment fits without a scrollbar and closes from the header", async () => {
       await page.setViewportSize({ width: 390, height: 844 });
       await newCanvas(page, 32, 32, "canvas-dialog-fit");

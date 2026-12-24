@@ -18,10 +18,32 @@ export function notifyEdit(...args) {
 }
 
 export function toast(msg) {
+  const reduce = typeof matchMedia === 'function'
+    && matchMedia('(prefers-reduced-motion: reduce)').matches;
   toastEl.textContent = msg;
-  toastEl.hidden = false;
   clearTimeout(toast._t);
-  toast._t = setTimeout(() => { toastEl.hidden = true; }, 1800);
+  clearTimeout(toast._hide);
+  const wasShowing = !toastEl.hidden && !toastEl.classList.contains('out');
+  toastEl.hidden = false;
+  toastEl.classList.remove('out');
+  if (!wasShowing) {
+    toastEl.classList.remove('in');
+    void toastEl.offsetWidth;
+    toastEl.classList.add('in');
+  }
+  toast._t = setTimeout(() => {
+    if (reduce) {
+      toastEl.hidden = true;
+      toastEl.classList.remove('in', 'out');
+      return;
+    }
+    toastEl.classList.remove('in');
+    toastEl.classList.add('out');
+    toast._hide = setTimeout(() => {
+      toastEl.hidden = true;
+      toastEl.classList.remove('out');
+    }, 130);
+  }, 1800);
 }
 
 /** Chrome owns the layer panel and status bar; timeline calls them by role. */

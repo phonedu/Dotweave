@@ -31,7 +31,9 @@ html[data-theme="dark"] { color-scheme: dark; }
 
 svg { display: block; }
 
-/*  / accessibility: motion is decorative, never required. */
+/* Motion rules: transitions animate transform/opacity/colour only;
+   never layout, blur/backdrop-filter, the canvas draw path, input or saving.
+   Motion is decorative, never required. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -39,5 +41,12 @@ svg { display: block; }
     animation-duration: .01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: .01ms !important;
+    transition-delay: 0ms !important;
+    scroll-behavior: auto !important;
+  }
+  button:active,
+  .swatch:hover,
+  .swatch:active {
+    transform: none !important;
   }
 }

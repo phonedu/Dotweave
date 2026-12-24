@@ -3825,10 +3825,72 @@ function wire() {
   ];
   commands.forEach(register);
 
+  let openHelpButton = null;
+  const closeSettingsHelp = () => {
+    const pop = $('#settings-help-popover');
+    if (!pop || pop.hidden) return;
+    pop.hidden = true;
+    if (openHelpButton) openHelpButton.setAttribute('aria-expanded', 'false');
+    openHelpButton = null;
+  };
+  const positionSettingsHelp = (button) => {
+    const pop = $('#settings-help-popover');
+    if (!pop) return;
+    const margin = 12;
+    const gap = 8;
+    pop.style.maxWidth = `${Math.min(360, innerWidth - margin * 2)}px`;
+    pop.style.left = '0px';
+    pop.style.top = '0px';
+    const rect = button.getBoundingClientRect();
+    const box = pop.getBoundingClientRect();
+    const left = Math.min(Math.max(rect.left, margin), Math.max(margin, innerWidth - box.width - margin));
+    let top = rect.bottom + gap;
+    if (top + box.height > innerHeight - margin) top = Math.max(margin, rect.top - box.height - gap);
+    pop.style.left = `${Math.round(left)}px`;
+    pop.style.top = `${Math.round(top)}px`;
+  };
+  const toggleSettingsHelp = (button) => {
+    const pop = $('#settings-help-popover');
+    const text = $('#settings-help-popover-text');
+    if (!pop || !text) return;
+    if (openHelpButton === button && !pop.hidden) {
+      closeSettingsHelp();
+      return;
+    }
+    const source = document.getElementById(button.dataset.helpSource || '');
+    if (!source) return;
+    closeSettingsHelp();
+    openHelpButton = button;
+    text.textContent = source.textContent;
+    button.setAttribute('aria-expanded', 'true');
+    pop.hidden = false;
+    positionSettingsHelp(button);
+  };
+  $('#settings-dialog').addEventListener('click', (event) => {
+    const button = event.target.closest('.settings-help-btn');
+    if (!button) return;
+    event.preventDefault();
+    toggleSettingsHelp(button);
+  });
+  document.addEventListener('pointerdown', (event) => {
+    if (!openHelpButton) return;
+    if (event.target.closest('#settings-help-popover') || event.target.closest('.settings-help-btn')) return;
+    closeSettingsHelp();
+  }, true);
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && openHelpButton) {
+      event.preventDefault();
+      event.stopPropagation();
+      closeSettingsHelp();
+    }
+  }, true);
+  window.addEventListener('resize', closeSettingsHelp);
+  $('.settings-content')?.addEventListener('scroll', closeSettingsHelp, { passive: true });
   $('#gallery-settings').addEventListener('click', () => openSettings());
   $('#home-sync').addEventListener('click', () => openSettings('sync', { detail: true }));
-  $('#settings-close').addEventListener('click', () => { $('#settings-dialog').hidden = true; });
+  $('#settings-close').addEventListener('click', () => { closeSettingsHelp(); $('#settings-dialog').hidden = true; });
   $('#settings-back').addEventListener('click', () => {
+    closeSettingsHelp();
     if (themeDraft) {
       void cancelThemeEditor({ navigate: true, notify: true });
       return;
@@ -3838,10 +3900,14 @@ function wire() {
   // Any close path (close button, Escape, import picker, category) must drop the
   // unsaved editor preview back to the saved theme.
   new MutationObserver(() => {
+    if ($('#settings-dialog').hidden) closeSettingsHelp();
     if ($('#settings-dialog').hidden && themeDraft) void cancelThemeEditor({ navigate: false, notify: true });
   }).observe($('#settings-dialog'), { attributes: true, attributeFilter: ['hidden'] });
   document.querySelectorAll('[data-settings-cat]').forEach((b) => {
-    b.addEventListener('click', () => selectSettingsCategory(b.dataset.settingsCat, true));
+    b.addEventListener('click', () => {
+      closeSettingsHelp();
+      selectSettingsCategory(b.dataset.settingsCat, true);
+    });
   });
   const importDialog = $('#import-dialog');
   const closeImportChooser = () => { importDialog.hidden = true; };

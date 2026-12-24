@@ -977,7 +977,11 @@
       </nav>
       <div class="settings-content">
         <section class="settings-panel on" data-settings-panel="appearance">
-          <p class="settings-section">主题</p>
+          <div class="settings-section-row">
+            <p class="settings-section">主题</p>
+            <button class="settings-help-btn" type="button" aria-expanded="false" aria-controls="settings-help-popover" data-help-source="settings-help-text-1" aria-label="主题 说明"><span class="settings-help-mark" aria-hidden="true">?</span>说明</button>
+          </div>
+          <div class="settings-help-source" id="settings-help-text-1" hidden>跟随系统、深色、浅色始终保留且不可删除；高对比、自定义与主题仓库导入的主题可删除，删除当前主题会回退到深色。删除高对比后，跟随系统遇到系统高对比偏好时会回退到浅色/深色。</div>
           <div class="settings-theme" role="radiogroup" aria-label="主题">
             <button type="button" role="radio" data-theme-choice="system" aria-checked="false">
               <span class="theme-preview system" aria-hidden="true" style="background:linear-gradient(90deg,#17171A 50%,#E5E5EA 50%)"></span>
@@ -995,7 +999,11 @@
               <svg class="theme-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
             </button>
           </div>
-          <p class="settings-section">更多主题</p>
+          <div class="settings-section-row">
+            <p class="settings-section">更多主题</p>
+            <button class="settings-help-btn" type="button" aria-expanded="false" aria-controls="settings-help-popover" data-help-source="settings-help-text-2" aria-label="更多主题 说明"><span class="settings-help-mark" aria-hidden="true">?</span>说明</button>
+          </div>
+          <div class="settings-help-source" id="settings-help-text-2" hidden>新建会复制当前主题，组件级覆盖随 JSON 保存但不应用；背景图在编辑器的「背景」页设置。</div>
           <div class="settings-group custom-theme-group">
             <div id="custom-theme-list" class="custom-theme-list" role="group" aria-label="更多主题（可删除）"></div>
             <div class="settings-row custom-theme-add">
@@ -1006,14 +1014,20 @@
               </span>
             </div>
           </div>
-          <p class="settings-note">跟随系统、深色、浅色始终保留且不可删除；高对比、自定义与主题仓库导入的主题可删除，删除当前主题会回退到深色。删除高对比后，跟随系统遇到系统高对比偏好时会回退到浅色/深色。新建会复制当前主题，组件级覆盖随 JSON 保存但不应用；背景图在编辑器的「背景」页设置。</p>
-          <p class="settings-section">主题仓库</p>
+          <div class="settings-section-row">
+            <p class="settings-section">主题仓库</p>
+            <button class="settings-help-btn" type="button" aria-expanded="false" aria-controls="settings-help-popover" data-help-source="settings-help-text-3" aria-label="主题仓库 说明"><span class="settings-help-mark" aria-hidden="true">?</span>说明</button>
+          </div>
+          <div class="settings-help-source" id="settings-help-text-3" hidden>打开外观页会自动拉取公开主题仓库 phonedu/Pixweft-themes 的主题列表；只下载主题数据与预览图，不执行远程代码。拉取失败时仍可使用「导入…」手动安装。</div>
           <div class="settings-group repo-theme-group">
             <div id="repo-theme-status" class="repo-theme-status" role="status" aria-live="polite"></div>
             <div id="repo-theme-list" class="repo-theme-list" role="group" aria-label="主题仓库"></div>
           </div>
-          <p class="settings-note">打开外观页会自动拉取公开主题仓库 phonedu/Pixweft-themes 的主题列表；只下载主题数据与预览图，不执行远程代码。拉取失败时仍可使用「导入…」手动安装。</p>
-          <p class="settings-section">界面</p>
+          <div class="settings-section-row">
+            <p class="settings-section">界面</p>
+            <button class="settings-help-btn" type="button" aria-expanded="false" aria-controls="settings-help-popover" data-help-source="settings-help-text-4" aria-label="界面 说明"><span class="settings-help-mark" aria-hidden="true">?</span>说明</button>
+          </div>
+          <div class="settings-help-source" id="settings-help-text-4" hidden>主题只影响界面与画布辅助色，不写工程、不进导出；左手会把工具轨移到右侧、图层面板移到左侧，工具/颜色浮窗随之翻转。</div>
           <div class="settings-group">
             <div class="settings-row inline"><span>界面方向</span>
               <div class="settings-seg" role="group" aria-label="界面方向">
@@ -1022,7 +1036,6 @@
               </div>
             </div>
           </div>
-          <p class="settings-note">主题只影响界面与画布辅助色，不写工程、不进导出；左手会把工具轨移到右侧、图层面板移到左侧，工具/颜色浮窗随之翻转。</p>
         </section>
 
         <section class="settings-panel" data-settings-panel="theme-editor">
@@ -1045,7 +1058,11 @@
             <div id="te-advanced" class="te-sections" hidden></div>
             <div id="te-background" class="te-sections" hidden>
               <div class="te-group">
-                <h3 id="te-bg-title">工作区背景</h3>
+                <div class="settings-section-row te-bg-row">
+            <h3 id="te-bg-title">工作区背景</h3>
+            <button class="settings-help-btn" type="button" aria-expanded="false" aria-controls="settings-help-popover" data-help-source="settings-help-text-5" aria-label="工作区背景 说明"><span class="settings-help-mark" aria-hidden="true">?</span>说明</button>
+          </div>
+          <div class="settings-help-source" id="settings-help-text-5" hidden>图片只存本机，不进工程、导出或文档哈希；主题 JSON 只带引用，换设备会忽略缺失图片。</div>
                 <div class="te-bg-targets" role="group" aria-label="背景应用位置">
                   <button type="button" data-bg-target="workspace" class="on" aria-pressed="true">工作区</button>
                   <button type="button" data-bg-target="home" aria-pressed="false">首页</button>
@@ -1094,7 +1111,6 @@
                   </div>
                 </div>
               </div>
-              <p class="settings-note">图片只存本机，不进工程、导出或文档哈希；主题 JSON 只带引用，换设备会忽略缺失图片。</p>
             </div>
             <p id="te-error" class="te-error" role="alert" hidden></p>
             <div class="te-actions">
@@ -1109,7 +1125,11 @@
         </section>
 
         <section class="settings-panel" data-settings-panel="sync">
-          <p class="settings-section">同步 · Gitee 私有仓库</p>
+          <div class="settings-section-row">
+            <p class="settings-section">同步 · Gitee 私有仓库</p>
+            <button class="settings-help-btn" type="button" aria-expanded="false" aria-controls="settings-help-popover" data-help-source="settings-help-text-6" aria-label="同步 · Gitee 私有仓库 说明"><span class="settings-help-mark" aria-hidden="true">?</span>说明</button>
+          </div>
+          <div class="settings-help-source" id="settings-help-text-6" hidden>填写仓库与访问令牌后点「保存并启用」。凭据只保存在本机；同步只读写仓库的 projects/ 目录。</div>
           <div class="settings-group">
             <label class="settings-row field"><span>仓库</span>
               <input id="sync-repo" placeholder="owner/name" spellcheck="false" autocomplete="off">
@@ -1120,9 +1140,12 @@
           </div>
           <div id="sync-status-card" class="settings-status-card" data-state="off">
             <p id="sync-status" class="settings-status" aria-live="polite">未配置</p>
-            <p class="settings-note">填写仓库与访问令牌后点「保存并启用」。凭据只保存在本机；同步只读写仓库的 projects/ 目录。</p>
           </div>
-          <p class="settings-section">云端工程 · projects/</p>
+          <div class="settings-section-row">
+            <p class="settings-section">云端工程 · projects/</p>
+            <button class="settings-help-btn" type="button" aria-expanded="false" aria-controls="settings-help-popover" data-help-source="settings-help-text-7" aria-label="云端工程 · projects/ 说明"><span class="settings-help-mark" aria-hidden="true">?</span>说明</button>
+          </div>
+          <div class="settings-help-source" id="settings-help-text-7" hidden>列表显示工程 id 与大小；名称在导入后显示。</div>
           <div class="settings-group cloud-group">
             <div class="settings-row">
               <span>远端工程</span>
@@ -1130,7 +1153,6 @@
             </div>
             <div id="cloud-list" class="cloud-list">未配置时不可用</div>
           </div>
-          <p class="settings-note">列表显示工程 id 与大小；名称在导入后显示。</p>
           <div class="settings-actions">
             <button id="sync-clear" type="button">清除</button>
             <button id="sync-now" type="button">立即同步</button>
@@ -1139,16 +1161,24 @@
         </section>
 
         <section class="settings-panel" data-settings-panel="storage">
-          <p class="settings-section">导入与存储</p>
+          <div class="settings-section-row">
+            <p class="settings-section">导入与存储</p>
+            <button class="settings-help-btn" type="button" aria-expanded="false" aria-controls="settings-help-popover" data-help-source="settings-help-text-8" aria-label="导入与存储 说明"><span class="settings-help-mark" aria-hidden="true">?</span>说明</button>
+          </div>
+          <div class="settings-help-source" id="settings-help-text-8" hidden>导入工程与 Aseprite 会新建工程并打开新标签（不覆盖已有记录）；备份 ZIP 逐个导入其中全部工程；PNG 作为新标签打开（单图层），当前标签保持不变。导入只读取来源并复制到本机工程库；导入后删除来源 ZIP/文件/文件夹不影响软件内工程。导出与备份只写入你选择的位置，不删除本机记录。</div>
           <div class="settings-group">
             <div class="settings-row"><span>从文件导入工程 / 备份 ZIP / PNG / Aseprite</span><button id="settings-import" type="button">导入…</button></div>
             <div class="settings-row"><span>全部工程备份</span><button id="settings-backup" type="button">导出 .zip</button></div>
           </div>
-          <p class="settings-note">本地工程与快照只存本机；导入工程与 Aseprite 会新建工程并打开新标签（不覆盖已有记录），备份 ZIP 会逐个导入其中全部工程，导入 PNG 会作为新标签打开（单图层），当前标签保持不变。导入只读取来源并复制到本机工程库，不改动来源文件；导入后删除来源 ZIP/文件不影响软件内工程。</p>
+          <p class="settings-note">工程只存本机；导入只复制到本机工程库，不覆盖已有工程，也不改动或删除来源。</p>
         </section>
 
         <section class="settings-panel" data-settings-panel="editor">
-          <p class="settings-section">画布</p>
+          <div class="settings-section-row">
+            <p class="settings-section">画布</p>
+            <button class="settings-help-btn" type="button" aria-expanded="false" aria-controls="settings-help-popover" data-help-source="settings-help-text-9" aria-label="画布 说明"><span class="settings-help-mark" aria-hidden="true">?</span>说明</button>
+          </div>
+          <div class="settings-help-source" id="settings-help-text-9" hidden>透明底显示棋盘格；切换只影响当前画布和新建工程。</div>
           <div class="settings-group">
             <div class="settings-row"><span>像素网格</span>
               <label class="settings-switch"><input id="settings-grid" type="checkbox"> 默认显示（≥400%）</label>
@@ -1160,15 +1190,17 @@
               </span>
             </div>
           </div>
-          <p class="settings-note">透明底显示棋盘格；切换只影响当前画布和新建工程。</p>
 
-          <p class="settings-section">时间轴</p>
+          <div class="settings-section-row">
+            <p class="settings-section">时间轴</p>
+            <button class="settings-help-btn" type="button" aria-expanded="false" aria-controls="settings-help-popover" data-help-source="settings-help-text-10" aria-label="时间轴 说明"><span class="settings-help-mark" aria-hidden="true">?</span>说明</button>
+          </div>
+          <div class="settings-help-source" id="settings-help-text-10" hidden>这些是显示偏好，只存本机，不写进 .pxproj，也不影响导出。工具轨常驻项在编辑器「更多工具」右上角齿轮里编辑；颜色面板从工具轨底部图钉打开。</div>
           <div class="settings-group">
             <div class="settings-row"><span>时间轴</span>
               <label class="settings-switch"><input id="settings-timeline" type="checkbox"> 打开工程时显示</label>
             </div>
           </div>
-          <p class="settings-note">这些是显示偏好，只存本机，不写进 .pxproj，也不影响导出。工具轨常驻项在编辑器「更多工具」右上角齿轮里编辑；颜色面板从工具轨底部图钉打开。</p>
         </section>
 
         <section class="settings-panel" data-settings-panel="author">
@@ -1190,13 +1222,21 @@
               <input id="author-copyright" maxlength="200" placeholder="© 2026 Name">
             </label>
           </div>
-          <p class="settings-section">签名图</p>
+          <div class="settings-section-row">
+            <p class="settings-section">签名图</p>
+            <button class="settings-help-btn" type="button" aria-expanded="false" aria-controls="settings-help-popover" data-help-source="settings-help-text-11" aria-label="签名图 说明"><span class="settings-help-mark" aria-hidden="true">?</span>说明</button>
+          </div>
+          <div class="settings-help-source" id="settings-help-text-11" hidden>签名图优先于文字署名；没有签名图时用显示名生成文字水印。署名只进导出，不写进工程像素。</div>
           <div class="settings-group">
             <div class="settings-row"><span>PNG / WebP / JPEG，≤64 KiB</span><button id="author-signature-choose" type="button">选择图片…</button></div>
             <div id="author-signature-preview" class="author-signature-preview" hidden><img alt="签名图预览"></div>
             <div class="settings-row"><span>当前签名</span><button id="author-signature-remove" type="button">移除</button></div>
           </div>
-          <p class="settings-section">追踪台账</p>
+          <div class="settings-section-row">
+            <p class="settings-section">追踪台账</p>
+            <button class="settings-help-btn" type="button" aria-expanded="false" aria-controls="settings-help-popover" data-help-source="settings-help-text-12" aria-label="追踪台账 说明"><span class="settings-help-mark" aria-hidden="true">?</span>说明</button>
+          </div>
+          <div class="settings-help-source" id="settings-help-text-12" hidden>台账只存本机，用于“导出 ID → 接收方/文件”对账；不写进图片像素，也不随工程同步。</div>
           <div class="settings-group">
             <div class="settings-row"><span>本机记录</span><span id="author-trace-count" class="settings-value">0 条</span></div>
             <div class="settings-row"><span>导出 / 清理</span>
@@ -1206,8 +1246,6 @@
               </span>
             </div>
           </div>
-          <p class="settings-note">台账只存本机，用于“导出 ID → 接收方/文件”对账；不写进图片像素，也不随工程同步。</p>
-          <p class="settings-note">签名图优先于文字署名；没有签名图时用显示名生成文字水印。署名只进导出，不写进工程像素。</p>
           <div class="settings-actions">
             <button id="author-save" class="primary" type="button">保存作者档案</button>
           </div>
@@ -1215,13 +1253,16 @@
         </section>
 
         <section class="settings-panel" data-settings-panel="about">
-          <p class="settings-section">关于</p>
+          <div class="settings-section-row">
+            <p class="settings-section">关于</p>
+            <button class="settings-help-btn" type="button" aria-expanded="false" aria-controls="settings-help-popover" data-help-source="settings-help-text-13" aria-label="关于 说明"><span class="settings-help-mark" aria-hidden="true">?</span>说明</button>
+          </div>
+          <div class="settings-help-source" id="settings-help-text-13" hidden>LICENSE 与 NOTICE 随源码分发；源码见 github.com/phonedu/Pixweft。贡献采用 DCO，不要求 CLA。数据只存本机；同步凭据只存 localStorage。</div>
           <div class="settings-group">
             <div class="settings-row"><span>版本</span><span id="settings-build" class="settings-value">—</span></div>
             <div class="settings-row"><span>版权</span><span class="settings-value">Copyright © 2026 phonedu</span></div>
             <div class="settings-row"><span>许可</span><span class="settings-value">Mozilla Public License 2.0</span></div>
           </div>
-          <p class="settings-note">LICENSE 与 NOTICE 随源码分发；源码见 github.com/phonedu/Pixweft。贡献采用 DCO，不要求 CLA。<br>数据只存本机；同步凭据只存 localStorage。</p>
         </section>
       </div>
     </div>
@@ -1266,6 +1307,10 @@
       <button id="tag-save" type="button" class="primary">保存</button>
     </div>
   </div>
+</div>
+
+<div id="settings-help-popover" class="settings-help-popover" role="dialog" aria-modal="false" aria-label="设置说明" hidden>
+  <p id="settings-help-popover-text"></p>
 </div>
 
 <div id="toast" role="status" aria-live="polite" hidden></div>
