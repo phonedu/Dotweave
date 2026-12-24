@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>404 · Pixweft</title>
-<link rel="icon" href="assets/media/bird.png" type="image/png">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="assets/icon-192.png" type="image/png" sizes="192x192">
 <link rel="stylesheet" href="assets/styles.css">
 <style>
   .nf-wrap { min-height: 100vh; display: grid; place-items: center; padding: 48px 24px; }
@@ -16,7 +17,7 @@
     color: var(--ink-3);
     text-transform: uppercase;
   }
-  .nf-sprite { margin: 0 auto 26px; }
+  .nf-sprite { margin: 0 auto 26px; display: block; width: 64px; height: 64px; border-radius: 14px; box-shadow: var(--shadow); }
   .nf-box h1 { font-size: clamp(24px, 4vw, 32px); }
   .nf-box p { margin-top: 12px; color: var(--ink-2); font-size: 15px; }
   .nf-actions { display: flex; gap: 12px; justify-content: center; margin-top: 28px; flex-wrap: wrap; }
@@ -25,7 +26,7 @@
 <body>
   <div class="nf-wrap">
     <div class="nf-box">
-      <span class="sprite nf-sprite" aria-hidden="true"></span>
+      <img class="nf-sprite" src="assets/icon-512.png" width="64" height="64" alt="">
       <p class="nf-code">404</p>
       <h1>这一格是空的</h1>
       <p>页面不存在。链接可能写错了，或者页面已经挪走。</p>

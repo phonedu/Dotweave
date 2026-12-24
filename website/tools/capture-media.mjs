@@ -30,59 +30,103 @@ const MIME = {
 };
 
 const PALETTE = {
-  outline: [11, 26, 51, 255],
-  body: [169, 207, 255, 255],
-  bodyHi: [122, 180, 255, 255],
-  white: [255, 255, 255, 255],
-  pupil: [0, 38, 79, 255],
-  beak: [255, 214, 10, 255],
-  beakDark: [255, 159, 10, 255],
-  cheek: [255, 122, 112, 255],
+  A: [255, 204, 77, 255],
+  B: [255, 255, 255, 255],
+  C: [155, 212, 255, 255],
+  D: [86, 168, 255, 255],
+  E: [27, 27, 38, 255],
+  F: [67, 214, 190, 255],
+  G: [47, 111, 224, 255],
+  H: [255, 122, 162, 255],
+  I: [255, 138, 61, 255],
 };
 
-// One 16x16 bird frame. eye: open | half | shut. bob: vertical offset in pixels.
-function birdFrame(eye, bob) {
-  const px = [];
-  const put = (x, y, c) => px.push([x, y, c]);
-  const cx = 7.5;
-  const cy = 7.5 + bob;
-  for (let y = 0; y < 16; y += 1) {
-    for (let x = 0; x < 16; x += 1) {
-      const dx = x + 0.5 - cx;
-      const dy = y + 0.5 - cy;
-      const r = Math.sqrt(dx * dx + dy * dy);
-      if (r <= 6.9 && r > 5.9) put(x, y, "outline");
-      else if (r <= 5.9) put(x, y, dx + dy < -1.2 ? "bodyHi" : "body");
+// Exact 32x32 "Starling" sample sprite from the real editor screenshot.
+const STAR_BIRD = [
+  "................................",
+  "................................",
+  "................................",
+  "................................",
+  ".....A....................B.....",
+  ".....A...................BBB....",
+  "...AAAAA..................B.....",
+  ".....A..........................",
+  ".....A..........................",
+  ".................C..............",
+  "...............DD...............",
+  "...........EEEEDDEEEE...........",
+  "..........EEDDDDDDDDEE..F.......",
+  "........EEDDDDDDDDDDDDEEFF......",
+  "........EDDDDDDDDDDDDDDEF.......",
+  ".......EDDDEBBDDDDBBEDDDE.......",
+  "......EEDGGBEEDDDDBEEGDDEE......",
+  "....C.EDGGGBEEDDDDBEEGGDDE......",
+  "...CCCEDGGCBBBCCCCBBBGGGDE......",
+  "....C.EDGGGGGGCAACGGGGGGDE......",
+  "......EDGGHGGGCAACGGGHGGDE......",
+  "......EEGGGGGGCCICGGGGGGEE......",
+  ".......EGGGGGGCCCCCGGGGDE.......",
+  "........EGGGGCCCCCCCGGDE...H....",
+  "........EECCCCCCCCCCDDEE..HHH...",
+  "..........EECCCCCCDDEE.....H....",
+  "........B..EEEEEEEEEE...........",
+  ".......BBB......................",
+  "........B...II....II............",
+  "............II....II............",
+  "................................",
+  "................................",
+];
+
+// Body and feet bob; star sparkles stay fixed, matching the exported assets.
+const birdCells = new Set();
+const seenCells = new Set();
+const components = [];
+for (let r = 0; r < 32; r += 1) {
+  for (let c = 0; c < 32; c += 1) {
+    if (STAR_BIRD[r][c] === "." || seenCells.has(`${r},${c}`)) continue;
+    const queue = [[r, c]];
+    seenCells.add(`${r},${c}`);
+    const cells = [];
+    while (queue.length) {
+      const [y, x] = queue.pop();
+      cells.push([y, x]);
+      for (let dy = -1; dy <= 1; dy += 1) {
+        for (let dx = -1; dx <= 1; dx += 1) {
+          const ny = y + dy;
+          const nx = x + dx;
+          const key = `${ny},${nx}`;
+          if (ny >= 0 && ny < 32 && nx >= 0 && nx < 32 && !seenCells.has(key) && STAR_BIRD[ny][nx] !== ".") {
+            seenCells.add(key);
+            queue.push([ny, nx]);
+          }
+        }
+      }
     }
+    components.push(cells);
   }
-  if (eye === "open") {
-    for (const [ex] of [[5], [9]]) {
-      put(ex, 5, "white"); put(ex + 1, 5, "white");
-      put(ex, 6, "white"); put(ex + 1, 6, "white");
-    }
-    put(6, 6, "pupil");
-    put(9, 6, "pupil");
-  } else if (eye === "half") {
-    put(5, 6, "white"); put(6, 6, "white");
-    put(9, 6, "white"); put(10, 6, "white");
-  } else {
-    put(5, 6, "pupil"); put(6, 6, "pupil");
-    put(9, 6, "pupil"); put(10, 6, "pupil");
+}
+components.sort((a, b) => b.length - a.length);
+for (const cell of components[0]) birdCells.add(cell.join(","));
+for (const comp of components.slice(1)) {
+  if (comp.every(([y, x]) => STAR_BIRD[y][x] === "I")) {
+    for (const cell of comp) birdCells.add(cell.join(","));
   }
-  put(7, 8, "beak"); put(8, 8, "beak");
-  put(7, 9, "beakDark"); put(8, 9, "beakDark");
-  put(4, 8, "cheek"); put(11, 8, "cheek");
-  return px;
 }
 
-const FRAMES = [
-  birdFrame("open", 0),
-  birdFrame("open", 1),
-  birdFrame("open", 0),
-  birdFrame("half", 0),
-  birdFrame("shut", 0),
-  birdFrame("open", -1),
-];
+function starBirdFrame(dy) {
+  const pixels = [];
+  for (let r = 0; r < 32; r += 1) {
+    for (let c = 0; c < 32; c += 1) {
+      const color = STAR_BIRD[r][c];
+      if (color === ".") continue;
+      const y = r + (birdCells.has(`${r},${c}`) ? dy : 0);
+      if (y >= 0 && y < 32) pixels.push([c, y, color]);
+    }
+  }
+  return pixels;
+}
+
+const FRAMES = [0, 0, -1, -1, 0, 0].map(starBirdFrame);
 
 function groupByColor(pixels) {
   const map = new Map();
@@ -90,8 +134,7 @@ function groupByColor(pixels) {
     if (!map.has(c)) map.set(c, []);
     map.get(c).push([x, y]);
   }
-  const order = ["outline", "body", "bodyHi", "white", "pupil", "beak", "beakDark", "cheek"];
-  return order.filter((c) => map.has(c)).map((c) => [c, map.get(c)]);
+  return Object.keys(PALETTE).filter((c) => map.has(c)).map((c) => [c, map.get(c)]);
 }
 
 function serve() {
@@ -152,7 +195,7 @@ async function main() {
   await page.waitForSelector("#frame-add", { state: "visible", timeout: 10000 });
   await wait(800);
 
-  const OFFSET = [8, 8];
+  const OFFSET = [0, 0];
   const groups = FRAMES.map((px) => groupByColor(px));
 
   // Paint frame 0 pixel by pixel so the recording shows the bird appearing.
@@ -269,7 +312,7 @@ async function main() {
     "-vf", "fps=24,scale=960:-2:flags=lanczos", "-c:v", "libx264", "-pix_fmt", "yuv420p",
     "-crf", "25", "-movflags", "+faststart", path.join(MEDIA, "hero.mp4")]);
   execFileSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-ss", "7", "-i", raw,
-    "-frames:v", "1", path.join(MEDIA, "hero-poster.png")]);
+    "-frames:v", "1", path.join(MEDIA, "hero-poster.webp")]);
   console.log("media:", readdirSync(MEDIA));
 }
 

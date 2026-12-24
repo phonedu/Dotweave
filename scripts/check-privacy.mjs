@@ -49,7 +49,7 @@ function checkText(label, text) {
 
 for (const file of tracked) {
   checkText(`path ${file}`, file);
-  if (/\.(png|jpg|jpeg|gif|webp|ico|wasm|zip|pdf)$/i.test(file)) continue;
+  if (/\.(png|jpg|jpeg|gif|webp|ico|wasm|zip|pdf|mp4|webm|apng)$/i.test(file)) continue;
   if (file === "package-lock.json") continue;
   if (!existsSync(path.join(ROOT, file))) continue;
   const body = readFileSync(path.join(ROOT, file), "utf8");

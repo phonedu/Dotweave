@@ -5,6 +5,7 @@ const THEME_KEY = "pixweft-site-theme";
 const CRT_KEY = "pixweft-site-crt";
 const root = document.documentElement;
 const body = document.body;
+root.classList.add("js");
 const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
 
 const store = {
