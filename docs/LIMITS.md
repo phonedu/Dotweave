@@ -5,6 +5,7 @@
 ## 平台与交付
 
 - 交付形态：静态托管 **Web/PWA** + Windows x64 未签名 NSIS 安装包 + Linux x64 deb/AppImage（未签名）+ Android arm64 自签 APK + **macOS 11+ Apple Silicon ad-hoc DMG（未公证，仅 arm64）**；无应用商店包、自动安装更新、文件关联、托盘或多窗口；无 Intel/x86_64 或 universal macOS 包；iOS 仅 PWA。
+- 官网 `https://phonedu.github.io/Pixweft/` 与在线编辑器 `https://phonedu.github.io/Pixweft/app/` 部署在 GitHub Pages 默认域名，暂未绑定自定义域名；在线版随 `main` 构建，可能领先于稳定版安装包。在线工程存在当前浏览器 origin 的 IndexedDB：清除站点数据、使用隐私模式或更换浏览器/域名会丢本机工程，换域名前请先导出 `.pxproj` 备份。
 - Windows SmartScreen 可能警告、Windows 11 Smart App Control 可能拦截未签名安装包；Linux 需 `libwebkit2gtk-4.1-0`/GTK3，AppImage 需 `chmod +x`。
 - macOS 包为 ad-hoc 签名、未做 Apple Developer ID 与公证，首次启动可能被 Gatekeeper 拦截（macOS 15+「系统设置 → 隐私与安全性 → 仍要打开」、旧版右键打开，必要时 `xattr -dr com.apple.quarantine /Applications/Pixweft.app`，每用户通常一次）；不提供 Intel/universal 包与自动更新。
 - macOS DMG 由 GitHub Actions `macos-15`（arm64）构建并校验 arm64/ad-hoc 签名；尚未在实体 Apple Silicon 上人工验收首次启动、Gatekeeper 放行与绘制性能。
