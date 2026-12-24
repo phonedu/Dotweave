@@ -25,6 +25,23 @@ function backupZip(manifest, entries) {
   ]);
 }
 
+function locateZip(zip) {
+  const view = new DataView(zip.buffer, zip.byteOffset, zip.byteLength);
+  for (let at = zip.byteLength - 22; at >= 0; at -= 1) {
+    if (view.getUint32(at, true) === 0x06054b50) {
+      return { view, eocd: at, cd: view.getUint32(at + 16, true) };
+    }
+  }
+  throw new Error('EOCD not found');
+}
+
+function patchZip(zip, patch) {
+  const out = zip.slice();
+  const { view, eocd, cd } = locateZip(out);
+  patch(view, { eocd, cd });
+  return out;
+}
+
 test('stored ZIP reader round-trips names/bytes and rejects unsafe archives', () => {
   const zip = storeZip([
     { name: 'backup.json', data: enc('{"ok":true}') },
@@ -49,6 +66,44 @@ test('stored ZIP reader round-trips names/bytes and rejects unsafe archives', ()
   assert.throws(() => readStoredZip(enc('not a zip')), /ZIP/);
   assert.throws(() => readStoredZip(zip, { maxEntries: 1 }), /条目数量/);
   assert.throws(() => readStoredZip(zip, { maxEntryBytes: 3 }), /条目超过大小/);
+});
+
+test('stored ZIP reader rejects compressed, encrypted, split and ZIP64 archives', () => {
+  const zip = storeZip([
+    { name: 'backup.json', data: enc('{"version":1,"projects":[]}') },
+    { name: 'a.pxproj', data: enc('project-a') },
+  ]);
+  assert.throws(
+    () => readStoredZip(patchZip(zip, (view, { cd }) => view.setUint16(cd + 10, 8, true))),
+    /仅支持未压缩存储/
+  );
+  assert.throws(
+    () => readStoredZip(patchZip(zip, (view, { cd }) => {
+      view.setUint16(cd + 8, view.getUint16(cd + 8, true) | 1, true);
+    })),
+    /加密 ZIP 条目/
+  );
+  assert.throws(
+    () => readStoredZip(patchZip(zip, (view, { eocd }) => view.setUint16(eocd + 4, 1, true))),
+    /分卷 ZIP/
+  );
+  assert.throws(
+    () => readStoredZip(patchZip(zip, (view, { eocd }) => {
+      view.setUint16(eocd + 8, 0xffff, true);
+      view.setUint16(eocd + 10, 0xffff, true);
+    })),
+    /ZIP64/
+  );
+  assert.throws(
+    () => readStoredZip(patchZip(zip, (view, { cd }) => view.setUint32(cd + 16, 0xdeadbeef, true))),
+    /校验失败/
+  );
+  assert.throws(
+    () => readStoredZip(patchZip(zip, (view, { eocd }) => {
+      view.setUint16(eocd + 20, 100, true);
+    })),
+    /注释越界/
+  );
 });
 
 test('backup archive parser accepts legacy and new project manifests', () => {
@@ -107,7 +162,53 @@ test('backup archive parser rejects malformed manifests and unsafe members', () 
     { name: 'extra.txt', data: enc('extra') },
   ]);
   assert.throws(() => parseBackupArchive(withExtra), /未列出的文件/);
+  const caseVariant = storeZip([
+    { name: 'backup.json', data: enc(JSON.stringify({ version: 1, projects: [{ file: 'A.pxproj', name: 'A' }] })) },
+    { name: 'A.pxproj', data: bytes },
+    { name: 'a.pxproj', data: bytes },
+  ]);
+  assert.throws(() => parseBackupArchive(caseVariant), /未列出的文件/);
   const badJson = storeZip([{ name: 'backup.json', data: enc('{broken') }]);
   assert.throws(() => parseBackupArchive(badJson), /不是有效的 JSON/);
   assert.throws(() => parseBackupArchive(enc('not a zip')), /ZIP 无法读取/);
+});
+
+test('backup archive parser enforces manifest size, project count and kind boundaries', () => {
+  const tooMany = Array.from({ length: 513 }, (_, index) => ({
+    file: `p${index}.pxproj`,
+    name: `P${index}`,
+  }));
+  assert.throws(
+    () => parseBackupArchive(storeZip([{
+      name: 'backup.json',
+      data: enc(JSON.stringify({ version: 1, projects: tooMany })),
+    }])),
+    /工程数量超过上限/
+  );
+  const bigManifest = `{"version":1,"projects":[],"pad":"${'x'.repeat(1024 * 1024)}"}`;
+  assert.throws(
+    () => parseBackupArchive(storeZip([{ name: 'backup.json', data: enc(bigManifest) }])),
+    /backup\.json 超过大小上限/
+  );
+  assert.throws(
+    () => parseBackupArchive(backupZip({ version: 1, kind: 'other', projects: [] }, [])),
+    /不支持的备份类型/
+  );
+  assert.throws(
+    () => parseBackupArchive(backupZip({
+      version: 1,
+      projects: [{ file: 'dir/A.pxproj', name: 'A' }],
+    }, [['dir/A.pxproj', projectZip('A')]])),
+    /文件名无效/
+  );
+  assert.throws(
+    () => parseBackupArchive(backupZip({ version: 1, projects: [{ file: 'A.zip', name: 'A' }] }, [])),
+    /文件名无效/
+  );
+  assert.throws(
+    () => parseBackupArchive(storeZip([{ name: 'backup.json', data: enc('[]') }])),
+    /格式无效/
+  );
+  const empty = parseBackupArchive(backupZip({ version: 1, projects: [] }, []));
+  assert.deepEqual(empty.projects, []);
 });

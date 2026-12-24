@@ -31,6 +31,23 @@ if (body.includes("{{PRODUCT}}")) {
   console.error("release-notes: unresolved {{PRODUCT}} placeholder");
   process.exit(1);
 }
+const changesMatch = /^## 变更\s*$/m.exec(body);
+const top = changesMatch ? body.slice(0, changesMatch.index) : "";
+function versionAtLeast(current, minimum) {
+  const parse = (value) => String(value).split("-")[0].split(".").map((n) => Number(n) || 0);
+  const a = parse(current);
+  const b = parse(minimum);
+  for (let i = 0; i < Math.max(a.length, b.length); i += 1) {
+    if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) > (b[i] || 0);
+  }
+  return true;
+}
+// v0.1.11 introduced the app-id migration; every newer release must repeat
+// the backup/export/import warning at the very top of the notes.
+if (versionAtLeast(version, "0.1.11") && (!/备份/.test(top) || !/\.pxproj/.test(top) || !/导入/.test(top))) {
+  console.error("release-notes: notes must open with a prominent backup/.pxproj/import warning before ## 变更");
+  process.exit(1);
+}
 const requiredHints = [
   ["SmartScreen", "Windows SmartScreen guidance"],
   ["Smart App Control", "Windows 11 SAC guidance"],

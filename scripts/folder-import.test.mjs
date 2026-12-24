@@ -96,3 +96,43 @@ test('native folder frame decodes items and rejects malformed input', () => {
   assert.throws(() => decodeFolderFrame(trailing), /多余/);
   assert.throws(() => decodeFolderFrame(new Uint8Array([0xff, 0xff, 0xff, 0x7f])), /超过上限/);
 });
+
+test('folder items skip non-projects and reject invalid bytes and limits', () => {
+  const normalized = normalizeFolderItems([
+    { path: 'dir/one.pxproj', bytes: enc('one') },
+    { path: 'dir/notes.txt', bytes: enc('ignored') },
+    { path: 'dir/._skip.pxproj', bytes: enc('meta') },
+    { path: '__MACOSX/dir/two.pxproj', bytes: enc('meta') },
+  ]);
+  assert.deepEqual(normalized.map((item) => [item.path, item.name]), [['dir/one.pxproj', 'one']]);
+  assert.throws(
+    () => normalizeFolderItems([{ path: 'a.pxproj', bytes: 'not-bytes' }]),
+    /工程数据无效/
+  );
+  assert.throws(
+    () => normalizeFolderItems([
+      ...Array.from({ length: MAX_FOLDER_FILES + 1 }, (_, index) => ({
+        path: `${index}.pxproj`,
+        bytes: new Uint8Array(0),
+      })),
+    ]),
+    /工程数量超过上限/
+  );
+  const huge = new Uint8Array(0);
+  Object.defineProperty(huge, 'byteLength', { value: 288 * 1024 * 1024 + 1 });
+  assert.throws(
+    () => normalizeFolderItems([{ path: 'big.pxproj', bytes: huge }]),
+    /工程文件过大/
+  );
+  const halfA = new Uint8Array(0);
+  Object.defineProperty(halfA, 'byteLength', { value: 260 * 1024 * 1024 });
+  const halfB = new Uint8Array(0);
+  Object.defineProperty(halfB, 'byteLength', { value: 260 * 1024 * 1024 });
+  assert.throws(
+    () => normalizeFolderItems([
+      { path: 'a.pxproj', bytes: halfA },
+      { path: 'b.pxproj', bytes: halfB },
+    ]),
+    /总量超过上限/
+  );
+});

@@ -74,6 +74,68 @@ export async function run(ctx) {
         { timeout: 10000 }
       );
     });
+    await runStep("failed local save stays dirty, shows an error and retries", async () => {
+      const fresh = await browser.newContext({ acceptDownloads: true, serviceWorkers: "block" });
+      try {
+        const failing = await fresh.newPage();
+        failing.on("pageerror", (error) => pageErrors.push(`save failure: ${String(error)}`));
+        await failing.goto(`${base}/?debug=1`);
+        await waitSession(failing);
+        await failing.evaluate(() => {
+          window.__failProjectSaves = true;
+          if (!IDBDatabase.prototype.__originalTransaction) {
+            const original = IDBDatabase.prototype.transaction;
+            IDBDatabase.prototype.__originalTransaction = original;
+            IDBDatabase.prototype.transaction = function (names, mode, options) {
+              const list = Array.isArray(names) ? names : [names];
+              if (window.__failProjectSaves && list.includes("projects") && mode === "readwrite") {
+                throw new DOMException("模拟磁盘写入失败", "QuotaExceededError");
+              }
+              return original.call(this, names, mode, options);
+            };
+          }
+        });
+        const before = await failing.evaluate(() => window.__pt.session().content_hash());
+        const box = await failing.locator("#view").boundingBox();
+        await failing.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+        await failing.mouse.down();
+        await failing.mouse.move(box.x + box.width / 2 + 12, box.y + box.height / 2 + 10, { steps: 3 });
+        await failing.mouse.up();
+        await failing.locator("#btn-save").click();
+        await failing.waitForFunction(
+          () =>
+            document.querySelector("#status-save").classList.contains("error") &&
+            /保存失败/.test(document.querySelector("#status-save").textContent) &&
+            /模拟磁盘写入失败/.test(document.querySelector("#toast").textContent),
+          undefined,
+          { timeout: 10000 }
+        );
+        assert(await failing.evaluate(() => window.__pt.ui.dirty === true), "failed save cleared dirty");
+        assert(
+          (await readEditorDb(failing)).projects.length === 0,
+          "failed save still wrote a project record"
+        );
+        assert(
+          (await failing.evaluate(() => window.__pt.session().content_hash())) !== before,
+          "failed save lost the edit"
+        );
+        await failing.evaluate(() => { window.__failProjectSaves = false; });
+        await failing.locator("#btn-save").click();
+        await failing.waitForFunction(
+          () =>
+            /已保存/.test(document.querySelector("#status-save").textContent) &&
+            window.__pt.ui.dirty === false,
+          undefined,
+          { timeout: 10000 }
+        );
+        assert(
+          (await readEditorDb(failing)).projects.length === 1,
+          "retry did not persist the project"
+        );
+      } finally {
+        await fresh.close();
+      }
+    });
     await runStep("rename during an in-flight save stays dirty and persists", async () => {
       const savedRevision = await page.evaluate(() => window.__pt.session().revision());
       await page.evaluate(() => window.__pt.holdNextSave(1000));
@@ -320,6 +382,24 @@ export async function run(ctx) {
       assert(entries.every((entry) => entry.method === 0), "backup should use stored ZIP entries");
       const manifest = JSON.parse(manifestEntry.data.toString("utf8"));
       assert(manifest.projects.length > 0, "backup manifest has no projects");
+      assert(
+        entries.every((entry) => entry.name === "backup.json" || entry.name.endsWith(".pxproj")),
+        "backup must only contain backup.json and .pxproj entries"
+      );
+      assert(
+        manifest.format === "pixweft-backup" && manifest.kind === "projects" && manifest.version === 1,
+        "backup manifest identity mismatch"
+      );
+      assert(
+        Object.keys(manifest).sort().join(",") === "exportedAt,format,kind,projects,version",
+        "backup manifest must not carry credentials or unrelated settings"
+      );
+      for (const project of manifest.projects) {
+        assert(
+          Object.keys(project).sort().join(",") === "file,id,name,updatedAt",
+          "backup project entry carries unexpected fields"
+        );
+      }
       const projectEntries = entries.filter((entry) => entry.name.endsWith(".pxproj"));
       assert(projectEntries.length === manifest.projects.length, "backup project count mismatch");
       assert(

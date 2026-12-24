@@ -91,6 +91,7 @@ export function parseBackupArchive(bytes) {
   }
 
   const listed = new Set();
+  const listedExact = new Set();
   const projects = [];
   for (const [index, item] of manifest.projects.entries()) {
     if (!item || typeof item !== 'object' || Array.isArray(item)) {
@@ -103,6 +104,7 @@ export function parseBackupArchive(bytes) {
     const key = file.toLowerCase();
     if (listed.has(key)) throw new Error(`工程文件名重复：${file}`);
     listed.add(key);
+    listedExact.add(file);
     const data = byName.get(file);
     if (!data) throw new Error(`备份缺少工程文件：${file}`);
     const rawName = typeof item.name === 'string' ? item.name.trim() : '';
@@ -111,7 +113,7 @@ export function parseBackupArchive(bytes) {
   }
   for (const entry of entries) {
     if (entry.name === 'backup.json') continue;
-    if (!listed.has(entry.name.toLowerCase())) {
+    if (!listedExact.has(entry.name)) {
       throw new Error(`备份包含未列出的文件：${entry.name}`);
     }
   }

@@ -54,6 +54,21 @@ fn dialog_filter(kind: &str) -> (&'static str, &'static [&'static str]) {
     }
 }
 
+/// Android maps extension filters to MIME types; `.pxproj` and `.aseprite` have
+/// no standard MIME type, so the document picker hides those files. Generic
+/// project/import pickers therefore stay unfiltered on Android; desktop always
+/// applies the extension filter.
+fn dialog_filter_for_platform(
+    kind: &str,
+    android: bool,
+) -> Option<(&'static str, &'static [&'static str])> {
+    if android && matches!(kind, "import" | "project") {
+        None
+    } else {
+        Some(dialog_filter(kind))
+    }
+}
+
 fn sanitize_file_name(raw: &str) -> String {
     let base = raw.rsplit(['/', '\\']).next().unwrap_or(raw);
     let cleaned: String = base
@@ -310,18 +325,12 @@ fn read_local_file(path: &Path) -> Result<(String, Vec<u8>), String> {
 /// raw IPC response. An empty response means the user cancelled.
 #[tauri::command]
 async fn desktop_open_file(window: WebviewWindow, kind: String) -> Result<Response, String> {
-    let (label, extensions) = dialog_filter(&kind);
     let dialog = window.dialog().file();
     #[cfg(desktop)]
-    let dialog = dialog.set_parent(&window).add_filter(label, extensions);
-    // Android maps extensions to MIME types; `.pxproj` and `.aseprite` have no
-    // standard MIME type, so the document picker would hide those files.
-    // Leave generic project/import pickers unfiltered there so every file is selectable.
-    #[cfg(target_os = "android")]
-    let dialog = if kind == "import" || kind == "project" {
-        dialog
-    } else {
-        dialog.add_filter(label, extensions)
+    let dialog = dialog.set_parent(&window);
+    let dialog = match dialog_filter_for_platform(&kind, cfg!(target_os = "android")) {
+        Some((label, extensions)) => dialog.add_filter(label, extensions),
+        None => dialog,
     };
     let picked = dialog.set_title("打开").blocking_pick_file();
     let Some(file) = picked else {
@@ -519,6 +528,24 @@ mod tests {
         }
         let (_, project) = dialog_filter("project");
         assert_eq!(project, &["pxproj", "zip"]);
+    }
+
+    #[test]
+    fn generic_pickers_skip_extension_filters_on_android_only() {
+        assert!(dialog_filter_for_platform("import", true).is_none());
+        assert!(dialog_filter_for_platform("project", true).is_none());
+        assert_eq!(
+            dialog_filter_for_platform("png", true),
+            Some(dialog_filter("png"))
+        );
+        assert_eq!(
+            dialog_filter_for_platform("import", false),
+            Some(dialog_filter("import"))
+        );
+        assert_eq!(
+            dialog_filter_for_platform("project", false),
+            Some(dialog_filter("project"))
+        );
     }
 
     #[test]

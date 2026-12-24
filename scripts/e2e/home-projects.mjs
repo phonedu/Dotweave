@@ -9,6 +9,51 @@ const {
 ROOT, WEB, DB_VERSION, MIME, serve, assert, passed, runStep, waitSession, PNG_CRC_TABLE, pngCrc32, makeTestPng, ASEPRITE_FIXTURES, asepriteFixture, openMore, openSettingsImport, newCanvas, drawStroke, saveNow, waitToast, frameIds, layerInfo, assertGroupBlock, frameDurations, setNumberField, samplePixel, pointForPixel, pngPixel, dragPixels, openPlaybackSettings, openTool, selectToolMode, clickCanvasPixel, rgbaAt, exportedPngBytes, setForegroundHex, readEditorDb, CRC_TABLE, crc32, buildZip, pngChunk, rgbaPng, readStoredZip, pngWithDeclaredSize, jpegWithDeclaredSize, webpWithDeclaredSize, hostileProject, importEvil,
 } = harness;
 
+function readProjectRecords(page) {
+  return page.evaluate(() => new Promise((resolve, reject) => {
+    const req = indexedDB.open("pixeltool");
+    req.onsuccess = () => {
+      const db = req.result;
+      const tx = db.transaction(["projects"], "readonly");
+      const all = tx.objectStore("projects").getAll();
+      tx.oncomplete = () => resolve(all.result.map((rec) => ({
+        id: rec.id,
+        name: rec.name,
+        bytes: Array.from(rec.bytes || []),
+      })));
+      tx.onerror = () => reject(tx.error);
+    };
+    req.onerror = () => reject(req.error);
+  }));
+}
+
+function patchZipMethod(zip, method = 8) {
+  const out = Buffer.from(zip);
+  const view = new DataView(out.buffer, out.byteOffset, out.byteLength);
+  let eocd = -1;
+  for (let at = out.length - 22; at >= 0; at -= 1) {
+    if (view.getUint32(at, true) === 0x06054b50) {
+      eocd = at;
+      break;
+    }
+  }
+  assert(eocd >= 0, "test ZIP has no EOCD");
+  const cd = view.getUint32(eocd + 16, true);
+  view.setUint16(cd + 10, method, true);
+  return out;
+}
+
+async function openProjectCard(page, id) {
+  await page.locator(`.project-item[data-id="${id}"] .project-card`).click();
+  await page.waitForFunction(
+    (expected) =>
+      document.querySelector("#projects-dialog").hidden &&
+      window.__pt?.session()?.project_id() === expected,
+    id,
+    { timeout: 10000 }
+  );
+}
+
 export async function run(ctx) {
   const { page, browser, context, base, repoMock, externalRequests, pageErrors } = ctx;
 
@@ -171,6 +216,8 @@ export async function run(ctx) {
         { name: "two.pxproj", data: two },
       ]));
       const before = Buffer.from(backup);
+      const zipPath = path.join(os.tmpdir(), `pixweft-backup-e2e-${process.pid}-${Date.now()}.zip`);
+      writeFileSync(zipPath, backup);
       const fresh = await browser.newContext({ acceptDownloads: true, serviceWorkers: "block" });
       try {
         const imported = await fresh.newPage();
@@ -180,11 +227,7 @@ export async function run(ctx) {
         await imported.evaluate(() => window.__openSettings("storage"));
         await imported.locator("#settings-import").click();
         await imported.locator("#import-choose-file").click();
-        await imported.setInputFiles("#file-input", {
-          name: "pixweft-backup-2026-12-24.zip",
-          mimeType: "application/zip",
-          buffer: backup,
-        });
+        await imported.setInputFiles("#file-input", zipPath);
         await imported.waitForFunction(() => !document.querySelector("#loss-dialog").hidden, undefined, { timeout: 10000 });
         assert((await imported.locator("#loss-title").textContent()) === "备份导入结果",
           "backup import report missing");
@@ -196,11 +239,43 @@ export async function run(ctx) {
         await imported.waitForFunction(() => document.querySelector("#loss-dialog").hidden);
         assert((await imported.locator(".doc-tab.active .name").textContent()) === "备份工程一",
           "first restored project was not opened");
+        const backupTabs = await imported.locator(".doc-tab .name").allTextContents();
+        assert(backupTabs.filter((name) => name.startsWith("备份工程")).length === 1,
+          "backup import should open only the first project");
         await imported.locator("#btn-home").click();
         await imported.waitForSelector("#projects-dialog:not([hidden])");
         assert((await imported.locator(".project-card").count()) >= 2,
           "backup import did not add two local records");
+        const restored = await readProjectRecords(imported);
+        assert(restored.length === 2 && restored.every((rec) => rec.name.startsWith("备份工程")),
+          "backup import records mismatch");
+        assert(readFileSync(zipPath).equals(before), "backup import mutated the source ZIP");
+        rmSync(zipPath, { force: true });
+        assert(!existsSync(zipPath), "source ZIP should be gone for the persistence check");
+        await imported.reload();
+        await waitSession(imported);
+        await imported.locator("#btn-home").click();
+        await imported.waitForSelector("#projects-dialog:not([hidden])");
+        const afterReload = await readProjectRecords(imported);
+        const restoredById = new Map(restored.map((rec) => [rec.id, rec]));
+        assert(
+          afterReload.length === 2 &&
+            afterReload.every((rec) =>
+              restoredById.get(rec.id)?.name === rec.name &&
+              restoredById.get(rec.id)?.bytes.join(",") === rec.bytes.join(",")),
+          "backup projects were lost or changed after deleting the source ZIP"
+        );
+        for (const rec of afterReload) {
+          await openProjectCard(imported, rec.id);
+          assert(
+            (await imported.evaluate(() => window.__pt.session().project_id())) === rec.id,
+            `restored project ${rec.name} did not open after reload`
+          );
+          await imported.locator("#btn-home").click();
+          await imported.waitForSelector("#projects-dialog:not([hidden])");
+        }
       } finally {
+        rmSync(zipPath, { force: true });
         await fresh.close();
       }
       assert(backup.equals(before), "backup import mutated the source ZIP");
@@ -245,10 +320,276 @@ export async function run(ctx) {
         await imported.waitForFunction(() => document.querySelector("#loss-dialog").hidden);
         assert((await imported.locator(".doc-tab.active .name").textContent()) === "folder-one",
           "first folder project was not opened");
+        const folderTabs = await imported.locator(".doc-tab .name").allTextContents();
+        assert(folderTabs.filter((name) => name === "folder-one" || name === "folder-two").length === 1,
+          "folder import should open only the first project");
         await imported.locator("#btn-home").click();
         await imported.waitForSelector("#projects-dialog:not([hidden])");
         assert((await imported.locator(".project-card").count()) >= 2,
           "folder import did not add two local records");
+        const restored = await readProjectRecords(imported);
+        assert(
+          restored.length === 2 &&
+            restored.map((rec) => rec.name).sort().join(",") === "folder-one,folder-two",
+          "folder import records mismatch"
+        );
+        assert(
+          readFileSync(path.join(folder, "folder-one.pxproj")).equals(one) &&
+            readFileSync(path.join(folder, "nested", "folder-two.pxproj")).equals(two) &&
+            readFileSync(path.join(folder, "notes.txt"), "utf8") === "ignore",
+          "folder import modified source files"
+        );
+        rmSync(folder, { recursive: true, force: true });
+        assert(!existsSync(folder), "source folder should be gone for the persistence check");
+        await imported.reload();
+        await waitSession(imported);
+        await imported.locator("#btn-home").click();
+        await imported.waitForSelector("#projects-dialog:not([hidden])");
+        const afterReload = await readProjectRecords(imported);
+        const restoredById = new Map(restored.map((rec) => [rec.id, rec]));
+        assert(
+          afterReload.length === 2 &&
+            afterReload.every((rec) =>
+              restoredById.get(rec.id)?.name === rec.name &&
+              restoredById.get(rec.id)?.bytes.join(",") === rec.bytes.join(",")),
+          "folder projects were lost or changed after deleting the source folder"
+        );
+        for (const rec of afterReload) {
+          await openProjectCard(imported, rec.id);
+          assert(
+            (await imported.evaluate(() => window.__pt.session().project_id())) === rec.id,
+            `folder project ${rec.name} did not open after reload`
+          );
+          await imported.locator("#btn-home").click();
+          await imported.waitForSelector("#projects-dialog:not([hidden])");
+        }
+      } finally {
+        await fresh.close();
+        rmSync(folder, { recursive: true, force: true });
+      }
+    });
+
+    await runStep("single project import survives deleting the source file", async () => {
+      const fixtureDir = path.join(ROOT, "src/crates/pixel-io/tests/fixtures/pxproj");
+      const one = readFileSync(path.join(fixtureDir, "minimal.pxproj"));
+      const sourcePath = path.join(os.tmpdir(), `pixweft-single-e2e-${process.pid}-${Date.now()}.pxproj`);
+      const sourceName = path.basename(sourcePath, ".pxproj");
+      writeFileSync(sourcePath, one);
+      const fresh = await browser.newContext({ acceptDownloads: true, serviceWorkers: "block" });
+      try {
+        const imported = await fresh.newPage();
+        imported.on("pageerror", (error) => pageErrors.push(`single import: ${String(error)}`));
+        await imported.goto(`${base}/?debug=1`);
+        await waitSession(imported);
+        await openSettingsImport(imported);
+        await imported.setInputFiles("#file-input", sourcePath);
+        await imported.waitForFunction(
+          (name) => document.querySelector(".doc-tab.active .name")?.textContent === name,
+          sourceName,
+          { timeout: 10000 }
+        );
+        const restored = await readProjectRecords(imported);
+        const record = restored.find((rec) => rec.name === sourceName);
+        assert(record && record.bytes.length > 0, "single import did not create a local record");
+        assert(readFileSync(sourcePath).equals(one), "single import mutated the source .pxproj");
+        rmSync(sourcePath, { force: true });
+        assert(!existsSync(sourcePath), "source .pxproj should be gone for the persistence check");
+        await imported.reload();
+        await waitSession(imported);
+        await imported.locator("#btn-home").click();
+        await imported.waitForSelector("#projects-dialog:not([hidden])");
+        const afterReload = await readProjectRecords(imported);
+        const restoredAfterReload = afterReload.find((rec) => rec.id === record.id);
+        assert(
+          restoredAfterReload &&
+            restoredAfterReload.name === sourceName &&
+            restoredAfterReload.bytes.join(",") === record.bytes.join(","),
+          "single project was lost or changed after deleting the source file"
+        );
+        await openProjectCard(imported, record.id);
+        assert(
+          (await imported.evaluate(() => window.__pt.session().project_id())) === record.id,
+          "single project did not open after deleting the source file"
+        );
+      } finally {
+        rmSync(sourcePath, { force: true });
+        await fresh.close();
+      }
+    });
+
+    await runStep("corrupt backup and folder entries are reported without clearing the library", async () => {
+      const fixtureDir = path.join(ROOT, "src/crates/pixel-io/tests/fixtures/pxproj");
+      const one = readFileSync(path.join(fixtureDir, "minimal.pxproj"));
+      const encoder = new TextEncoder();
+      const folder = mkdtempSync(path.join(os.tmpdir(), "pixweft-corrupt-e2e-"));
+      const fresh = await browser.newContext({ acceptDownloads: true, serviceWorkers: "block" });
+      try {
+        const imported = await fresh.newPage();
+        imported.on("pageerror", (error) => pageErrors.push(`corrupt import: ${String(error)}`));
+        await imported.goto(`${base}/?debug=1`);
+        await waitSession(imported);
+        await newCanvas(imported, 16, 16, "keep-me");
+        await clickCanvasPixel(imported, 2, 2);
+        await saveNow(imported);
+        const keptBefore = await readProjectRecords(imported);
+        assert(keptBefore.length === 1 && keptBefore[0].name === "keep-me",
+          "pre-existing project missing");
+
+        const badBackupVariants = [
+          ["path traversal", storeZip([
+            {
+              name: "backup.json",
+              data: encoder.encode(JSON.stringify({
+                version: 1,
+                projects: [{ file: "evil.pxproj", name: "evil" }],
+              })),
+            },
+            { name: "evil.pxproj", data: one },
+            { name: "../escape.pxproj", data: one },
+          ]), /ZIP 无法读取/],
+          ["compressed entries", patchZipMethod(storeZip([
+            {
+              name: "backup.json",
+              data: encoder.encode(JSON.stringify({
+                version: 1,
+                projects: [{ file: "A.pxproj", name: "A" }],
+              })),
+            },
+            { name: "A.pxproj", data: one },
+          ])), /仅支持未压缩存储/],
+          ["future version", storeZip([
+            {
+              name: "backup.json",
+              data: encoder.encode(JSON.stringify({ version: 2, projects: [] })),
+            },
+          ]), /不支持的备份版本/],
+          ["full backup", storeZip([
+            {
+              name: "backup.json",
+              data: encoder.encode(JSON.stringify({
+                format: "pixweft-backup",
+                kind: "full",
+                version: 1,
+                projects: [],
+              })),
+            },
+          ]), /全量应用备份/],
+          ["unlisted file", storeZip([
+            {
+              name: "backup.json",
+              data: encoder.encode(JSON.stringify({
+                version: 1,
+                projects: [{ file: "A.pxproj", name: "A" }],
+              })),
+            },
+            { name: "A.pxproj", data: one },
+            { name: "extra.txt", data: encoder.encode("extra") },
+          ]), /未列出的文件/],
+        ];
+        for (const [label, buffer, pattern] of badBackupVariants) {
+          await imported.evaluate(() => {
+            const toast = document.querySelector("#toast");
+            toast.hidden = true;
+            toast.textContent = "";
+          });
+          await openSettingsImport(imported);
+          await imported.setInputFiles("#file-input", {
+            name: "bad-backup.zip",
+            mimeType: "application/zip",
+            buffer: Buffer.from(buffer),
+          });
+          await imported.waitForFunction(
+            (source) => new RegExp(source).test(document.querySelector("#toast").textContent),
+            pattern.source,
+            { timeout: 10000 }
+          );
+          const after = await readProjectRecords(imported);
+          assert(
+            after.length === 1 &&
+              after[0].id === keptBefore[0].id &&
+              after[0].bytes.join(",") === keptBefore[0].bytes.join(","),
+            `${label}: rejected backup changed the library`
+          );
+        }
+
+        const partialBackup = Buffer.from(storeZip([
+          {
+            name: "backup.json",
+            data: encoder.encode(JSON.stringify({
+              format: "pixweft-backup",
+              kind: "projects",
+              version: 1,
+              projects: [
+                { file: "good.pxproj", name: "备份好工程" },
+                { file: "bad.pxproj", name: "备份坏工程" },
+              ],
+            })),
+          },
+          { name: "good.pxproj", data: one },
+          { name: "bad.pxproj", data: encoder.encode("not a project") },
+        ]));
+        await openSettingsImport(imported);
+        await imported.setInputFiles("#file-input", {
+          name: "pixweft-backup-partial.zip",
+          mimeType: "application/zip",
+          buffer: partialBackup,
+        });
+        await imported.waitForFunction(() => !document.querySelector("#loss-dialog").hidden, undefined, { timeout: 10000 });
+        assert((await imported.locator("#loss-title").textContent()) === "备份导入结果",
+          "partial backup report missing");
+        const partialLines = await imported.locator("#loss-list li").allTextContents();
+        assert(partialLines.some((line) => /^已导入：备份好工程/.test(line)),
+          "good backup entry was not imported");
+        assert(partialLines.some((line) => /^失败：备份坏工程（/.test(line)),
+          "corrupt backup entry was not reported");
+        assert(/已从备份导入 1 个工程，1 个失败/.test(await imported.locator("#loss-hint").textContent()),
+          "partial backup hint mismatch");
+        await imported.locator("#loss-ok").click();
+        await imported.waitForFunction(() => document.querySelector("#loss-dialog").hidden);
+        const withGood = await readProjectRecords(imported);
+        assert(withGood.length === 2, "partial backup did not add exactly one record");
+        assert(
+          withGood.some((rec) =>
+            rec.id === keptBefore[0].id &&
+            rec.name === "keep-me" &&
+            rec.bytes.join(",") === keptBefore[0].bytes.join(",")),
+          "partial backup overwrote the existing project"
+        );
+        assert(withGood.some((rec) => rec.name === "备份好工程"), "restored good project missing");
+
+        writeFileSync(path.join(folder, "good-folder.pxproj"), one);
+        writeFileSync(path.join(folder, "bad-folder.pxproj"), "not a project");
+        writeFileSync(path.join(folder, "notes.txt"), "ignore");
+        await imported.evaluate(() => window.__openSettings("storage"));
+        await imported.locator("#settings-import").click();
+        await imported.waitForSelector("#import-dialog:not([hidden])");
+        const [chooser] = await Promise.all([
+          imported.waitForEvent("filechooser"),
+          imported.locator("#import-choose-folder").click(),
+        ]);
+        await chooser.setFiles(folder);
+        await imported.waitForFunction(() => !document.querySelector("#loss-dialog").hidden, undefined, { timeout: 10000 });
+        assert((await imported.locator("#loss-title").textContent()) === "文件夹导入结果",
+          "partial folder report missing");
+        const folderLines = await imported.locator("#loss-list li").allTextContents();
+        assert(folderLines.some((line) => /^已导入：.*good-folder\.pxproj$/.test(line)),
+          "good folder entry was not imported");
+        assert(folderLines.some((line) => /^失败：.*bad-folder\.pxproj（/.test(line)),
+          "corrupt folder entry was not reported");
+        assert(/已从文件夹导入 1 个工程，1 个失败/.test(await imported.locator("#loss-hint").textContent()),
+          "partial folder hint mismatch");
+        await imported.locator("#loss-ok").click();
+        await imported.waitForFunction(() => document.querySelector("#loss-dialog").hidden);
+        const withFolder = await readProjectRecords(imported);
+        assert(withFolder.length === 3, "partial folder import did not add exactly one record");
+        assert(withFolder.some((rec) => rec.name === "good-folder"), "restored folder project missing");
+        assert(
+          withFolder.some((rec) =>
+            rec.name === "keep-me" &&
+            rec.id === keptBefore[0].id &&
+            rec.bytes.join(",") === keptBefore[0].bytes.join(",")),
+          "partial folder import changed the existing project"
+        );
       } finally {
         await fresh.close();
         rmSync(folder, { recursive: true, force: true });

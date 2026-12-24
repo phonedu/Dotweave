@@ -14,7 +14,7 @@
     "test:sync": "node --experimental-default-type=module --test scripts/sync-provider.test.mjs scripts/sync-core.test.mjs scripts/sync-matrix.test.mjs",
     "test:themes": "node --experimental-default-type=module --test scripts/themes.test.mjs",
     "test:theme-repo": "node --experimental-default-type=module --test scripts/theme-repo.test.mjs",
-    "test:persistence": "node --experimental-default-type=module --test scripts/persistence.test.mjs scripts/export-policy.test.mjs scripts/backup.test.mjs scripts/folder-import.test.mjs",
+    "test:persistence": "node --experimental-default-type=module --test scripts/persistence.test.mjs scripts/export-policy.test.mjs scripts/backup.test.mjs scripts/folder-import.test.mjs scripts/project-copies.test.mjs",
     "test:release": "node --experimental-default-type=module --test scripts/release-artifacts.test.mjs",
     "check:commands": "node scripts/check-commands.mjs",
     "check:rust": "cd src && cargo fmt --all -- --check && cargo clippy --workspace --exclude pixel-desktop --all-targets -- -D warnings && cargo build -p pixel-cli && cargo test --workspace --exclude pixel-desktop && cargo check -p pixel-wasm --target wasm32-unknown-unknown",
