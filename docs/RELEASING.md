@@ -62,6 +62,16 @@ npm run release:verify
 - 不需要服务器重写规则：SW 仅对导航回退 `index.html`，其他资源缺失按失败处理。
 - SW 使用 network-first；若平台强制缓存 HTML，按缓存排查处理。
 
+## 官网与在线编辑器部署
+
+- 公开地址：官网 `https://phonedu.github.io/Pixweft/`；在线编辑器 `https://phonedu.github.io/Pixweft/app/`。二者同域、同为静态文件，无账号、无服务端工程存储、无遥测。
+- `website/` 保存官网源码与媒体；`.github/workflows/site.yml` 在 `main` 的官网/编辑器/Rust 源码变化或手动触发时，安装 Node/Rust/wasm-pack，执行 `npm run build:web`，再运行 `node scripts/assemble-site.mjs --out dist/site` 与 `node scripts/check-site.mjs --out dist/site`，最后通过 GitHub Pages Actions 部署。生成的 WASM 与 `dist/site` 不入库。
+- 本地验证：先 `npm run build:web`，再执行上述 assemble/check；用 `node website/tools/serve-site.mjs --root dist/site --base /Pixweft --port 5173` 模拟项目子路径，打开 `http://127.0.0.1:5173/Pixweft/` 与 `/Pixweft/app/`。
+- 首次启用：仓库 Settings → Pages → Source 选择 **GitHub Actions**（也可用 Pages API 的 `build_type=workflow`）；部署后把仓库 Homepage 设为官网地址。
+- 在线数据边界：工程写入当前浏览器 origin 的 IndexedDB；官网只提供静态文件，不上传工程。清除站点数据、隐私模式或换浏览器/域名会看不到本机工程，必须先导出 `.pxproj` 或备份 ZIP。外观页主动拉取官方主题仓库、用户主动配置同步属于既有网络出口。
+- 回滚：在 `main` 还原官网/编辑器相关提交并推送，让同一工作流重新部署；也可对上一个已知良好的提交手动运行 **Website** 工作流。回滚代码不会删除浏览器本机工程；若涉及格式升级，仍按 `.pxproj` 迁移规则处理并递增 SW `CACHE`。
+- 自定义域名：未来在 Pages 设置绑定并同步 canonical/OG/README 链接即可；**换域名会改变浏览器存储 origin**，发布迁移前必须提示用户先从旧域名导出 `.pxproj`，再导入新域名。
+
 ## 陈旧缓存排查
 
 1. 标签页标题的 `BUILD` 是否等于当前部署。

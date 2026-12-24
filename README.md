@@ -15,7 +15,7 @@
 
 <sub>Open-source pixel art and frame-by-frame animation editor for Web/PWA, Windows, Linux, macOS and Android. Local-first, no account, no backend, no telemetry.</sub>
 
-[下载最新版](https://github.com/phonedu/Pixweft/releases/latest) · [English](README.en.md) · [上手指南](docs/USER-GUIDE.md) · [功能与概念](docs/FEATURES.md) · [FAQ](docs/FAQ.md) · [支持项目](#支持项目)
+[在线使用](https://phonedu.github.io/Pixweft/app/) · [官网](https://phonedu.github.io/Pixweft/) · [下载最新版](https://github.com/phonedu/Pixweft/releases/latest) · [English](README.en.md) · [上手指南](docs/USER-GUIDE.md) · [功能与概念](docs/FEATURES.md) · [FAQ](docs/FAQ.md) · [支持项目](#支持项目)
 
 </div>
 
@@ -48,7 +48,7 @@
 
 ## 2 分钟上手
 
-1. **下载或打开**：从下方「下载与安装」按平台取安装包；Web/PWA 为自托管静态站点（见「开发与贡献」）。
+1. **下载或打开**：直接[在线打开编辑器](https://phonedu.github.io/Pixweft/app/)，或从下方「下载与安装」按平台取安装包；Web/PWA 也可自托管（见「开发与贡献」）。
 2. **新建或导入**：启动进入首页 → 新建工程（预设尺寸或自定义宽高），或到「设置 → 导入与存储」导入已有 `.pxproj`、PNG 或 `.aseprite`。
 3. **开始画**：`B` 铅笔、`E` 橡皮、`G` 填充、`I` 取色；`Ctrl/Cmd+Z` 撤销；「更多 → 显示时间轴」展开逐帧动画。
 4. **保存与带走**：自动保存只写当前设备的本地库；要跨设备或换壳，用「导出工程」得到 `.pxproj`，在另一处导入即可。
@@ -65,7 +65,7 @@
 | macOS 11+ Apple Silicon | [`Pixweft-macos-arm64.dmg`](https://github.com/phonedu/Pixweft/releases/latest/download/Pixweft-macos-arm64.dmg) | 仅 Apple Silicon（M 系列）；ad-hoc 签名、未公证，首次启动需 Gatekeeper 放行 |
 | Linux x64 | [`Pixweft-linux-x64.deb`](https://github.com/phonedu/Pixweft/releases/latest/download/Pixweft-linux-x64.deb) / [`Pixweft-linux-x64.AppImage`](https://github.com/phonedu/Pixweft/releases/latest/download/Pixweft-linux-x64.AppImage) | 未签名；需要 WebKitGTK 4.1 / GTK3；AppImage 需 `chmod +x` |
 | Android 7.0+ arm64 | [`Pixweft-android-arm64.apk`](https://github.com/phonedu/Pixweft/releases/latest/download/Pixweft-android-arm64.apk) | 自签 APK（v2），侧载安装，无应用商店包；需允许安装未知来源应用 |
-| Web/PWA | 自托管静态站点 | 见下方「开发与贡献」；离线需要 HTTPS 或 localhost；iPad/iPhone 使用这一形态 |
+| Web/PWA | [在线打开编辑器](https://phonedu.github.io/Pixweft/app/)（也可自托管静态站点） | 无需账号；离线/PWA 需要 HTTPS 或 localhost；iPad/iPhone 使用这一形态；自托管见下方「开发与贡献」 |
 
 - **Windows**：运行 `Pixweft-windows-x64-setup.exe`，按当前用户安装、无需管理员权限。安装包未签名，SmartScreen 可能提示「Windows 已保护你的电脑」，选「更多信息 → 仍要运行」；Windows 11 Smart App Control 可能拦截未签名应用，必要时临时关闭。缺少 WebView2 时安装包会运行微软 WebView2 bootstrapper（需要联网）；离线安装请先装 WebView2 Runtime。
 - **Linux**：`.deb` 用 `sudo apt install ./Pixweft-linux-x64.deb`（需要 `libwebkit2gtk-4.1-0` 与 GTK3，Ubuntu 22.04/24.04 仓库提供）；`.AppImage` 先 `chmod +x` 再运行，同样需要系统 `libwebkit2gtk-4.1-0`，无 FUSE 时安装 `libfuse2` 或加 `--appimage-extract-and-run`。

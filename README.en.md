@@ -13,7 +13,7 @@ Keep working on the same `.pxproj` project across Web/PWA, Windows, Linux, macOS
 [![Platforms](https://img.shields.io/badge/platforms-Web%20%7C%20Windows%20%7C%20Linux%20%7C%20macOS%20%7C%20Android-555.svg)](https://github.com/phonedu/Pixweft/releases)
 [![Rust + WASM](https://img.shields.io/badge/core-Rust%20%2B%20WASM-orange.svg)](https://www.rust-lang.org/)
 
-[简体中文](README.md) · [Download latest](https://github.com/phonedu/Pixweft/releases/latest) · [User guide](docs/USER-GUIDE.md) · [Features](docs/FEATURES.md) · [FAQ](docs/FAQ.md) · [Support](#support)
+[Try online](https://phonedu.github.io/Pixweft/app/) · [Website](https://phonedu.github.io/Pixweft/) · [简体中文](README.md) · [Download latest](https://github.com/phonedu/Pixweft/releases/latest) · [User guide](docs/USER-GUIDE.md) · [Features](docs/FEATURES.md) · [FAQ](docs/FAQ.md) · [Support](#support)
 
 </div>
 
@@ -46,7 +46,7 @@ Screenshots are from the real app; the sample project is “Starling”.
 
 ## Two-minute start
 
-1. **Download or open**: grab the installer for your platform from “Download and install” below; Web/PWA is a self-hosted static site (see “Development and contributing”).
+1. **Download or open**: [open the editor online](https://phonedu.github.io/Pixweft/app/), or grab the installer for your platform from “Download and install” below; Web/PWA can also be self-hosted (see “Development and contributing”).
 2. **Create or import**: the app opens on the home screen. Start a new project (size presets or custom width/height), or go to **Settings → Import & storage** to bring in an existing `.pxproj`, PNG or `.aseprite`.
 3. **Draw**: `B` pencil, `E` eraser, `G` fill, `I` eyedropper; `Ctrl/Cmd+Z` undo; **More → Show timeline** opens frame-by-frame animation.
 4. **Save and move**: autosave writes only to the current device's local library. To move across devices or shells, use **Export project** to get a `.pxproj` and import it on the other side.
@@ -63,7 +63,7 @@ Get installers, `SHA256SUMS` and release notes from [GitHub Releases](https://gi
 | macOS 11+ Apple Silicon | [`Pixweft-macos-arm64.dmg`](https://github.com/phonedu/Pixweft/releases/latest/download/Pixweft-macos-arm64.dmg) | Apple Silicon only; ad-hoc signed, not notarized; Gatekeeper prompt on first launch |
 | Linux x64 | [`Pixweft-linux-x64.deb`](https://github.com/phonedu/Pixweft/releases/latest/download/Pixweft-linux-x64.deb) / [`Pixweft-linux-x64.AppImage`](https://github.com/phonedu/Pixweft/releases/latest/download/Pixweft-linux-x64.AppImage) | Unsigned; needs WebKitGTK 4.1 and GTK3; AppImage needs `chmod +x` |
 | Android 7.0+ arm64 | [`Pixweft-android-arm64.apk`](https://github.com/phonedu/Pixweft/releases/latest/download/Pixweft-android-arm64.apk) | Self-signed APK (v2); sideload, no store package; allow “Install unknown apps” |
-| Web/PWA | Self-hosted static site | See Development below; offline/PWA needs HTTPS or localhost; iPad/iPhone use this form |
+| Web/PWA | [Open the editor online](https://phonedu.github.io/Pixweft/app/) (or self-host a static site) | No account; offline/PWA needs HTTPS or localhost; iPad/iPhone use this form; self-hosting is covered under Development |
 
 ### Windows
 
