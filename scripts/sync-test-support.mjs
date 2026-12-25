@@ -404,3 +404,156 @@ export function createFakeWebDavServer({ prefix = '/dav', maxBytes = 2 * 1024 * 
     },
   };
 }
+
+/** Fake GitHub Contents API server (shared by one or more simulated devices). */
+export function createFakeGitHubServer({ maxBytes = 2 * 1024 * 1024 } = {}) {
+  const files = new Map();
+  const dirs = new Set();
+  const calls = [];
+  let nextSha = 1;
+  let offline = false;
+  const keyOf = (repo, key) => `${repo}:${key}`;
+  // GitHub wraps base64 payloads at 60 characters.
+  const wrapped = (bytes) => encodeBase64(bytes).replace(/(.{60})/g, '$1\n');
+
+  const fetchImpl = async (url, init = {}) => {
+    const method = (init.method || 'GET').toUpperCase();
+    const pathname = new URL(url).pathname;
+    calls.push({ method, pathname, headers: init.headers || {} });
+    if (offline) throw new TypeError('Failed to fetch');
+
+    const blobAt = pathname.indexOf('/git/blobs/');
+    if (blobAt >= 0) {
+      if (method !== 'GET') return jsonResponse(405, { message: 'method not allowed' });
+      const sha = decodeURIComponent(pathname.slice(blobAt + '/git/blobs/'.length));
+      for (const entry of files.values()) {
+        if (entry.sha === sha) {
+          return jsonResponse(200, {
+            sha,
+            content: wrapped(entry.bytes),
+            encoding: 'base64',
+            size: entry.bytes.length,
+          });
+        }
+      }
+      return jsonResponse(404, { message: 'Not Found' });
+    }
+
+    const at = pathname.indexOf('/contents/');
+    if (at < 0 || !pathname.includes('/repos/')) {
+      return jsonResponse(404, { message: 'Not Found' });
+    }
+    const reposAt = pathname.indexOf('/repos/');
+    const repo = decodeURIComponent(pathname.slice(reposAt + '/repos/'.length, at));
+    const rest = decodeURIComponent(pathname.slice(at + '/contents/'.length));
+    const parts = rest.split('/').filter(Boolean);
+    const name = parts[parts.length - 1] || '';
+    const dir = parts.slice(0, -1).join('/');
+
+    if (method === 'GET') {
+      if (!name.endsWith('.pxproj')) {
+        // Directory listing; a missing directory is a 404 like the real API.
+        if (!dirs.has(rest)) return jsonResponse(404, { message: 'Not Found' });
+        const rows = [];
+        for (const [mapKey, entry] of files) {
+          if (!mapKey.startsWith(`${repo}:`)) continue;
+          const key = mapKey.slice(repo.length + 1);
+          if (key.includes('/')) continue;
+          rows.push({ type: 'file', name: `${key}.pxproj`, sha: entry.sha, size: entry.bytes.length });
+        }
+        return jsonResponse(200, rows);
+      }
+      const key = name.slice(0, -'.pxproj'.length);
+      const entry = files.get(keyOf(repo, key));
+      if (!entry) return jsonResponse(404, { message: 'Not Found' });
+      if (entry.bytes.length > 1024 * 1024) {
+        // Real GitHub omits the content of files above 1 MiB.
+        return jsonResponse(200, {
+          type: 'file',
+          name: `${key}.pxproj`,
+          sha: entry.sha,
+          size: entry.bytes.length,
+          encoding: 'none',
+          content: '',
+        });
+      }
+      return jsonResponse(200, {
+        type: 'file',
+        name: `${key}.pxproj`,
+        sha: entry.sha,
+        size: entry.bytes.length,
+        encoding: 'base64',
+        content: wrapped(entry.bytes),
+      });
+    }
+
+    if (method === 'PUT') {
+      let payload;
+      try {
+        payload = JSON.parse(init.body || '{}');
+      } catch {
+        return jsonResponse(400, { message: 'invalid json' });
+      }
+      if (name === '.keep') {
+        // The placeholder file creates the directory the API does not create.
+        dirs.add(dir);
+        return jsonResponse(201, { content: { path: rest, sha: `gh-sha-${nextSha++}` } });
+      }
+      if (!name.endsWith('.pxproj')) {
+        return jsonResponse(422, { message: 'invalid path' });
+      }
+      const key = name.slice(0, -'.pxproj'.length);
+      const mapKey = keyOf(repo, key);
+      const existing = files.get(mapKey);
+      if (existing && (!payload.sha || existing.sha !== payload.sha)) {
+        return jsonResponse(409, { message: 'sha does not match' });
+      }
+      const bytes = bytesOf(Buffer.from(payload.content || '', 'base64'));
+      if (bytes.length > maxBytes) return jsonResponse(413, { message: 'too large' });
+      const sha = `gh-sha-${nextSha++}`;
+      files.set(mapKey, { bytes, sha });
+      return jsonResponse(existing ? 200 : 201, { content: { path: rest, sha } });
+    }
+
+    if (method === 'DELETE') {
+      let payload;
+      try {
+        payload = JSON.parse(init.body || '{}');
+      } catch {
+        return jsonResponse(400, { message: 'invalid json' });
+      }
+      const key = name.slice(0, -'.pxproj'.length);
+      const mapKey = keyOf(repo, key);
+      const existing = files.get(mapKey);
+      if (!existing) return jsonResponse(404, { message: 'Not Found' });
+      if (!payload.sha || existing.sha !== payload.sha) {
+        return jsonResponse(409, { message: 'sha does not match' });
+      }
+      files.delete(mapKey);
+      return jsonResponse(200, {});
+    }
+
+    return jsonResponse(405, { message: 'method not allowed' });
+  };
+
+  return {
+    fetchImpl,
+    files,
+    dirs,
+    calls,
+    setOffline(value) { offline = Boolean(value); },
+    putFile(repo, key, bytes, sha = `gh-sha-${nextSha++}`) {
+      files.set(keyOf(repo, key), { bytes: bytesOf(bytes), sha });
+    },
+    getFile(repo, key) {
+      const entry = files.get(keyOf(repo, key));
+      return entry ? { bytes: entry.bytes, sha: entry.sha } : null;
+    },
+    keys(repo) {
+      return [...files.keys()]
+        .filter((mapKey) => mapKey.startsWith(`${repo}:`))
+        .map((mapKey) => mapKey.slice(repo.length + 1))
+        .sort();
+    },
+  };
+}

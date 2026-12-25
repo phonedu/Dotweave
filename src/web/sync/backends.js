@@ -5,7 +5,12 @@
 // token keeps the same baselines and switching to another repository keeps the
 // old backend's baselines untouched.
 
-import { SYNC_API_BASE, SYNC_PROVIDER, SYNC_REMOTE_DIR } from './config.js';
+import {
+  SYNC_API_BASE,
+  SYNC_GITHUB_API_BASE,
+  SYNC_PROVIDER,
+  SYNC_REMOTE_DIR,
+} from './config.js';
 import { SYNC_ERROR, SyncError } from './provider.js';
 
 const REPO_RE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
@@ -28,12 +33,13 @@ function normalizeRepo(repo) {
 }
 
 function defaultBase(kind) {
-  return kind === 'gitee' ? SYNC_API_BASE : 'https://api.github.com';
+  if (kind === 'github') return SYNC_GITHUB_API_BASE;
+  return SYNC_API_BASE;
 }
 
 export function normalizeBackendConfig(provider, config = {}) {
   const kind = provider || SYNC_PROVIDER;
-  if (kind === 'gitee') {
+  if (kind === 'gitee' || kind === 'github') {
     return {
       repo: normalizeRepo(config.repo),
       base: String(config.base || defaultBase(kind)).replace(/\/+$/, ''),
@@ -45,7 +51,7 @@ export function normalizeBackendConfig(provider, config = {}) {
 
 export function backendIdFor(provider, config) {
   const kind = provider || SYNC_PROVIDER;
-  if (kind !== 'gitee') {
+  if (kind !== 'gitee' && kind !== 'github') {
     throw new SyncError(SYNC_ERROR.INVALID, `未知同步提供方：${kind}`);
   }
   const repo = String(config.repo || '').toLowerCase();

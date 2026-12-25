@@ -18,9 +18,11 @@ import {
   SYNC_PUSH_DEBOUNCE_MS,
   SYNC_PUSH_MIN_INTERVAL_MS,
   SYNC_API_BASE,
+  SYNC_GITHUB_API_BASE,
   SYNC_REMOTE_DIR,
 } from './config.js';
 import { createGiteeProvider } from './gitee.js';
+import { createGithubProvider } from './github.js';
 import { SYNC_ERROR, SyncError, isSyncError } from './provider.js';
 import { makeBackend } from './backends.js';
 import {
@@ -37,7 +39,14 @@ import {
   storageOrNull,
   upsertBackend,
 } from './state.js';
-import { conflictRemoteKey, isConflictRemoteKey, planProjectSync } from './core.js';
+import { conflictRemoteKey, isConflictRemoteKey, planBackendSync, planProjectSync } from './core.js';
+import {
+  classifyPlan,
+  previewItems,
+  skipReason,
+  summarizePlans,
+  LIBRARY_ACTION,
+} from './library.js';
 
 let listener = null;
 let syncStatus = { phase: 'idle', message: '', at: 0 };
@@ -112,6 +121,14 @@ function providerFor(backend, token) {
       repo: backend.config.repo,
       token,
       base: backend.config.base || SYNC_API_BASE,
+      remoteDir: backend.config.remoteDir || SYNC_REMOTE_DIR,
+    });
+  }
+  if (backend.provider === 'github') {
+    return createGithubProvider({
+      repo: backend.config.repo,
+      token,
+      base: backend.config.base || SYNC_GITHUB_API_BASE,
       remoteDir: backend.config.remoteDir || SYNC_REMOTE_DIR,
     });
   }
@@ -356,7 +373,7 @@ async function resolveRemoteForProject({ provider, backend, projectId, name, loc
 /** List remote project files. Never throws into the shell. */
 export async function listRemote({ storage } = {}) {
   if (!configured(storage)) {
-    return { ok: false, action: 'disabled', message: '未配置 Gitee 仓库与 token' };
+    return { ok: false, action: 'disabled', message: '未配置同步仓库与令牌' };
   }
   try {
     const { provider } = contextFor(storage);
@@ -373,7 +390,7 @@ export async function listRemote({ storage } = {}) {
 /** Download one remote project by key. */
 export async function fetchRemote(key, { storage } = {}) {
   if (!configured(storage)) {
-    return { ok: false, action: 'disabled', message: '未配置 Gitee 仓库与 token' };
+    return { ok: false, action: 'disabled', message: '未配置同步仓库与令牌' };
   }
   try {
     const { provider, backend } = contextFor(storage);
@@ -500,7 +517,8 @@ export async function pushOnly({ projectId, name, bytes }, { storage } = {}) {
     const found = await resolveRemoteForProject({ provider, backend, projectId: id, name, localHash: hash });
     if (found.legacyConflict) {
       setStatus('stale', '云端已有同名旧工程，需手动导入或另存');
-      return { action: 'stale', key: found.remoteKey };
+      saveRunOnly(storage, state, backend.id, { action: 'stale', reason: 'legacy-name-conflict' });
+      return { action: 'stale', key: found.remoteKey, reason: 'legacy-name-conflict' };
     }
     const plan = planProjectSync({
       projectId: id,
@@ -569,7 +587,7 @@ export async function syncNow({ projectId, name, bytes, dirty = false }, { stora
     if (found.legacyConflict) {
       setStatus('stale', '云端已有同名旧工程，需手动导入或另存');
       saveRunOnly(storage, state, backend.id, { action: 'stale', reason: 'legacy-name-conflict' });
-      return { action: 'stale', key: found.remoteKey };
+      return { action: 'stale', key: found.remoteKey, reason: 'legacy-name-conflict' };
     }
     const plan = planProjectSync({
       projectId: id,
@@ -719,11 +737,51 @@ export async function pullIfRemoteNewer({ projectId, name, hash } = {}, { storag
     return { action: 'none' };
   } catch (error) {
     setStatus('error', describe(error));
-    return { action: 'error' };
+    return { action: 'error', reason: (error && error.code) || '' };
   }
 }
 
-export function schedulePush(job, { storage } = {}) {
+/**
+ * User facing notice for a push that did not land.
+ *
+ * A conditional write can lose the race against another device; the push
+ * then stops without touching the remote. The local save is safe, but the
+ * user has to know that the change is not on the remote yet.
+ */
+/**
+ * User facing notice for a push that did not land.
+ *
+ * A conditional write can lose the race against another device; the push
+ * then stops without touching the remote. The local save is safe, but the
+ * user has to know that the change is not on the remote yet.
+ *
+ * Every branch says the same thing first: the change did not reach the
+ * remote. The reason only decides where the user is sent next.
+ */
+export function pushNotice(result) {
+  if (!result || typeof result !== 'object') return null;
+  if (result.action === 'stale') {
+    const reason = result.reason || '';
+    if (reason === 'conditional-conflict' || reason === SYNC_ERROR.CONFLICT) {
+      return '云端已更新，本次改动未上云；到设置「同步全部工程」可另存冲突副本';
+    }
+    if (reason === 'legacy-name-conflict') {
+      return '云端已有同名旧工程，本次改动未上云；到设置「同步全部工程」可手动导入或另存';
+    }
+    if (reason === 'remote-missing') {
+      return '云端工程已不在，本次改动未上云；到设置「同步全部工程」可手动处理';
+    }
+    return '本次改动未上云，只保存在本机';
+  }
+  if (result.action === 'error') {
+    return result.reason === SYNC_ERROR.CONFLICT
+      ? '云端已更新，本次改动未上云；到设置「同步全部工程」可另存冲突副本'
+      : '同步失败，本次改动未上云，只保存在本机';
+  }
+  return null;
+}
+
+export function schedulePush(job, { storage, onResult } = {}) {
   if (!configured(storage)) return { scheduled: false };
   if (!job || !job.name || !job.bytes) return { scheduled: false };
   const withId = { ...job, projectId: job.projectId || remoteKey(job.name) };
@@ -740,9 +798,13 @@ export function schedulePush(job, { storage } = {}) {
     if (!next) return;
     lastPushAt = Date.now();
     try {
-      await pushOnly(next.job, { storage: next.storage });
-    } catch {
+      const result = await pushOnly(next.job, { storage: next.storage });
+      if (typeof onResult === 'function') onResult(result);
+    } catch (error) {
       /* status already reports it; local save is unaffected */
+      if (typeof onResult === 'function') {
+        onResult({ action: 'error', reason: (error && error.code) || 'push-failed' });
+      }
     }
   }, delay);
   return { scheduled: true };
@@ -759,6 +821,297 @@ export function init() {
   const cred = loadCredentials();
   setStatus(cred ? 'idle' : 'unconfigured');
   return { enabled: Boolean(cred), configured: Boolean(cred) };
+}
+
+/** Baselines indexed by the remote key they were written under. */
+function baselinesByRemoteKey(baselines) {
+  const map = new Map();
+  for (const [projectId, baseline] of Object.entries(baselines || {})) {
+    if (!baseline) continue;
+    map.set(baseline.remoteKey || projectId, baseline);
+  }
+  return map;
+}
+
+/**
+ * Remote listing with content hashes.
+ * A file whose sha still matches the baseline keeps the recorded hash: the
+ * bytes do not have to be downloaded again on every run.
+ */
+async function remoteSnapshot(provider, baselines) {
+  const files = await provider.list();
+  const byKey = baselinesByRemoteKey(baselines);
+  const out = [];
+  for (const file of files) {
+    const base = byKey.get(file.key);
+    if (base && base.remoteSha && base.remoteSha === file.sha && base.contentHash) {
+      out.push({ key: file.key, sha: file.sha, hash: base.contentHash, bytes: null });
+      continue;
+    }
+    let remote;
+    try {
+      remote = await provider.get(file.key);
+    } catch (error) {
+      // The file vanished between the listing and the read: it is gone, not
+      // a failed sync.
+      if (isSyncError(error) && error.code === SYNC_ERROR.NOT_FOUND) continue;
+      throw error;
+    }
+    const bytes = remote.bytes;
+    out.push({ key: file.key, sha: remote.sha || file.sha, hash: await hashBytes(bytes), bytes });
+  }
+  return out;
+}
+
+/**
+ * Upload the local bytes as a deterministic conflict copy.
+ * The copy is idempotent: the same content hash maps to the same key, so a
+ * repeated run rewrites the same file instead of piling up copies.
+ */
+async function uploadConflictCopy(provider, conflictKey, bytes, hash) {
+  const existing = await getRemoteInfo(provider, conflictKey);
+  if (!existing) {
+    const out = await provider.put(conflictKey, bytes, null);
+    return { key: conflictKey, sha: out.sha || null };
+  }
+  if (existing.hash !== hash) {
+    const out = await provider.put(conflictKey, bytes, existing.sha);
+    return { key: conflictKey, sha: out.sha || null };
+  }
+  return { key: conflictKey, sha: existing.sha || null };
+}
+
+/**
+ * Sync the whole project library against one backend.
+ *
+ * `projects` comes from the shell: every local record with its content
+ * hash and bytes. The controller moves bytes and reports what the shell has
+ * to apply locally; it never writes to the project library itself.
+ *
+ * Rules that must not drift:
+ * - deletions never travel: a missing local project keeps its remote file;
+ * - a missing remote file is never re-created behind the user's back;
+ * - a first sync against a backend without baselines returns a preview and
+ *   writes nothing until the user confirms;
+ * - a cloud project is imported as a new local record, never over one.
+ */
+export async function syncLibrary({ projects = [], confirm = false } = {}, { storage } = {}) {
+  if (!configured(storage)) {
+    return { action: 'disabled', message: '未配置同步仓库与令牌' };
+  }
+  const { state, backend, provider } = contextFor(storage);
+  const baselines = backend.baselines || {};
+  setStatus('syncing', '正在同步工程库');
+  try {
+    const remoteFiles = await remoteSnapshot(provider, baselines);
+    const remoteByKey = new Map(remoteFiles.map((file) => [file.key, file]));
+    // A project without a baseline may still own a pre-v5 remote file that
+    // was keyed by the project name. Adopting that key keeps one project on
+    // one remote file instead of importing the same work twice.
+    const localProjects = projects.map((project) => {
+      const base = baselines[project.projectId];
+      if (base) {
+        return {
+          projectId: project.projectId,
+          name: project.name,
+          hash: project.hash,
+          dirty: Boolean(project.dirty),
+        };
+      }
+      let key = project.projectId;
+      if (!remoteByKey.has(key)) {
+        const legacyKey = remoteKey(project.name);
+        if (legacyKey !== key && remoteByKey.has(legacyKey)) key = legacyKey;
+      }
+      return {
+        projectId: project.projectId,
+        remoteKey: key,
+        name: project.name,
+        hash: project.hash,
+        dirty: Boolean(project.dirty),
+      };
+    });
+    const { plans } = planBackendSync({ localProjects, remoteFiles, baselines });
+    const names = Object.fromEntries(projects.map((project) => [project.projectId, project.name]));
+    const summary = summarizePlans(plans);
+    const firstSync = Object.keys(baselines).length === 0;
+    if (firstSync && !confirm) {
+      setStatus('preview', '首次同步需要确认');
+      return {
+        action: 'preview',
+        preview: previewItems(plans, names),
+        summary,
+        localCount: projects.length,
+        remoteCount: remoteFiles.length,
+        backendId: backend.id,
+      };
+    }
+
+    const projectById = new Map(projects.map((project) => [project.projectId, project]));
+    const uploaded = [];
+    const applied = [];
+    const conflicts = [];
+    const skipped = [];
+
+    for (const plan of plans) {
+      const { kind } = classifyPlan(plan);
+      const project = projectById.get(plan.projectId) || null;
+      const name = project?.name || plan.projectId;
+
+      if (kind === LIBRARY_ACTION.EQUAL) {
+        // First contact with equal content adopts the remote file instead of
+        // uploading a second copy; a rewritten remote file (new sha, same
+        // bytes) refreshes the baseline so it is not downloaded again.
+        const remote = remoteByKey.get(plan.remoteKey);
+        const sha = remote?.sha || plan.remoteSha || null;
+        const hash = remote?.hash || plan.remoteHash || null;
+        const base = baselines[plan.projectId];
+        if (!base || base.remoteSha !== sha || base.contentHash !== hash) {
+          saveRunAndBaseline(
+            storage,
+            state,
+            backend.id,
+            plan.projectId,
+            baselineRecord(plan.projectId, plan.remoteKey, sha, hash, name, storage),
+            { action: base ? 'none' : 'adopted', error: null }
+          );
+        }
+        continue;
+      }
+
+      if (kind === LIBRARY_ACTION.UPLOAD) {
+        const bytes = project?.bytes;
+        if (!bytes) {
+          skipped.push({ projectId: plan.projectId, name, reason: '本机内容不可用', action: plan.action });
+          continue;
+        }
+        try {
+          const expected = plan.action === 'create' ? null : (plan.remoteSha || null);
+          const out = await provider.put(plan.remoteKey, bytes, expected);
+          saveRunAndBaseline(
+            storage,
+            state,
+            backend.id,
+            plan.projectId,
+            baselineRecord(plan.projectId, plan.remoteKey, out.sha || null, plan.localHash, name, storage),
+            { action: plan.action === 'create' ? 'created' : 'pushed', error: null }
+          );
+          uploaded.push({ projectId: plan.projectId, name, key: plan.remoteKey });
+        } catch (error) {
+          if (!isSyncError(error) || error.code !== SYNC_ERROR.CONFLICT) throw error;
+          // The remote moved while we were planning: read it back before
+          // deciding whether this is a conflict or a lost race.
+          const fresh = await getRemoteInfo(provider, plan.remoteKey);
+          if (fresh && fresh.hash === plan.localHash) {
+            saveRunAndBaseline(
+              storage,
+              state,
+              backend.id,
+              plan.projectId,
+              baselineRecord(plan.projectId, plan.remoteKey, fresh.sha, plan.localHash, name, storage),
+              { action: 'none', error: null }
+            );
+            continue;
+          }
+          const copy = await uploadConflictCopy(provider, plan.conflictKey || conflictRemoteKey(plan.projectId, plan.localHash), bytes, plan.localHash);
+          conflicts.push({
+            projectId: plan.projectId,
+            name,
+            key: plan.remoteKey,
+            conflictKey: copy.key,
+            sha: fresh?.sha || plan.remoteSha || null,
+            hash: fresh?.hash || plan.remoteHash || null,
+            bytes: fresh?.bytes || null,
+          });
+        }
+        continue;
+      }
+
+      if (kind === LIBRARY_ACTION.CONFLICT) {
+        const remote = remoteByKey.get(plan.remoteKey);
+        let conflictKey = plan.conflictKey;
+        if (project?.bytes && conflictKey) {
+          const copy = await uploadConflictCopy(provider, conflictKey, project.bytes, plan.localHash);
+          conflictKey = copy.key;
+        }
+        conflicts.push({
+          projectId: plan.projectId,
+          name,
+          key: plan.remoteKey,
+          conflictKey,
+          sha: remote?.sha || plan.remoteSha || null,
+          hash: remote?.hash || plan.remoteHash || null,
+          bytes: remote?.bytes || null,
+        });
+        continue;
+      }
+
+      if (kind === LIBRARY_ACTION.IMPORT || kind === LIBRARY_ACTION.DOWNLOAD) {
+        let remote = remoteByKey.get(plan.remoteKey);
+        if (!remote?.bytes) {
+          remote = await getRemoteInfo(provider, plan.remoteKey);
+        }
+        applied.push({
+          kind: kind === LIBRARY_ACTION.IMPORT ? 'import' : 'download',
+          projectId: plan.projectId,
+          name,
+          key: plan.remoteKey,
+          bytes: remote?.bytes || null,
+          sha: remote?.sha || plan.remoteSha || null,
+          hash: remote?.hash || plan.remoteHash || null,
+        });
+        continue;
+      }
+
+      skipped.push({ projectId: plan.projectId, name, reason: skipReason(plan), action: plan.action });
+    }
+
+    const result = {
+      action: 'synced',
+      uploaded,
+      applied,
+      conflicts,
+      skipped,
+      summary,
+      localCount: projects.length,
+      remoteCount: remoteFiles.length,
+      backendId: backend.id,
+    };
+    saveRunOnly(storage, state, backend.id, {
+      action: 'library-sync',
+      summary,
+      uploaded: uploaded.length,
+      applied: applied.length,
+      conflicts: conflicts.length,
+      skipped: skipped.length,
+      error: null,
+    });
+    if (conflicts.length) {
+      setStatus('conflict', conflicts.length === 1 ? '1 个工程双方都改过，已保留冲突副本' : `${conflicts.length} 个工程双方都改过，已保留冲突副本`);
+    } else {
+      setStatus('synced');
+    }
+    return result;
+  } catch (error) {
+    setStatus('error', describe(error));
+    throw error;
+  }
+}
+
+/** Library-level status for the settings page and the home badge. */
+export function libraryStatus(storage) {
+  const state = loadState(storage);
+  const backend = activeBackend(state);
+  const secrets = loadSecrets(storage);
+  const baselines = backend?.baselines || {};
+  const lastRun = backend?.lastRun || null;
+  return {
+    configured: Boolean(SYNC_ENABLED && backend && tokenFor(secrets, backend.id)),
+    backendId: backend?.id || null,
+    synced: Object.keys(baselines).length,
+    lastRun,
+    summary: lastRun?.summary || null,
+  };
 }
 
 export {

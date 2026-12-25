@@ -4,8 +4,9 @@
 
 ## 当前范围
 
-- 当前界面只暴露 **Gitee Contents API** 单后端同步当前工程（`projects/<projectId>.pxproj`，单文件上限 2 MiB）。
-- 同步核心已按 v2 多后端状态设计：每个后端独立保存基线和上次结果，切换后端不丢旧基线；新增后端（如 GitHub Contents/WebDAV/S3）复用同一核心与 provider 契约。
+- 当前界面暴露 **Gitee Contents API** 与 **GitHub Contents API** 两个后端（设置页选择）；一次同步可以覆盖**整个本机工程库**（`projects/<projectId>.pxproj`，单文件上限 2 MiB）。
+- 「同步全部工程」处理工程库里全部记录；「立即同步当前工程」只处理当前标签，用于刚改完就想对齐的场景。
+- 同步核心已按 v2 多后端状态设计：每个后端独立保存基线和上次结果，切换后端不丢旧基线；新增后端（如 WebDAV/S3）复用同一核心与 provider 契约。
 - 同步是**整文件、非实时、不自动合并**：冲突保留副本；删除不自动传播；首同步不静默覆盖；只在应用打开时运行。
 - 只同步已保存的 `.pxproj` 工程记录；不同步主题、界面偏好、本地作者档案、缩略图、撤销历史或草稿。
 
@@ -13,7 +14,7 @@
 
 - **工程身份**：`.pxproj` manifest 内的 `projectId`（1–64 位 ASCII 字母/数字/`_`/`-`）；改名不改远端 key、不新建远端文件。
 - **内容指纹**：整份 `.pxproj` 字节的 SHA-256 十六进制；任何字节变化（包括作者字段）视为同一工程的内容更新。
-- **远端修订**：provider 返回的 `sha`/ETag（Gitee 为 Contents API 的文件 sha）；用于条件写，不以时间判断冲突。
+- **远端修订**：provider 返回的 `sha`/ETag（Gitee 与 GitHub 都是 Contents API 的文件 sha）；用于条件写，不以时间判断冲突。
 - **远端路径**：`projects/<projectId>.pxproj`；旧版按工程名命名的文件仅在字节相同时被认领，不静默覆盖。
 - **冲突副本**：`projects/<projectId>-conflict-<本地内容 hash 前 8 位>.pxproj`；冲突 key 不参与普通 `projectId` 认领与全量扫描，避免循环同步。
 
@@ -25,7 +26,7 @@
 | `pixeltool:sync:v2:secrets` | 每后端令牌（当前仍为 localStorage 明文，壳/浏览器之间不共享；系统安全存储尚未实现） |
 | `pixeltool:sync:device` | 本机随机设备短 ID，仅写基线元数据 |
 
-- `backendId` 由 provider + 连接身份确定性生成（当前为 `gitee:<owner/repo>`；非默认 base/remoteDir 会附加到 ID），不含令牌；换令牌保持同一后端，换仓库/目录得到新后端并保留旧基线。
+- `backendId` 由 provider + 连接身份确定性生成（当前为 `gitee:<owner/repo>` 或 `github:<owner/repo>`；非默认 base/remoteDir 会附加到 ID），不含令牌；换令牌保持同一后端，换仓库/目录得到新后端并保留旧基线。
 - 旧版 `pixeltool:sync:cred` / `pixeltool:sync:state` 首次读取时迁移为一个后端；新状态持久化成功后才清理旧键，迁移失败保留旧键。格式错误的旧凭据不会阻断启动或清除流程。
 - 基线字段：`projectId`、`remoteKey`、`remoteSha`、`contentHash`、`name`、`syncedAt`、`deviceId`；时间只用于展示/诊断，不参与冲突判断。
 
@@ -36,12 +37,30 @@
 | `config.js` | 常量、旧/新 localStorage key、默认限制 |
 | `provider.js` | 错误码（`auth`/`too-large`/`conflict`/`not-found`/`network`/`remote`/`invalid`/`storage`）与 `SyncError` |
 | `gitee.js` | Gitee Contents API provider：`list/get/put(key, bytes, sha)/remove/probe/capabilities` |
+| `github.js` | GitHub Contents API provider：同一契约；`Bearer` 鉴权、blob sha 条件写、>1 MiB 走 blob API、首次写入用占位文件建目录 |
 | `backends.js` | 后端配置校验与确定性 `backendId` |
 | `state.js` | v2 状态/凭据读写、旧单后端迁移、按后端基线与 `lastRun` |
-| `core.js` | 无副作用整文件决策、冲突 key、守卫与后端级规划 |
+| `core.js` | 无副作用整文件决策、冲突 key、守卫与后端级规划（支持按工程指定远端 key，用于旧版按名文件的认领） |
+| `library.js` | 工程库级纯逻辑：计划分类、计数与首同步预览文案 |
 | `index.js` | 控制器门面：组合 provider + state + core，保留旧导出以兼容设置页/自动保存/拉取 |
 
 `core.js` 不访问 DOM、`fetch` 或 storage；provider 只移动字节，不解释业务；控制器负责把计划落到条件写与基线。
+
+## 工程库同步（全部本地工程）
+
+- **一次覆盖全库**：`syncLibrary({ projects, confirm })` 由壳层列出本机全部记录（含内容 hash 与字节），控制器读远端清单后逐个规划；只写远端、拉取与冲突判定都在这里，本机记录由壳层写。
+- **首同步预览**：某个后端还没有任何基线时，第一次同步只返回预览（将上传/将导入/将冲突的项目清单），**不写远端**；用户确认后带 `confirm: true` 重跑才落盘。
+- **删除不传播**：本机删掉的工程不会删远端文件，只在状态里记「本地已删除，未传播到云端」；远端缺文件也不自动重建，记「云端缺失，未自动重建」。
+- **冲突不覆盖**：双方都改过时，本机内容上传成确定命名的冲突副本；已打开的工程载入远端版本，未打开的工程保留本机内容并在状态里报冲突，不静默覆盖本机记录。
+- **云端导入只新建**：远端独有工程按文件内 `projectId` 复制进本机库作为新记录；本机已有同 id 记录则跳过，不覆盖。
+- **脏文档跳过**：有未保存改动的工程本次不动，状态记「有未保存改动，本次跳过」。
+- **状态可见**：设置页「工程库同步」显示本机工程数、已同步数、待上传/待拉取/待导入/冲突/跳过计数与上次同步时间；首页同步角标带已同步数量。
+
+## 真实仓库与真机验收（2026-12-25）
+
+- **环境**：PC 端用同一份 Web 壳当设备 A，设备 B 是 Android arm64 真机；远端是真实 GitHub 私有仓库（Contents API）。验收覆盖：首同步只出预览、确认后才写远端；`.keep` 占位先建 `projects/` 目录；云端独有工程只新建本机记录；两端同改同一工程时检出条件写冲突并生成确定命名的冲突副本，随后收敛到同一远端修订；本机删除不传播；1.6 MB 工程经 `git/blobs` 回读且 SHA-256 一致；陈旧 sha 条件写报冲突、正确 sha 写入成功；超过 2 MiB 本地失败关闭。
+- **Gitee 侧**仍只有 fake server 模拟测试，真实仓库未验收（见 [LIMITS.md](LIMITS.md)）。
+- 验收暴露并已修复两处：同步落库后首页工程列表不刷新；单工程自动推送丢掉条件写时界面无提示。
 
 ## 决策与守卫
 
@@ -64,11 +83,13 @@
 
 ## 测试
 
-- `npm run test:sync` 运行 `scripts/sync-provider.test.mjs`、`scripts/sync-core.test.mjs` 与 `scripts/sync-matrix.test.mjs`，覆盖：
+- `npm run test:sync` 运行 `scripts/sync-provider.test.mjs`、`scripts/sync-core.test.mjs`、`scripts/sync-matrix.test.mjs`、`scripts/sync-library.test.mjs` 与 `scripts/sync-github.test.mjs`，覆盖：
   - Gitee provider 请求/条件写/错误映射/大小上限/路径安全；
   - `core.js` 三态决策表、首次接触、冲突 hash key、冲突副本不认领、远端缺失/本地删除/脏文档守卫、后端规划；
+  - `scripts/sync-library.test.mjs`：全库首同步只给预览不写远端、确认后上传全部本机工程、云端独有工程走导入不改本机、远端改动拉回、双方都改生成冲突副本且本机不被覆盖、本机删除不删远端、远端缺失不自动重建、脏工程跳过、工程库状态计数；
+  - `scripts/sync-github.test.mjs`：GitHub provider 契约、首写建目录、blob sha 条件写与陈旧 sha 冲突、目录列举与 base64 解码、>1 MiB 走 blob API、超限与 401 映射、非法 key 拒绝、令牌只出现在鉴权头、Gitee/GitHub 切换后各自基线独立、GitHub 全库上传；
   - v2 状态读写、旧单后端迁移（含畸形旧凭据与写入失败保留旧键）、后端切换保留基线、换 token 保留后端、移除后端回退；
   - 切换后端同内容认领不重复上传、条件写冲突后的重读/基线推进、并发切换后端时基线写回原后端、`deferred`、云导入/拉取的 `backendId` 透传；
   - 测试矩阵（`scripts/sync-test-support.mjs` 提供内存 storage/provider、fake Gitee HTTP 与 fake WebDAV 条件服务器）：provider 能力契约（条件写/缺失/超限/断网/返回副本）、WebDAV `MKCOL`/`PUT`/`If-Match`/`If-None-Match`/ETag/`PROPFIND`、首同步只创建一次与预览、双设备拉取后编辑收敛、双设备冲突副本确定 key、陈旧 sha 条件写不推进基线、删除守卫不发远端删除、断网失败基线不变可重试、切换后端同内容认领并保留两边基线。
-- 测试全部使用内存 storage 与 fake `fetch`/fake provider，不触碰真实工程或真实令牌；`scripts/e2e.mjs` 只验证 Gitee 设置/云列表导入与状态衔接。
+- 测试全部使用内存 storage 与 fake `fetch`/fake provider，不触碰真实工程或真实令牌；`scripts/e2e.mjs` 覆盖 Gitee 设置与云列表导入、GitHub 后端切换、全库首同步预览确认、同步后刷新首页工程列表，以及「推送没上云时给出提示」。
 - 新增 provider 时应先补 provider 契约测试，再复用 `sync-test-support.mjs` 的内存/fake HTTP/WebDAV 基座与矩阵测试；涉及数据安全/协议变更时交付前做只读检查。

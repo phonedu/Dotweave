@@ -14,7 +14,7 @@ Pixweft = **Rust 核心（WASM） + 原生 ES module Web 壳**，同一 Web 壳�
 渲染层（pixel-ops / pixel-tools / pixel-render）
   CPU 参考合成 · 区域合成 · 混合/组缓冲 · 工具算法 · 导出编码
 IO/存储层（pixel-io + Web storage/sync）
-  .pxproj(ZIP) · PNG/GIF/APNG/精灵表 · 文件路径原子写盘/Android SAF 流式写 · IndexedDB/Gitee 同步
+  .pxproj(ZIP) · PNG/GIF/APNG/精灵表 · 文件路径原子写盘/Android SAF 流式写 · IndexedDB/私有仓库同步
 ```
 
 依赖只向下：上层依赖下层，下层不知道上层存在。
@@ -120,7 +120,7 @@ Cel: id, layer, frame, offset(x,y), image, linkGroup(Option)
 - 本地偏好走 `prefs.js`/localStorage（每个壳/origin 独立）；同步凭据/状态、追踪台账、作者档案只存当前壳/浏览器本机；`pixeltool` 前缀是保持旧数据兼容的内部标识。
 - 自动保存由无依赖的 `save-coordinator.js` 编排（约 1s 节流的串行写入队列、保存代际守卫防止旧写覆盖、10s 快照节流、冲突副本与同步入队）；`persistence.js` 只注入 IndexedDB 读写、序列化/作者元数据、身份、同步调度与 DOM/草稿/恢复刷新；无 DOM 单测见 `scripts/save-coordinator.test.mjs`；页面隐藏/关闭写草稿；切换/关闭标签前保存。
 - 多标签最多 6 个 Session；同记录并发保存由 revision 检测并另存冲突副本。
-- 同步在 `src/web/sync/`：`core.js` 为无副作用整文件三态决策/冲突 key/守卫；`state.js` 为 v2 每后端独立基线/上次结果与旧单后端迁移（令牌与状态分 key）；`backends.js` 生成确定性后端 ID；`gitee.js` 为 Gitee Contents API provider（`projects/<projectId>.pxproj`，单工程 2 MiB）；`index.js` 提供控制器与旧接口兼容（自动推送/拉取、云端列表/导入、冲突副本、竞态取消）；详见 [SYNC.md](SYNC.md) 与 [DATA-AND-SYNC.md](DATA-AND-SYNC.md)。
+- 同步在 `src/web/sync/`：`core.js` 为无副作用整文件三态决策/冲突 key/守卫；`state.js` 为 v2 每后端独立基线/上次结果与旧单后端迁移（令牌与状态分 key）；`backends.js` 生成确定性后端 ID；`gitee.js` 为 Gitee Contents API provider、`github.js` 为 GitHub Contents API provider（同一 `projects/<projectId>.pxproj` 约定，单工程 2 MiB）；`index.js` 提供控制器与旧接口兼容（自动推送/拉取、云端列表/导入、冲突副本、竞态取消）；详见 [SYNC.md](SYNC.md) 与 [DATA-AND-SYNC.md](DATA-AND-SYNC.md)。
 
 ## Web 壳交互架构
 
@@ -134,7 +134,7 @@ Cel: id, layer, frame, offset(x,y), image, linkGroup(Option)
 
 - `pixel-desktop` 以 `frontendDist` 加载 `src/web`，仍通过 WASM 运行 core；不开放 `fs` 插件或任意路径能力，只暴露三个自定义命令：`desktop_open_file(kind)`（原生打开，`[u32 文件名长度][UTF-8 文件名][字节]` 原始帧，空响应=仅取消，读取上限 288 MiB 且仅普通文件）、`desktop_open_folder`（桌面原生目录选择，递归扫描 `.pxproj`、不跟随符号链接，最多 512 个/单文件 288 MiB/总 512 MiB，帧格式 `[u32 count]` + 每项 `[u32 path_len][path][u32 data_len][data]`）与 `desktop_save_file`（原始二进制 body + URL 编码 `x-filename` 头，原生保存对话框 + `pixel_io::write_atomic` 原子写盘，Rust 侧清洗文件名/补扩展名/防静默覆盖）。
 - `src/web/desktop.js` 仅在 `window.__TAURI__` 存在时启用：拦截 `<input type=file>` 点击并用 `DataTransfer` 回填 `File`，所有保存/导出走 `saveBytes`；浏览器 fallback 保持下载。桌面不注册 Service Worker，`document.title` 经 `core:window:allow-set-title` 同步到原生标题（含 `BUILD`）。
-- CSP：`script-src 'self' 'wasm-unsafe-eval'`（首屏主题脚本外置 `theme-boot.js`，无 `unsafe-inline`）、`object-src 'none'`、`connect-src` 允许 `ipc: http://ipc.localhost`、Gitee 与官方主题仓库 `https://raw.githubusercontent.com`；capability 只含 `core:default` + 标题权限 + `core:app:allow-exit`（Android 系统返回在首页退出）。桌面 origin 与浏览器不同源，工程库/偏好/同步凭据不共享，迁移用 `.pxproj`。
+- CSP：`script-src 'self' 'wasm-unsafe-eval'`（首屏主题脚本外置 `theme-boot.js`，无 `unsafe-inline`）、`object-src 'none'`、`connect-src` 允许 `ipc: http://ipc.localhost`、Gitee/GitHub（`https://api.github.com`）与官方主题仓库 `https://raw.githubusercontent.com`；capability 只含 `core:default` + 标题权限 + `core:app:allow-exit`（Android 系统返回在首页退出）。桌面 origin 与浏览器不同源，工程库/偏好/同步凭据不共享，迁移用 `.pxproj`。
 - Android 走同一 crate：dialog 插件返回 `content://` URI，由 `src/android.rs` 通过 JNI 在独立线程用 Android ContentResolver 读写（16 KiB 分块、288 MiB 上限、清理 JNI 异常、传播 close/flush 错误）；Android IPC 无原始请求 body，`desktop_save_file` 兼容 `{ filename, data: base64 }` JSON，打开响应仍走原始帧并由 JS 兼容 ArrayBuffer/数组；content URI 仍只来自系统文件选择器。Android 壳启用 edge-to-edge，`MainActivity` 通过 `onWebViewCreate` 注入 `pixweftSystemBars`（`setDark(boolean)`）与 `pixweftFolder`（`pick(requestId)` 启动 SAF `ACTION_OPEN_DOCUMENT_TREE`，只读用户选定目录树内的 `.pxproj`，通过 `window.__pixweftFolderResult` 回传，同样受 512 项/288 MiB/512 MiB 限额）JS bridge；`theme.js`/`theme-boot.js` 在主题解析后同步系统状态栏/导航栏图标明暗（light 用深色图标，dark/hc 用浅色图标），不随系统深浅模式而与应用主题错位；浏览器/PWA 无此 bridge。
 - **移动端返回实现（定位：`src/web/input.js` `wireBackNavigation` / `wireNativeBack` / `closeTopBackLayer` / `syncBackGuard`）**：
   - **Android 壳（Tauri）**：页面启动后在 `wireNativeBack()` 注册 `window.__TAURI__.app.onBackButtonPress(handler)`（等价于监听 `back-button` 事件），成功后置 `nativeBack = true`，不再用 WebView history 作为系统返回主路径。系统返回键或侧边手势触发 `handler`：若 `backActionAvailable()` 为真则调用 `closeTopBackLayer()`，否则调用 `window.__TAURI__.app.exit(0)`（需要 capability 中的 `core:app:allow-exit`，由 `check-desktop.mjs` 校验；缺少时命令会被 ACL 拒绝表现为首页不退出）。应用**不**注册应用层边缘触摸监听，避免与 Android 系统返回手势竞争导致 Activity 被结束。

@@ -143,6 +143,7 @@ import {
   openFile,
   openProjectsDialog,
   openLastProject,
+  refreshProjectsList,
   setStartupSessionGate,
   showRecovery,
   exportProject,
@@ -155,6 +156,11 @@ import {
   regenerateExportTrace,
   backupAllProjects,
   importFolderFiles,
+  setImportKeepsSettings,
+  listLibraryProjects,
+  countLibraryProjects,
+  applyRemoteToLibrary,
+  importRemoteToLibrary,
   importPngAsLayer,
   formatStamp,
   saveDraft,
@@ -185,6 +191,8 @@ import {
   getStatus,
   setStatusListener,
   syncNow,
+  syncLibrary,
+  libraryStatus,
   pullIfRemoteNewer,
   markPulled,
   markSyncStale,
@@ -227,6 +235,7 @@ function syncStatusText(status = getStatus()) {
   if (status.phase === 'error') return `同步失败：${status.message || '未知错误'}`;
   if (status.phase === 'stale') return status.message || '云端已更新，请点击立即同步';
   if (status.phase === 'conflict') return status.message || '存在冲突';
+  if (status.phase === 'preview') return status.message || '首次同步需要确认';
   if (status.phase === 'unconfigured') return '未配置：填入仓库与 token，保存后启用';
   if (status.phase === 'synced' || status.phase === 'pulled') {
     const t = new Date(status.at || Date.now());
@@ -251,8 +260,13 @@ function updateSyncSettings(status = getStatus()) {
     const phase = status.phase;
     home.classList.toggle('ok', configured && !['error', 'stale', 'conflict', 'unconfigured'].includes(phase));
     home.classList.toggle('error', configured && ['error', 'stale', 'conflict'].includes(phase));
-    home.title = syncStatusText(status);
-    home.setAttribute('aria-label', syncStatusText(status));
+    const label = syncStatusText(status);
+    const info = libraryStatus();
+    // The home badge answers "is my library in sync", not just "did the
+    // last request fail": the synced count travels with the title.
+    const detail = info.configured && info.synced ? ` · 工程库 ${info.synced} 个已同步` : '';
+    home.title = label + detail;
+    home.setAttribute('aria-label', label + detail);
   }
 }
 
@@ -317,7 +331,7 @@ async function applyRemoteDocument(
 async function manualSync() {
   if (!state.session) return;
   if (!configStatus().configured) {
-    toast('先在设置里填写 Gitee 仓库与 token');
+    toast('先在设置里填写仓库与 token');
     return;
   }
   try {
@@ -362,6 +376,200 @@ async function manualSync() {
     toast(`同步失败：${e.message || e}`);
   }
   updateSyncSettings();
+}
+
+/**
+ * The import starts on the settings page, so it ends there too: after a file
+ * or folder import the user stays on 导入与存储 instead of being dropped into
+ * the editor with the new tab.
+ */
+function returnToSettingsStorage() {
+  const dialog = $('#settings-dialog');
+  // A closed settings page stays closed: the import must not drag the user
+  // back into a dialog they left on purpose.
+  if (!dialog || dialog.hidden) return;
+  selectSettingsCategory('storage', true);
+}
+
+/** Run an import that was started from the settings page and come back. */
+async function runSettingsImport(action) {
+  setImportKeepsSettings(true);
+  try {
+    await action();
+  } finally {
+    setImportKeepsSettings(false);
+    returnToSettingsStorage();
+  }
+}
+
+/** The open document is the only project that can have unsaved changes. */
+function markOpenProjectDirty(projects) {
+  const doc = activeDoc();
+  if (!doc || !doc.projectId) return;
+  const target = projects.find((project) => project.projectId === doc.projectId);
+  if (!target) return;
+  target.dirty = Boolean(doc.dirty || state.saveStatus?.status === 'saving');
+}
+
+/** Rows of the first-sync preview: what would be written to the cloud. */
+function renderSyncPreview(items) {
+  const box = $('#sync-preview');
+  const list = $('#sync-preview-list');
+  if (!box || !list) return;
+  list.replaceChildren();
+  for (const item of items || []) {
+    const row = document.createElement('li');
+    row.textContent = `${item.name} · ${item.text}`;
+    list.appendChild(row);
+  }
+  box.hidden = false;
+}
+
+function hideSyncPreview() {
+  const box = $('#sync-preview');
+  if (box) box.hidden = true;
+}
+
+/** Library level status for the settings page: counts and last run. */
+async function refreshLibraryStatus() {
+  const statusEl = $('#sync-library-status');
+  const detailEl = $('#sync-library-detail');
+  if (!statusEl) return;
+  const info = libraryStatus();
+  if (!info.configured) {
+    statusEl.textContent = '未配置同步后端';
+    if (detailEl) detailEl.textContent = '填写仓库与令牌后即可同步整个工程库。';
+    return;
+  }
+  const total = await countLibraryProjects().catch(() => 0);
+  statusEl.textContent = `本机 ${total} 个工程 · 已同步 ${info.synced} 个`;
+  const summary = info.summary;
+  const parts = [];
+  if (summary) {
+    if (summary.upload) parts.push(`待上传 ${summary.upload}`);
+    if (summary.download) parts.push(`待拉取 ${summary.download}`);
+    if (summary.import) parts.push(`云端待导入 ${summary.import}`);
+    if (summary.conflict) parts.push(`冲突 ${summary.conflict}`);
+    if (summary.skip) parts.push(`跳过 ${summary.skip}`);
+  }
+  const last = info.lastRun && info.lastRun.at ? `上次同步 ${formatStamp(info.lastRun.at)}` : '尚未同步';
+  if (detailEl) detailEl.textContent = [last, ...parts].join(' · ');
+}
+
+/**
+ * Apply what the sync controller decided for the local library.
+ * The controller moves bytes; only the shell may write local records.
+ */
+async function applyLibrarySync(out, { expectedSession, expectedRevision }) {
+  const openId = activeDoc()?.projectId || null;
+  let imported = 0;
+  let updated = 0;
+  let conflicted = 0;
+  for (const item of out.applied || []) {
+    if (item.kind === 'import') {
+      const rec = await importRemoteToLibrary({
+        bytes: item.bytes,
+        key: item.key,
+        sha: item.sha,
+        hash: item.hash,
+        backendId: out.backendId,
+      });
+      if (rec) imported += 1;
+      continue;
+    }
+    if (item.projectId === openId) {
+      const ok = await applyRemoteDocument(
+        { bytes: item.bytes, sha: item.sha, hash: item.hash },
+        false,
+        item.key,
+        expectedSession,
+        expectedRevision,
+        out.backendId
+      );
+      if (ok) updated += 1;
+      continue;
+    }
+    const ok = await applyRemoteToLibrary({
+      projectId: item.projectId,
+      name: item.name,
+      bytes: item.bytes,
+    });
+    if (ok) {
+      // The local record now matches the remote file: advance the baseline
+      // so the next run does not pull the same bytes again.
+      markPulled(item.projectId, item.name, item.key, item.sha, item.hash, undefined, 'synced', out.backendId);
+      updated += 1;
+    }
+  }
+  for (const item of out.conflicts || []) {
+    // The open document resolves the conflict the established way: the local
+    // version is already uploaded as a conflict copy, the cloud version is
+    // loaded. Closed projects keep their local bytes until they are opened.
+    if (item.projectId === openId && item.bytes) {
+      const ok = await applyRemoteDocument(
+        { bytes: item.bytes, sha: item.sha, hash: item.hash },
+        true,
+        item.key,
+        expectedSession,
+        expectedRevision,
+        out.backendId
+      );
+      if (ok) conflicted += 1;
+      continue;
+    }
+    conflicted += 1;
+  }
+  return { imported, updated, conflicted };
+}
+
+/**
+ * Sync the whole project library against the active backend.
+ * The shell lists the local records, the controller plans and moves bytes,
+ * and the shell applies what has to land in the local library.
+ */
+async function syncAllProjects({ confirm = false } = {}) {
+  if (!configStatus().configured) {
+    toast('先在设置里填写仓库与 token');
+    return;
+  }
+  const button = $('#sync-all');
+  if (button) button.disabled = true;
+  const expectedSession = state.session;
+  const expectedRevision = state.session ? state.session.revision() : null;
+  try {
+    const projects = await listLibraryProjects();
+    markOpenProjectDirty(projects);
+    const out = await syncLibrary({ projects, confirm });
+    if (out.action === 'preview') {
+      renderSyncPreview(out.preview);
+      toast('首次同步需要确认');
+      return;
+    }
+    if (out.action === 'disabled') {
+      toast('同步未配置');
+      return;
+    }
+    hideSyncPreview();
+    const applied = await applyLibrarySync(out, { expectedSession, expectedRevision });
+    if (applied.imported || applied.updated || applied.conflicted) {
+      // Home may still be on screen behind the settings dialog; refresh the
+      // gallery in place so an imported project shows up right away.
+      await refreshProjectsList();
+    }
+    const parts = [];
+    if (out.uploaded.length) parts.push(`上传 ${out.uploaded.length}`);
+    if (applied.updated) parts.push(`拉取 ${applied.updated}`);
+    if (applied.imported) parts.push(`导入 ${applied.imported}`);
+    if (applied.conflicted) parts.push(`冲突 ${applied.conflicted}`);
+    if (out.skipped.length) parts.push(`跳过 ${out.skipped.length}`);
+    toast(parts.length ? `同步完成：${parts.join(' · ')}` : '工程库已是最新');
+  } catch (e) {
+    toast(`同步失败：${e.message || e}`);
+  } finally {
+    if (button) button.disabled = false;
+    await refreshLibraryStatus();
+    updateSyncSettings();
+  }
 }
 
 function formatSize(bytes) {
@@ -467,7 +675,7 @@ async function loadCloudList() {
 
 const SETTINGS_CATS = {
   appearance: '外观',
-  sync: '同步 · Gitee',
+  sync: '同步 · 私有仓库',
   storage: '导入与存储',
   editor: '编辑',
   author: '作者',
@@ -2276,10 +2484,12 @@ function saveAuthorForm() {
 function openSettings(category = 'appearance', options = {}) {
   if (themeDraft) void cancelThemeEditor({ navigate: false, notify: true });
   const cred = loadCredentials();
+  $('#sync-provider').value = cred?.provider || 'gitee';
   $('#sync-repo').value = cred?.repo || '';
   $('#sync-token').value = cred?.token || '';
   updateSyncSettings();
   updateCloudHint();
+  void refreshLibraryStatus();
   syncHandControls();
   syncEditorPrefs();
   syncAuthorForm();
@@ -3673,7 +3883,7 @@ function wire() {
   $('#file-input').addEventListener('change', async (e) => {
     const file = e.target.files && e.target.files[0];
     e.target.value = '';
-    if (file) await openFile(file);
+    if (file) await runSettingsImport(() => openFile(file));
   });
 
   $('#btn-save').addEventListener('click', saveNow);
@@ -3956,13 +4166,14 @@ function wire() {
         toast('文件夹里没有 .pxproj 工程文件');
         return;
       }
-      await importFolderFiles(files);
+      await runSettingsImport(() => importFolderFiles(files));
     } catch (e) {
       toast(`无法导入文件夹：${e.message || e}`);
     }
   };
   $('#settings-import').addEventListener('click', () => {
-    $('#settings-dialog').hidden = true;
+    // The settings page stays open behind the chooser: the import ends on
+    // the page it started on.
     $('#projects-dialog').hidden = true;
     importDialog.hidden = false;
     $('#import-choose-file').focus();
@@ -3978,7 +4189,7 @@ function wire() {
     event.target.value = '';
     try {
       const entries = await readFolderEntries(files);
-      await importFolderFiles(entries);
+      await runSettingsImport(() => importFolderFiles(entries));
     } catch (e) {
       toast(`无法导入文件夹：${e.message || e}`);
     }
@@ -3994,7 +4205,11 @@ function wire() {
   $('#timeline-close').addEventListener('click', () => setTimelineOpen(false));
   $('#sync-save').addEventListener('click', () => {
     try {
-      saveCredentials({ repo: $('#sync-repo').value.trim(), token: $('#sync-token').value.trim() });
+      saveCredentials({
+        provider: $('#sync-provider').value,
+        repo: $('#sync-repo').value.trim(),
+        token: $('#sync-token').value.trim(),
+      });
       toast('同步已启用');
       updateSyncSettings();
       updateCloudHint();
@@ -4004,6 +4219,7 @@ function wire() {
   });
   $('#sync-clear').addEventListener('click', () => {
     clearCredentials();
+    $('#sync-provider').value = 'gitee';
     $('#sync-repo').value = '';
     $('#sync-token').value = '';
     updateSyncSettings();
@@ -4012,6 +4228,12 @@ function wire() {
   });
   $('#cloud-refresh').addEventListener('click', refreshCloudList);
   $('#sync-now').addEventListener('click', manualSync);
+  $('#sync-all').addEventListener('click', () => { void syncAllProjects(); });
+  $('#sync-preview-confirm').addEventListener('click', () => { void syncAllProjects({ confirm: true }); });
+  $('#sync-preview-cancel').addEventListener('click', () => {
+    hideSyncPreview();
+    toast('已取消首次同步');
+  });
   $('#btn-export').addEventListener('click', exportPngFlow);
 
   $('#doc-name').addEventListener('change', () => {

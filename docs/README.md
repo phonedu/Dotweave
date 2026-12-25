@@ -9,7 +9,7 @@ Pixweft的公开文档分为用户文档与开发者文档；全部文档自包�
 | [USER-GUIDE.md](USER-GUIDE.md) | 第一次使用、工具、图层/帧、选区、导入导出、主题、触控与快捷键 |
 | [FEATURES.md](FEATURES.md) | 产品概念、能力清单、适用/不适用 |
 | [DATA-SAFETY.md](DATA-SAFETY.md) | **数据安全总说明：导入=复制、删除/迁移边界、备份/恢复与同步约定** |
-| [DATA-AND-SYNC.md](DATA-AND-SYNC.md) | 数据位置、备份、`.pxproj`、Gitee 同步与冲突副本 |
+| [DATA-AND-SYNC.md](DATA-AND-SYNC.md) | 数据位置、备份、`.pxproj`、私有仓库同步与冲突副本 |
 | [RECOVERY.md](RECOVERY.md) | 常见恢复、陈旧缓存、故障排查 |
 | [LIMITS.md](LIMITS.md) | 当前已知限制与不做的事 |
 | [FAQ.md](FAQ.md) | 常见问题 |

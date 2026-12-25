@@ -5,7 +5,7 @@ import path from "node:path";
 import * as harness from "./harness.mjs";
 
 const {
-ROOT, WEB, DB_VERSION, MIME, serve, assert, passed, runStep, waitSession, PNG_CRC_TABLE, pngCrc32, makeTestPng, ASEPRITE_FIXTURES, asepriteFixture, openMore, openSettingsImport, newCanvas, drawStroke, saveNow, waitToast, frameIds, layerInfo, assertGroupBlock, frameDurations, setNumberField, samplePixel, pointForPixel, pngPixel, dragPixels, openPlaybackSettings, openTool, selectToolMode, clickCanvasPixel, rgbaAt, exportedPngBytes, setForegroundHex, readEditorDb, CRC_TABLE, crc32, buildZip, pngChunk, rgbaPng, readStoredZip, pngWithDeclaredSize, jpegWithDeclaredSize, webpWithDeclaredSize, hostileProject, importEvil,
+ROOT, WEB, DB_VERSION, MIME, serve, assert, passed, runStep, waitSession, PNG_CRC_TABLE, pngCrc32, makeTestPng, ASEPRITE_FIXTURES, asepriteFixture, openMore, openSettingsImport, closeSettings, newCanvas, drawStroke, saveNow, waitToast, frameIds, layerInfo, assertGroupBlock, frameDurations, setNumberField, samplePixel, pointForPixel, pngPixel, dragPixels, openPlaybackSettings, openTool, selectToolMode, clickCanvasPixel, rgbaAt, exportedPngBytes, setForegroundHex, readEditorDb, CRC_TABLE, crc32, buildZip, pngChunk, rgbaPng, readStoredZip, pngWithDeclaredSize, jpegWithDeclaredSize, webpWithDeclaredSize, hostileProject, importEvil,
 } = harness;
 
 export async function run(ctx) {
@@ -934,7 +934,7 @@ export async function run(ctx) {
     await runStep("all settings categories render across themes and viewports", async () => {
       const cats = [
         ["appearance", "外观"], ["editor", "编辑"], ["author", "作者"],
-        ["sync", "同步 · Gitee"], ["storage", "导入与存储"], ["about", "关于"],
+        ["sync", "同步 · 私有仓库"], ["storage", "导入与存储"], ["about", "关于"],
       ];
       const previousTheme = await page.evaluate(() => document.documentElement.getAttribute("data-theme"));
       for (const vp of [{ w: 1280, h: 800, mobile: false }, { w: 390, h: 844, mobile: true }]) {
@@ -1116,5 +1116,322 @@ export async function run(ctx) {
       assert(two.a1 === two.a2 && two.b1 === two.b2 && two.rowB === one.rowB,
         `checker lost 4 canvas-pixel alignment after pan: ${JSON.stringify(two)}`);
       await page.evaluate(({ grid, zoom }) => { window.__pt.ui.grid = grid; window.__pt.ui.zoom = zoom; window.__pt.refreshCanvas(); }, { grid: previousGrid, zoom: previousZoom });
+    });
+    await runStep("a settings import ends on the settings page it started on", async () => {
+      await newCanvas(page, 16, 16, "settings-import-source");
+      await saveNow(page);
+      const bytes = await page.evaluate(() => Array.from(window.__pt.session().to_bytes()));
+      const file = path.join(os.tmpdir(), `px-settings-import-${process.pid}-${Date.now()}.pxproj`);
+      writeFileSync(file, Buffer.from(bytes));
+      const before = await page.evaluate(() => window.__pt.docs().length);
+      try {
+        await page.evaluate(() => window.__openSettings("storage"));
+        await page.locator("#settings-import").click();
+        await page.locator("#import-choose-file").click();
+        await page.setInputFiles("#file-input", file);
+        await page.waitForFunction(
+          (count) => window.__pt.docs().length > count,
+          before,
+          { timeout: 15000 }
+        );
+        // The import must not drop the user into the editor.
+        await page.waitForSelector("#settings-dialog:not([hidden])", { timeout: 10000 });
+        const panel = await page.evaluate(
+          () => document.querySelector("[data-settings-panel].on")?.dataset.settingsPanel
+        );
+        assert(panel === "storage", `the import ended on the ${panel} panel instead of the import page`);
+        assert(
+          (await page.evaluate(() => window.__pt.docs().length)) > before,
+          "the imported project was not opened"
+        );
+      } finally {
+        rmSync(file, { force: true });
+        await closeSettings(page);
+      }
+    });
+    await runStep("the library sync previews the first sync and uploads every project after confirming", async () => {
+      await newCanvas(page, 16, 16, "library-sync-one");
+      await saveNow(page);
+      await newCanvas(page, 16, 16, "library-sync-two");
+      await saveNow(page);
+      await page.evaluate(() => {
+        localStorage.removeItem("pixeltool:sync:v2:state");
+        localStorage.removeItem("pixeltool:sync:v2:secrets");
+      });
+      const requests = [];
+      const routePattern = "**/api/v5/repos/owner/repo/contents/projects**";
+      await page.route(routePattern, async (route) => {
+        const request = route.request();
+        requests.push({ method: request.method(), url: request.url() });
+        const headers = { "access-control-allow-origin": "*" };
+        if (request.method() === "GET") {
+          await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            headers,
+            body: JSON.stringify([]),
+          });
+          return;
+        }
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          headers,
+          body: JSON.stringify({ sha: `lib-sha-${requests.length}` }),
+        });
+      });
+      try {
+        await page.evaluate(() => window.__openSettings("sync"));
+        await page.locator("#sync-repo").fill("owner/repo");
+        await page.locator("#sync-token").fill("token");
+        await page.locator("#sync-save").click();
+        await page.locator("#sync-all").click();
+        await page.waitForSelector("#sync-preview:not([hidden])", { timeout: 15000 });
+        const rows = await page.locator("#sync-preview-list li").count();
+        assert(rows >= 2, `the first sync preview listed ${rows} rows`);
+        assert(
+          requests.filter((entry) => entry.method !== "GET").length === 0,
+          "the first sync wrote to the remote before the user confirmed"
+        );
+        await page.locator("#sync-preview-confirm").click();
+        await page.waitForFunction(
+          () => document.querySelector("#sync-preview").hidden,
+          undefined,
+          { timeout: 20000 }
+        );
+        const uploads = requests.filter((entry) => entry.method !== "GET");
+        assert(uploads.length >= 2, `the confirmed sync uploaded ${uploads.length} projects`);
+        await page.waitForFunction(
+          () => /已同步/.test(document.querySelector("#sync-library-status")?.textContent || ""),
+          undefined,
+          { timeout: 15000 }
+        );
+      } finally {
+        await page.unroute(routePattern);
+        await page.evaluate(() => {
+          localStorage.removeItem("pixeltool:sync:v2:state");
+          localStorage.removeItem("pixeltool:sync:v2:secrets");
+        });
+        await closeSettings(page);
+      }
+    });
+    await runStep("the library sync refreshes the visible project gallery", async () => {
+      // A project that only exists on the remote: keep its bytes, drop the
+      // local record, then let the sync import it again.
+      await newCanvas(page, 16, 16, "gallery-remote-only");
+      await saveNow(page);
+      const remoteId = await page.evaluate(() => window.__pt.session().project_id());
+      const remoteBytes = await page.evaluate(() => Array.from(window.__pt.session().to_bytes()));
+      // Keep a live document, then drop the local record of the first one so
+      // the sync can import it as a new project.
+      await newCanvas(page, 16, 16, "gallery-keep-alive");
+      await saveNow(page);
+      await page.locator("#btn-home").click();
+      await page.waitForSelector("#projects-list .project-item", { timeout: 10000 });
+      const moreProjects = page.locator("#projects-more");
+      if (await moreProjects.isVisible()) await moreProjects.click();
+      const card = page.locator(`.project-item[data-id="${remoteId}"]`);
+      await card.locator(".project-menu-btn").click();
+      await card.locator(".project-action").filter({ hasText: "删除" }).click();
+      await page.waitForSelector("#project-action-dialog:not([hidden])", { timeout: 10000 });
+      await page.locator("#project-action-ok").click();
+      await page.waitForFunction(
+        (id) => ![...document.querySelectorAll(".project-item")].some((item) => item.dataset.id === id),
+        remoteId,
+        { timeout: 10000 }
+      );
+      // The gallery only shows the first four projects; an imported project
+      // would land in the collapsed part and stay invisible. Expand it so
+      // the refresh has something visible to prove.
+      const expanded = await page.evaluate(
+        () => document.querySelector("#projects-list")?.classList.contains("expanded")
+      );
+      if (!expanded) {
+        const moreButton = page.locator("#projects-more");
+        if (await moreButton.isVisible()) await moreButton.click();
+      }
+      // Phone layout: Home stays on screen behind the settings dialog.
+      await page.setViewportSize({ width: 390, height: 844 });
+      const remoteBase64 = Buffer.from(remoteBytes).toString("base64");
+      const routePattern = "**/api/v5/repos/owner/repo/contents/projects**";
+      await page.route(routePattern, async (route) => {
+        const request = route.request();
+        const headers = { "access-control-allow-origin": "*" };
+        const isDir = /\/contents\/projects(\?|$)/.test(request.url());
+        if (request.method() === "GET") {
+          await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            headers,
+            body: JSON.stringify(
+              isDir
+                ? [{ type: "file", name: `${remoteId}.pxproj`, sha: "remote-sha-1", size: remoteBytes.length }]
+                : { content: remoteBase64, sha: "remote-sha-1", size: remoteBytes.length }
+            ),
+          });
+          return;
+        }
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          headers,
+          body: JSON.stringify({ sha: "remote-sha-1" }),
+        });
+      });
+      try {
+        await page.evaluate(() => {
+          localStorage.removeItem("pixeltool:sync:v2:state");
+          localStorage.removeItem("pixeltool:sync:v2:secrets");
+        });
+        await page.evaluate(() => window.__openSettings("sync"));
+        await page.locator("#sync-repo").fill("owner/repo");
+        await page.locator("#sync-token").fill("token");
+        await page.locator("#sync-save").click();
+        await page.locator("#sync-all").click();
+        await page.waitForSelector("#sync-preview:not([hidden])", { timeout: 15000 });
+        await page.locator("#sync-preview-confirm").click();
+        await page.waitForFunction(
+          () => document.querySelector("#sync-preview").hidden,
+          undefined,
+          { timeout: 20000 }
+        );
+        // The gallery behind the settings must show the imported project
+        // without reopening Home.
+        await page.waitForFunction(
+          (id) => [...document.querySelectorAll("#projects-list .project-item")].some(
+            (item) => item.dataset.id === id && item.getClientRects().length > 0
+          ),
+          remoteId,
+          { timeout: 15000 }
+        );
+      } finally {
+        await page.unroute(routePattern);
+        await page.evaluate(() => {
+          localStorage.removeItem("pixeltool:sync:v2:state");
+          localStorage.removeItem("pixeltool:sync:v2:secrets");
+        });
+        await closeSettings(page);
+        await page.setViewportSize({ width: 1280, height: 800 });
+      }
+    });
+    await runStep("a push that does not land tells the user the change stayed local", async () => {
+      await page.evaluate(() => {
+        localStorage.removeItem("pixeltool:sync:v2:state");
+        localStorage.removeItem("pixeltool:sync:v2:secrets");
+      });
+      const routePattern = "**/api/v5/repos/owner/repo/contents/projects**";
+      await page.route(routePattern, async (route) => {
+        const request = route.request();
+        const headers = { "access-control-allow-origin": "*" };
+        if (request.method() === "GET") {
+          await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            headers,
+            body: JSON.stringify([]),
+          });
+          return;
+        }
+        await route.fulfill({
+          status: 409,
+          contentType: "application/json",
+          headers,
+          body: JSON.stringify({ message: "conflict" }),
+        });
+      });
+      try {
+        await page.evaluate(() => window.__openSettings("sync"));
+        await page.locator("#sync-repo").fill("owner/repo");
+        await page.locator("#sync-token").fill("token");
+        await page.locator("#sync-save").click();
+        await closeSettings(page);
+        // Home may still be open behind the editor; close it so the canvas
+        // is clickable again.
+        await page.evaluate(() => {
+          const dialog = document.querySelector("#projects-dialog");
+          if (dialog) dialog.hidden = true;
+        });
+        await newCanvas(page, 16, 16, "push-notice");
+        await saveNow(page);
+        // The push is debounced and rate limited, so the notice can take
+        // up to the minimum push interval to appear.
+        await page.waitForFunction(
+          () => /未上云/.test(document.querySelector("#toast")?.textContent || ""),
+          undefined,
+          { timeout: 45000 }
+        );
+      } finally {
+        await page.unroute(routePattern);
+        await page.evaluate(() => {
+          localStorage.removeItem("pixeltool:sync:v2:state");
+          localStorage.removeItem("pixeltool:sync:v2:secrets");
+        });
+        await closeSettings(page);
+      }
+    });
+    await runStep("the settings page can switch the sync backend to GitHub", async () => {
+      await page.evaluate(() => {
+        localStorage.removeItem("pixeltool:sync:v2:state");
+        localStorage.removeItem("pixeltool:sync:v2:secrets");
+      });
+      const requests = [];
+      const routePattern = "**/api.github.com/repos/owner/repo/contents/**";
+      await page.route(routePattern, async (route) => {
+        const request = route.request();
+        requests.push({ method: request.method(), url: request.url() });
+        const headers = {
+          "access-control-allow-origin": "*",
+          "access-control-allow-headers": "*",
+          "access-control-allow-methods": "*",
+        };
+        if (request.method() === "GET") {
+          await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            headers,
+            body: JSON.stringify([]),
+          });
+          return;
+        }
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          headers,
+          body: JSON.stringify({ content: { sha: "gh-sha-1" } }),
+        });
+      });
+      try {
+        await page.evaluate(() => window.__openSettings("sync"));
+        await page.locator("#sync-provider").selectOption("github");
+        await page.locator("#sync-repo").fill("owner/repo");
+        await page.locator("#sync-token").fill("gh-token");
+        await page.locator("#sync-save").click();
+        const backend = await page.evaluate(() => {
+          const raw = JSON.parse(localStorage.getItem("pixeltool:sync:v2:state") || "{}");
+          return raw.activeBackendId || null;
+        });
+        assert(backend === "github:owner/repo", `the active backend is ${backend}`);
+        await page.locator("#sync-all").click();
+        await page.waitForSelector("#sync-preview:not([hidden])", { timeout: 15000 });
+        await page.locator("#sync-preview-confirm").click();
+        await page.waitForFunction(
+          () => document.querySelector("#sync-preview").hidden,
+          undefined,
+          { timeout: 20000 }
+        );
+        const writes = requests.filter((entry) => entry.method !== "GET");
+        assert(writes.length >= 1, "the GitHub backend wrote no project");
+        assert(
+          writes.every((entry) => entry.url.includes("/contents/projects/")),
+          "the GitHub write did not use the projects/ directory"
+        );
+      } finally {
+        await page.unroute(routePattern);
+        await page.evaluate(() => {
+          localStorage.removeItem("pixeltool:sync:v2:state");
+          localStorage.removeItem("pixeltool:sync:v2:secrets");
+        });
+        await closeSettings(page);
+      }
     });
 }

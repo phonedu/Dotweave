@@ -6,7 +6,7 @@ import * as harness from "./harness.mjs";
 import { storeZip } from "../../src/web/zip.js";
 
 const {
-ROOT, WEB, DB_VERSION, MIME, serve, assert, passed, runStep, waitSession, PNG_CRC_TABLE, pngCrc32, makeTestPng, ASEPRITE_FIXTURES, asepriteFixture, openMore, openSettingsImport, newCanvas, drawStroke, saveNow, waitToast, frameIds, layerInfo, assertGroupBlock, frameDurations, setNumberField, samplePixel, pointForPixel, pngPixel, dragPixels, openPlaybackSettings, openTool, selectToolMode, clickCanvasPixel, rgbaAt, exportedPngBytes, setForegroundHex, readEditorDb, CRC_TABLE, crc32, buildZip, pngChunk, rgbaPng, readStoredZip, pngWithDeclaredSize, jpegWithDeclaredSize, webpWithDeclaredSize, hostileProject, importEvil,
+ROOT, WEB, DB_VERSION, MIME, serve, assert, passed, runStep, waitSession, PNG_CRC_TABLE, pngCrc32, makeTestPng, ASEPRITE_FIXTURES, asepriteFixture, openMore, openSettingsImport, closeSettings, newCanvas, drawStroke, saveNow, waitToast, frameIds, layerInfo, assertGroupBlock, frameDurations, setNumberField, samplePixel, pointForPixel, pngPixel, dragPixels, openPlaybackSettings, openTool, selectToolMode, clickCanvasPixel, rgbaAt, exportedPngBytes, setForegroundHex, readEditorDb, CRC_TABLE, crc32, buildZip, pngChunk, rgbaPng, readStoredZip, pngWithDeclaredSize, jpegWithDeclaredSize, webpWithDeclaredSize, hostileProject, importEvil,
 } = harness;
 
 function readProjectRecords(page) {
@@ -163,6 +163,7 @@ export async function run(ctx) {
         await imported.locator("#settings-import").click();
         await imported.locator("#import-choose-file").click();
         await imported.setInputFiles("#file-input", file);
+        await closeSettings(imported);
         await imported.waitForFunction(
           (expected) => window.__pt.session().project_id() !== expected,
           sourceId,
@@ -230,6 +231,7 @@ export async function run(ctx) {
         await imported.locator("#settings-import").click();
         await imported.locator("#import-choose-file").click();
         await imported.setInputFiles("#file-input", zipPath);
+        await closeSettings(imported);
         await imported.waitForFunction(() => !document.querySelector("#loss-dialog").hidden, undefined, { timeout: 10000 });
         assert((await imported.locator("#loss-title").textContent()) === "备份导入结果",
           "backup import report missing");
@@ -309,6 +311,7 @@ export async function run(ctx) {
           imported.locator("#import-choose-folder").click(),
         ]);
         await chooser.setFiles(folder);
+        await closeSettings(imported);
         await imported.waitForFunction(() => !document.querySelector("#loss-dialog").hidden, undefined, { timeout: 10000 });
         assert((await imported.locator("#loss-title").textContent()) === "文件夹导入结果",
           "folder import report missing");
@@ -570,6 +573,7 @@ export async function run(ctx) {
           imported.locator("#import-choose-folder").click(),
         ]);
         await chooser.setFiles(folder);
+        await closeSettings(imported);
         await imported.waitForFunction(() => !document.querySelector("#loss-dialog").hidden, undefined, { timeout: 10000 });
         assert((await imported.locator("#loss-title").textContent()) === "文件夹导入结果",
           "partial folder report missing");

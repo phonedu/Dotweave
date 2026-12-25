@@ -11,7 +11,7 @@
     "check:web": "node scripts/check-web.mjs",
     "check:ui-doc": "node scripts/check-ui-doc.mjs",
     "check:ui-raw": "node scripts/check-ui-raw.mjs",
-    "test:sync": "node --experimental-default-type=module --test scripts/sync-provider.test.mjs scripts/sync-core.test.mjs scripts/sync-matrix.test.mjs",
+    "test:sync": "node --experimental-default-type=module --test scripts/sync-provider.test.mjs scripts/sync-core.test.mjs scripts/sync-matrix.test.mjs scripts/sync-library.test.mjs scripts/sync-github.test.mjs",
     "test:themes": "node --experimental-default-type=module --test scripts/themes.test.mjs",
     "test:theme-repo": "node --experimental-default-type=module --test scripts/theme-repo.test.mjs",
     "test:persistence": "node --experimental-default-type=module --test scripts/persistence.test.mjs scripts/save-coordinator.test.mjs scripts/export-policy.test.mjs scripts/backup.test.mjs scripts/folder-import.test.mjs scripts/project-copies.test.mjs",

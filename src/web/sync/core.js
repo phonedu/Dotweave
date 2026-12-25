@@ -228,7 +228,9 @@ export function planBackendSync({ localProjects = [], remoteFiles = [], baseline
   }
   for (const project of localProjects) {
     const base = baselines[project.projectId] || null;
-    const remoteKey = base?.remoteKey || project.projectId;
+    // A project may carry the remote key it was adopted under (pre-v5
+    // remotes were keyed by the project name); the baseline wins over it.
+    const remoteKey = base?.remoteKey || project.remoteKey || project.projectId;
     const remote = remoteByKey.get(remoteKey) || null;
     plans.push(planProjectSync({
       projectId: project.projectId,

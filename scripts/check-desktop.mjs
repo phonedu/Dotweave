@@ -52,6 +52,8 @@ if (!errors.length) {
     "http://ipc.localhost",
     "https://gitee.com",
     "https://*.gitee.com",
+    // The GitHub Contents API is a sync backend, like the theme repo.
+    "https://api.github.com",
     "https://raw.githubusercontent.com",
   ]);
   const unexpectedConnectHosts = connectHosts.filter((host) => !allowedConnectHosts.has(host));

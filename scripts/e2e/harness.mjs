@@ -123,6 +123,17 @@ async function openSettingsImport(page) {
   await page.evaluate(() => window.__openSettings("storage"));
   await page.locator("#settings-import").click();
   await page.locator("#import-choose-file").click();
+  // A settings import now ends on the settings page. Steps that go on to
+  // drive the editor close it here, before the file is even chosen.
+  await closeSettings(page);
+}
+
+/** Close the settings page; the import that started there ends on it. */
+async function closeSettings(page) {
+  await page.evaluate(() => {
+    const dialog = document.querySelector("#settings-dialog");
+    if (dialog) dialog.hidden = true;
+  });
 }
 
 // New document + name + one stroke + a forced save. Used by the multi-project
@@ -554,5 +565,5 @@ async function importEvil(page, name, buffer) {
 
 
 export {
-  ROOT, WEB, DB_VERSION, MIME, serve, assert, passed, runStep, waitSession, PNG_CRC_TABLE, pngCrc32, makeTestPng, ASEPRITE_FIXTURES, asepriteFixture, openMore, openSettingsImport, newCanvas, drawStroke, saveNow, waitToast, frameIds, layerInfo, assertGroupBlock, frameDurations, setNumberField, samplePixel, pointForPixel, pngPixel, dragPixels, openPlaybackSettings, openTool, selectToolMode, clickCanvasPixel, rgbaAt, exportedPngBytes, setForegroundHex, readEditorDb, CRC_TABLE, crc32, buildZip, pngChunk, rgbaPng, readStoredZip, pngWithDeclaredSize, jpegWithDeclaredSize, webpWithDeclaredSize, hostileProject, importEvil,
+  ROOT, WEB, DB_VERSION, MIME, serve, assert, passed, runStep, waitSession, PNG_CRC_TABLE, pngCrc32, makeTestPng, ASEPRITE_FIXTURES, asepriteFixture, openMore, openSettingsImport, closeSettings, newCanvas, drawStroke, saveNow, waitToast, frameIds, layerInfo, assertGroupBlock, frameDurations, setNumberField, samplePixel, pointForPixel, pngPixel, dragPixels, openPlaybackSettings, openTool, selectToolMode, clickCanvasPixel, rgbaAt, exportedPngBytes, setForegroundHex, readEditorDb, CRC_TABLE, crc32, buildZip, pngChunk, rgbaPng, readStoredZip, pngWithDeclaredSize, jpegWithDeclaredSize, webpWithDeclaredSize, hostileProject, importEvil,
 };

@@ -1451,7 +1451,8 @@ html[data-hand="left"] #panels.collapsed {
   backdrop-filter: blur(6px);
   z-index: 69;
 }
-#loss-dialog { z-index: 70; }
+/* The import report opens on top of the settings page it started from. */
+#loss-dialog { z-index: 79; }
 #settings-dialog { z-index: 72; }
 #tag-dialog { z-index: 73; }
 #new-dialog { z-index: 74; }
@@ -1953,6 +1954,21 @@ html[data-hand="left"] #panels.collapsed {
 .settings-note { margin: 12px 0 0; font-size: 13px; line-height: 1.55; color: var(--text-secondary); }
 
 #settings-dialog .cloud-group { margin-bottom: 8px; }
+/* First-sync preview: the rows are the decision the user has to make */
+#settings-dialog .sync-preview-list {
+  margin: 0;
+  padding: 12px 20px;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 200px;
+  overflow-y: auto;
+  color: var(--text-secondary);
+  font-size: var(--font-13);
+  line-height: 1.5;
+}
+#settings-dialog .sync-preview-list li { overflow-wrap: anywhere; }
 #settings-dialog .cloud-list {
   display: flex;
   flex-direction: column;
@@ -3097,7 +3113,8 @@ body.timeline-resizing { cursor: ns-resize; user-select: none; }
   color: var(--text-secondary);
   font-size: var(--font-12);
 }
-#settings-dialog .settings-row input {
+#settings-dialog .settings-row input,
+#settings-dialog .settings-row select {
   width: 100%;
   height: 36px;
   padding: 0 12px;
@@ -3107,6 +3124,7 @@ body.timeline-resizing { cursor: ns-resize; user-select: none; }
   color: var(--text-primary);
   font-size: var(--font-14);
 }
+#settings-dialog .settings-row select { font-family: inherit; }
 #settings-dialog .settings-row input:focus {
   border-color: var(--brand);
   outline: none;

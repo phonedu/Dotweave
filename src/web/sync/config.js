@@ -6,9 +6,11 @@
 export const SYNC_ENABLED = true;
 export const SYNC_PROVIDER = 'gitee';
 export const SYNC_API_BASE = 'https://gitee.com/api/v5';
+export const SYNC_GITHUB_API_BASE = 'https://api.github.com';
 export const SYNC_REMOTE_DIR = 'projects';
 
-// Verified against Gitee on : 2 MiB PUT and GET both succeed.
+// 2 MiB PUT and GET both succeed on Gitee and GitHub; the GitHub backend
+// was checked against a real private repository.
 // Larger projects must fail closed with a readable message.
 export const SYNC_MAX_BYTES = 2 * 1024 * 1024;
 

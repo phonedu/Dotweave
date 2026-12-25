@@ -59,7 +59,7 @@ import {
   pushSymmetry,
 } from './chrome.js';
 import { fitView, refreshCanvas } from './render.js';
-import { schedulePush, markRemoteAdopted } from './sync/index.js';
+import { schedulePush, markRemoteAdopted, hashBytes, pushNotice } from './sync/index.js';
 import init, { Session } from './pkg/pixel_wasm.js';
 import {
   createProjectUuid,
@@ -314,7 +314,15 @@ const saveCoordinator = createSaveCoordinator({
   createId: newProjectId,
   serialize: serializeDocForSave,
   activeDoc,
-  schedulePush: (job) => schedulePush(job),
+  schedulePush: (job) => schedulePush(job, {
+    onResult: (result) => {
+      // A push that lost the conditional write is not visible anywhere else;
+      // say so instead of letting the user believe the change is on the
+      // remote.
+      const notice = pushNotice(result);
+      if (notice) toast(notice);
+    },
+  }),
   rememberProject: (projectId) => {
     try {
       localStorage.setItem(LAST_PROJECT_KEY, projectId);
@@ -806,11 +814,19 @@ export async function importAsepriteBytes(bytes, fileName) {
   return result;
 }
 
+// An import that started on the settings page ends there: the settings
+// dialog stays open instead of dropping the user into the editor.
+let keepSettingsOnImport = false;
+
+export function setImportKeepsSettings(value) {
+  keepSettingsOnImport = Boolean(value);
+}
+
 function closeImportDialogs() {
   const projects = $('#projects-dialog');
   if (projects) projects.hidden = true;
   const settings = $('#settings-dialog');
-  if (settings) settings.hidden = true;
+  if (settings && !keepSettingsOnImport) settings.hidden = true;
   const chooser = $('#import-dialog');
   if (chooser) chooser.hidden = true;
 }
@@ -1012,6 +1028,118 @@ export async function importRemoteProject({ bytes, key, sha, hash, backendId }) 
   return ok ? doc : null;
 }
 
+/**
+ * Number of local project records.
+ * The metadata store answers this without reading a single project byte, so
+ * the settings page can show the library size cheaply.
+ */
+export async function countLibraryProjects() {
+  const records = await store.listProjects();
+  return records.length;
+}
+
+/**
+ * Every local project record with its content hash.
+ * The record id is the project id the sync layer uses, so the whole library
+ * can be planned without opening a document.
+ */
+export async function listLibraryProjects() {
+  const records = await store.listProjects();
+  const out = [];
+  for (const rec of records) {
+    let full = null;
+    try {
+      full = await store.loadProject(rec.id);
+    } catch {
+      // One unreadable record must not hide the rest of the library.
+      continue;
+    }
+    if (!full || !full.bytes) continue;
+    const bytes = full.bytes instanceof Uint8Array ? full.bytes : new Uint8Array(full.bytes);
+    out.push({
+      projectId: rec.id,
+      name: full.name || rec.name || '',
+      bytes,
+      hash: await hashBytes(bytes),
+      updatedAt: full.updatedAt || rec.updatedAt || 0,
+    });
+  }
+  return out;
+}
+
+/**
+ * Write remote bytes into an existing local record.
+ * The write is conditional on the record's timestamp: another tab that
+ * changed the project in the meantime wins, and the sync reports the project
+ * as skipped instead of overwriting newer local work.
+ */
+export async function applyRemoteToLibrary({ projectId, name, bytes }) {
+  const rec = await store.loadProject(projectId).catch(() => null);
+  if (!rec) return false;
+  try {
+    await store.saveProject(projectId, name || rec.name, bytes, rec.updatedAt, rec.thumbnail || null);
+    return true;
+  } catch (error) {
+    if (error && error.conflict) return false;
+    throw error;
+  }
+}
+
+/**
+ * Import a cloud project into the local library as a new record.
+ * The file's own project id is authoritative; a record with that id already
+ * in the library is never overwritten, so a cloud copy can never replace
+ * local work.
+ */
+export async function importRemoteToLibrary({ bytes, key, sha, hash, backendId }) {
+  let session;
+  try {
+    session = Session.from_bytes(bytes);
+  } catch (e) {
+    toast(`云端工程无法打开：${e.message || e}`);
+    return null;
+  }
+  let payload = bytes;
+  try {
+    const manifestId = session.project_id();
+    const manifestName = session.document_name();
+    const projectId = manifestId || key;
+    if (!projectId) {
+      toast('云端工程缺少标识，未导入');
+      return null;
+    }
+    const existing = await store.loadProject(projectId).catch(() => null);
+    if (existing) {
+      toast('云端工程已在本机，未覆盖');
+      return null;
+    }
+    // A pre-v5 file carries no project id: stamp the record key into the
+    // payload so the next sync recognises the same project.
+    if (!manifestId) {
+      try {
+        session.set_project_id(projectId);
+        payload = session.to_bytes();
+      } catch { /* keep the original bytes */ }
+    }
+    const name = manifestName && manifestName.trim() ? manifestName : (key || 'cloud');
+    await store.createProject(projectId, name, payload, null);
+    // Seed the baseline before the next run: without it the project would be
+    // uploaded a second time under a second remote key.
+    const seeded = markRemoteAdopted(projectId, name, key, sha, hash, undefined, backendId);
+    if (!seeded) toast('同步基线未保存；下次同步可能新建云端文件');
+    return { projectId, name };
+  } catch (error) {
+    if (error && error.conflict) {
+      toast('云端工程已在本机，未覆盖');
+      return null;
+    }
+    toast(`导入云端工程失败：${error.message || error}`);
+    return null;
+  } finally {
+    session.free();
+  }
+}
+
 export async function openStoredProject(id) {
   await startupSessionGate;
   // Already open: activate instead of duplicating the tab.
@@ -1153,12 +1281,46 @@ export async function openProjectsDialog(options = {}) {
   if ('home' in options) projectsExpanded = false;
   const dialog = $('#projects-dialog');
   const wasHidden = dialog.hidden;
+  dialog.classList.add('home');
+  const closeRow = document.querySelector('#projects-dialog .home-close-row');
+  if (closeRow) closeRow.hidden = projectsHomeMode;
+  $('#projects-new').onclick = () => {
+    dialog.hidden = true;
+    dialog.dispatchEvent(new CustomEvent('projects-new', { bubbles: true, detail: { fromHome: true } }));
+  };
+  $('#projects-cancel').onclick = () => {
+    dialog.hidden = true;
+  };
+
+  await renderProjectsGallery();
+  const homeShell = dialog.querySelector('.home-shell');
+  if (homeShell) homeShell.scrollTop = 0;
+  const capsule = $('#home-nav');
+  if (capsule) {
+    capsule.dataset.active = 'home';
+    capsule.classList.remove('enter');
+    if (wasHidden && document.documentElement.dataset.motionReady === '1') {
+      void capsule.offsetWidth;
+      capsule.classList.add('enter');
+    }
+  }
+  dialog.hidden = false;
+}
+
+/**
+ * Render the Home gallery from the current library records.
+ *
+ * Split out of openProjectsDialog so the list can be refreshed in place
+ * after the library changed (a sync import or a conflict copy) without
+ * touching the dialog state, the expansion mode or the scroll position.
+ */
+async function renderProjectsGallery() {
+  const dialog = $('#projects-dialog');
   const hero = $('#home-hero');
   const heroName = $('#home-hero-name');
   const heroMeta = $('#home-hero-meta');
   const heroImg = $('#home-hero-img');
   const heroKicker = $('#home-hero-kicker');
-  const closeRow = document.querySelector('#projects-dialog .home-close-row');
   const countStart = $('#projects-count');
   if (countStart) countStart.textContent = '';
   const list = $('#projects-list');
@@ -1171,16 +1333,6 @@ export async function openProjectsDialog(options = {}) {
   if (heroKicker) heroKicker.textContent = '继续上次';
   const moreStart = $('#projects-more');
   if (moreStart) moreStart.hidden = true;
-  dialog.classList.add('home');
-  if (closeRow) closeRow.hidden = projectsHomeMode;
-  $('#projects-new').onclick = () => {
-    dialog.hidden = true;
-    dialog.dispatchEvent(new CustomEvent('projects-new', { bubbles: true, detail: { fromHome: true } }));
-  };
-  $('#projects-cancel').onclick = () => {
-    dialog.hidden = true;
-  };
-
   let projects = null;
   try {
     projects = await store.listProjects();
@@ -1407,18 +1559,20 @@ export async function openProjectsDialog(options = {}) {
     }
   }
 
-  const homeShell = dialog.querySelector('.home-shell');
-  if (homeShell) homeShell.scrollTop = 0;
-  const capsule = $('#home-nav');
-  if (capsule) {
-    capsule.dataset.active = 'home';
-    capsule.classList.remove('enter');
-    if (wasHidden && document.documentElement.dataset.motionReady === '1') {
-      void capsule.offsetWidth;
-      capsule.classList.add('enter');
-    }
-  }
-  dialog.hidden = false;
+}
+
+/**
+ * Refresh the Home gallery when the library changed under it.
+ * Returns true when the gallery was on screen and got re-rendered.
+ */
+export async function refreshProjectsList() {
+  const dialog = $('#projects-dialog');
+  if (!dialog || dialog.hidden) return false;
+  const shell = dialog.querySelector('.home-shell');
+  const scrollTop = shell ? shell.scrollTop : 0;
+  await renderProjectsGallery();
+  if (shell) shell.scrollTop = scrollTop;
+  return true;
 }
 
 export async function openLastProject() {

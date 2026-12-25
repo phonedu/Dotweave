@@ -980,7 +980,7 @@
           <div class="settings-nav-group">
             <button type="button" data-settings-cat="sync">
                 <svg class="settings-nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.5-4.5"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.5 4.5"/><path d="M20 20v-4h-4"/></svg>
-                <span>同步 · Gitee</span><span class="settings-chev">›</span>
+                <span>同步 · 私有仓库</span><span class="settings-chev">›</span>
               </button>
             <button type="button" data-settings-cat="storage">
                 <svg class="settings-nav-icon" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg>
@@ -1146,11 +1146,17 @@
 
         <section class="settings-panel" data-settings-panel="sync">
           <div class="settings-section-row">
-            <p class="settings-section">同步 · Gitee 私有仓库</p>
-            <button class="settings-help-btn" type="button" aria-expanded="false" aria-controls="settings-help-popover" data-help-source="settings-help-text-6" aria-label="同步 · Gitee 私有仓库 说明"><span class="settings-help-mark" aria-hidden="true">?</span>说明</button>
+            <p class="settings-section">同步 · 私有仓库</p>
+            <button class="settings-help-btn" type="button" aria-expanded="false" aria-controls="settings-help-popover" data-help-source="settings-help-text-6" aria-label="同步 · 私有仓库 说明"><span class="settings-help-mark" aria-hidden="true">?</span>说明</button>
           </div>
-          <div class="settings-help-source" id="settings-help-text-6" hidden>凭据只保存在本机；同步只读写仓库的 projects/ 目录。</div>
+          <div class="settings-help-source" id="settings-help-text-6" hidden>凭据只保存在本机；同步只读写仓库的 projects/ 目录。可选 Gitee 或 GitHub 私有仓库（GitHub 需要带 repo 权限的访问令牌）。「同步全部工程」覆盖整个本机工程库；首次同步先给预览，删除不会传播到云端。</div>
           <div class="settings-group">
+            <label class="settings-row field"><span>同步后端</span>
+              <select id="sync-provider">
+                <option value="gitee">Gitee 私有仓库</option>
+                <option value="github">GitHub 私有仓库</option>
+              </select>
+            </label>
             <label class="settings-row field"><span>仓库</span>
               <input id="sync-repo" placeholder="owner/name" spellcheck="false" autocomplete="off">
             </label>
@@ -1172,9 +1178,25 @@
             </div>
             <div id="cloud-list" class="cloud-list">未配置时不可用</div>
           </div>
+          <div class="settings-section-row">
+            <p class="settings-section">工程库同步</p>
+          </div>
+          <div id="sync-library-card" class="settings-status-card" data-state="off">
+            <p id="sync-library-status" class="settings-status" aria-live="polite">未配置同步后端</p>
+            <p id="sync-library-detail" class="settings-note">填写仓库与令牌后即可同步整个工程库。</p>
+          </div>
+          <div id="sync-preview" class="settings-group" hidden>
+            <div class="settings-row"><span>首次同步预览 · 确认后才会写入云端</span></div>
+            <ul id="sync-preview-list" class="sync-preview-list"></ul>
+            <div class="settings-actions">
+              <button id="sync-preview-cancel" type="button">取消</button>
+              <button id="sync-preview-confirm" class="primary" type="button">确认并同步</button>
+            </div>
+          </div>
           <div class="settings-actions">
             <button id="sync-clear" type="button">清除</button>
-            <button id="sync-now" type="button">立即同步</button>
+            <button id="sync-now" type="button">立即同步当前工程</button>
+            <button id="sync-all" type="button">同步全部工程</button>
             <button id="sync-save" class="primary" type="button">保存并启用</button>
           </div>
         </section>

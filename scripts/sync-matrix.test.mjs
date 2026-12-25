@@ -9,8 +9,10 @@ import {
   hashBytes,
   markPulled,
   pullIfRemoteNewer,
+  pushNotice,
   pushOnly,
   saveCredentials,
+  schedulePush,
   syncNow,
 } from '../src/web/sync/index.js';
 import {
@@ -421,5 +423,69 @@ test('switching to another backend adopts identical content without upload and k
     const back = await syncNow({ projectId, name: 'P', bytes }, { storage });
     assert.equal(back.action, 'none');
     assert.equal(server.calls.filter((call) => call.method !== 'GET' && call.url.includes('/owner/a/')).length, 1);
+  });
+});
+
+
+// ---- push notices ---------------------------------------------------------
+
+test('pushNotice only speaks up for a push that did not land', () => {
+  assert.equal(
+    pushNotice({ action: 'stale', reason: 'conditional-conflict' }),
+    '云端已更新，本次改动未上云；到设置「同步全部工程」可另存冲突副本'
+  );
+  assert.equal(
+    pushNotice({ action: 'stale', reason: 'legacy-name-conflict' }),
+    '云端已有同名旧工程，本次改动未上云；到设置「同步全部工程」可手动导入或另存'
+  );
+  assert.equal(
+    pushNotice({ action: 'stale', reason: 'remote-missing' }),
+    '云端工程已不在，本次改动未上云；到设置「同步全部工程」可手动处理'
+  );
+  assert.equal(pushNotice({ action: 'stale' }), '本次改动未上云，只保存在本机');
+  assert.equal(pushNotice({ action: 'error', reason: 'conflict' }), '云端已更新，本次改动未上云；到设置「同步全部工程」可另存冲突副本');
+  assert.equal(pushNotice({ action: 'error' }), '同步失败，本次改动未上云，只保存在本机');
+  assert.equal(pushNotice({ action: 'pushed' }), null);
+  assert.equal(pushNotice({ action: 'none' }), null);
+  assert.equal(pushNotice(null), null);
+});
+
+test('every push notice says the change did not reach the remote', () => {
+  const reasons = ['conditional-conflict', 'legacy-name-conflict', 'remote-missing', 'other'];
+  for (const reason of reasons) {
+    assert.match(pushNotice({ action: 'stale', reason }), /未上云/);
+  }
+  assert.match(pushNotice({ action: 'error' }), /未上云/);
+});
+
+test('the scheduled push reports a lost conditional write to the caller', { timeout: 20000 }, async () => {
+  const server = createFakeGiteeServer();
+  const storage = device(server);
+  const base = enc('notice-base');
+  const local = enc('notice-local-edit');
+
+  await withFetch(server.fetchImpl, async () => {
+    const created = await syncNow({ projectId, name: 'P', bytes: base }, { storage });
+    assert.equal(created.action, 'created');
+  });
+
+  let raced = false;
+  const racingFetch = async (url, init = {}) => {
+    if ((init.method || 'GET') === 'PUT' && !raced) {
+      raced = true;
+      server.putFile(repo, 'P-1', enc('notice-other-device'), 'notice-race-sha');
+      return jsonResponse(400, { message: 'stale sha' });
+    }
+    return server.fetchImpl(url, init);
+  };
+
+  await withFetch(racingFetch, async () => {
+    let settle;
+    const reported = new Promise((resolve) => { settle = resolve; });
+    schedulePush({ projectId, name: 'P', bytes: local }, { storage, onResult: (result) => settle(result) });
+    const result = await reported;
+    assert.equal(result.action, 'stale');
+    assert.equal(result.reason, 'conditional-conflict');
+    assert.match(pushNotice(result), /未上云/);
   });
 });
