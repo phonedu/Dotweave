@@ -80,6 +80,8 @@ export async function run(ctx) {
 
       await page.locator("#btn-home").click();
       await page.waitForFunction(() => !document.querySelector("#projects-dialog").hidden);
+      // Modal focus is applied on the next animation frame after the dialog unhides.
+      await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
       assert(await page.locator("#projects-dialog").isVisible(), "Home button did not open the project library");
       const modalFocus = await page.evaluate(() => ({
         appInert: document.querySelector("#app").inert,
@@ -675,6 +677,8 @@ export async function run(ctx) {
         await mp.goto(`${base}/`);
         await mp.waitForSelector("#projects-dialog:not([hidden])");
         await mp.waitForFunction(() => document.documentElement.dataset.motionReady === "1");
+        // Initial focus lands on the animation frame after the dialog unhides.
+        await mp.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
         const mobile = await mp.evaluate(() => {
           const nav = document.querySelector("#home-nav");
           const cs = getComputedStyle(nav);
