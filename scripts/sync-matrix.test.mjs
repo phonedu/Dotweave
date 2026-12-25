@@ -489,3 +489,32 @@ test('the scheduled push reports a lost conditional write to the caller', { time
     assert.match(pushNotice(result), /未上云/);
   });
 });
+
+test('two projects saved one after another are both pushed', { timeout: 30000 }, async () => {
+  const server = createFakeGiteeServer();
+  const storage = device(server);
+
+  await withFetch(server.fetchImpl, async () => {
+    const results = [];
+    const reported = new Promise((resolve) => {
+      const settle = () => {
+        if (results.length === 2) resolve();
+      };
+      // The second save must not drop the first project's queued push.
+      schedulePush({ projectId: 'P-A', name: 'A', bytes: enc('a') }, {
+        storage,
+        onResult: (result) => { results.push(['P-A', result]); settle(); },
+      });
+      schedulePush({ projectId: 'P-B', name: 'B', bytes: enc('b') }, {
+        storage,
+        onResult: (result) => { results.push(['P-B', result]); settle(); },
+      });
+    });
+    await reported;
+    assert.deepEqual(server.keys(repo).sort(), ['P-A', 'P-B']);
+    assert.deepEqual(results.map(([id]) => id).sort(), ['P-A', 'P-B']);
+    for (const [, result] of results) {
+      assert.equal(result.action, 'created');
+    }
+  });
+});

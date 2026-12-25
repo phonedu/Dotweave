@@ -91,6 +91,33 @@ function previewText(kind, plan) {
 }
 
 /**
+ * Mark the projects that still carry unsaved changes.
+ *
+ * Every open tab owns its own dirty flag, so a background tab with pending
+ * edits has to be skipped by the library sync just like the active one:
+ * its stored bytes are one revision behind the canvas, so uploading them
+ * would publish stale work and downloading would overwrite the tab.
+ *
+ * A write that has not landed yet keeps its tab dirty, so the project
+ * stays skipped for the whole write. A project that is open in several tabs
+ * counts as dirty when any of them is.
+ */
+export function markDirtyProjects(projects = [], docs = []) {
+  const byId = new Map();
+  for (const project of projects) {
+    if (project && project.projectId) byId.set(project.projectId, project);
+  }
+  for (const doc of docs) {
+    if (!doc || !doc.projectId) continue;
+    const target = byId.get(doc.projectId);
+    if (!target) continue;
+    // Never clear a dirty mark: one project can be open in several tabs.
+    target.dirty = Boolean(target.dirty) || Boolean(doc.dirty);
+  }
+  return projects;
+}
+
+/**
  * Rows the user has to look at before the first sync writes anything.
  * Unchanged projects are left out: they would bury the actual decision.
  */

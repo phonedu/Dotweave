@@ -203,6 +203,7 @@ import {
   saveCredentials,
   clearCredentials,
 } from './sync/index.js';
+import { markDirtyProjects } from './sync/library.js';
 import {
   wireInput, copySelection, cutSelection, pasteClipboard, deleteSelection, zoomIn, zoomOut,
   resetPointerState,
@@ -402,13 +403,16 @@ async function runSettingsImport(action) {
   }
 }
 
-/** The open document is the only project that can have unsaved changes. */
+/**
+ * Every open tab can carry unsaved changes, not only the active one.
+ *
+ * The library sync has to skip a project whose tab still holds pending
+ * edits: its stored bytes are older than the canvas, so uploading them
+ * would publish stale work and a pull would overwrite the tab. A tab stays
+ * dirty until its write lands, so a project being saved is skipped too.
+ */
 function markOpenProjectDirty(projects) {
-  const doc = activeDoc();
-  if (!doc || !doc.projectId) return;
-  const target = projects.find((project) => project.projectId === doc.projectId);
-  if (!target) return;
-  target.dirty = Boolean(doc.dirty || state.saveStatus?.status === 'saving');
+  markDirtyProjects(projects, state.docs);
 }
 
 /** Rows of the first-sync preview: what would be written to the cloud. */

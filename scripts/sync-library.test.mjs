@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 
 import { hashBytes, libraryStatus, saveCredentials, syncLibrary } from '../src/web/sync/index.js';
 import { conflictRemoteKey } from '../src/web/sync/core.js';
+import { markDirtyProjects } from '../src/web/sync/library.js';
 import {
   createFakeGiteeServer,
   createMemoryStorage,
@@ -131,6 +132,43 @@ test('an unsaved project is skipped instead of being uploaded', async () => {
   const out = await run(storage, [local], true);
   assert.equal(out.uploaded.length, 0);
   assert.ok(out.skipped.some((row) => row.projectId === 'P-1'));
+});
+
+test('a project whose background tab still has unsaved edits is skipped', async () => {
+  const storage = device();
+  const local = await project('P-1', 'One', 'one');
+  // The tab that owns P-1 is in the background and still holds unsaved edits:
+  // its stored bytes are older than the canvas.
+  markDirtyProjects([local], [{ projectId: 'P-1', dirty: true }]);
+  const out = await run(storage, [local], true);
+  assert.equal(out.uploaded.length, 0);
+  assert.ok(out.skipped.some((row) => row.projectId === 'P-1'));
+  assert.deepEqual(server.keys(repo), []);
+});
+
+test('the dirty flag follows the tab that owns the project', () => {
+  const projects = [{ projectId: 'P-1' }, { projectId: 'P-2' }];
+  markDirtyProjects(projects, [
+    { projectId: 'P-1', dirty: false },
+    { projectId: 'P-2', dirty: true },
+  ]);
+  assert.equal(projects[0].dirty, false);
+  assert.equal(projects[1].dirty, true);
+});
+
+test('a project open in two tabs is dirty when any tab is dirty', () => {
+  const projects = [{ projectId: 'P-1' }];
+  markDirtyProjects(projects, [
+    { projectId: 'P-1', dirty: false },
+    { projectId: 'P-1', dirty: true },
+  ]);
+  assert.equal(projects[0].dirty, true);
+});
+
+test('a clean open tab does not mark its project dirty', () => {
+  const projects = [{ projectId: 'P-1' }];
+  markDirtyProjects(projects, [{ projectId: 'P-1', dirty: false }]);
+  assert.equal(projects[0].dirty, false);
 });
 
 test('the library status reports the synced count and the last run', async () => {

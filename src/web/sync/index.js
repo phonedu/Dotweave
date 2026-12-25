@@ -50,9 +50,14 @@ import {
 
 let listener = null;
 let syncStatus = { phase: 'idle', message: '', at: 0 };
-let pushTimer = 0;
-let lastPushAt = 0;
-let pendingJob = null;
+// One pending slot per project: saving a second project must not drop the
+// first project's queued push. Each project keeps its own debounce and its
+// own rate limit, so a busy project never starves another one.
+const pendingJobs = new Map();
+const pushTimers = new Map();
+const lastPushAt = new Map();
+// Pushes run one after another: a burst of saves must not overlap writes.
+let pushChain = Promise.resolve();
 
 function setStatus(phase, message = '') {
   syncStatus = { phase, message, at: Date.now() };
@@ -785,35 +790,58 @@ export function schedulePush(job, { storage, onResult } = {}) {
   if (!configured(storage)) return { scheduled: false };
   if (!job || !job.name || !job.bytes) return { scheduled: false };
   const withId = { ...job, projectId: job.projectId || remoteKey(job.name) };
-  pendingJob = { job: withId, storage };
-  if (pushTimer) return { scheduled: true };
-  const since = Date.now() - lastPushAt;
-  const delay = lastPushAt === 0
+  const key = withId.projectId;
+  // The newest bytes win, but only for this project: another project's queued
+  // push stays queued. The shell passes one shared reporter, so replacing an
+  // entry never leaves a caller waiting for a result that cannot arrive.
+  pendingJobs.set(key, { job: withId, storage, onResult });
+  if (pushTimers.has(key)) return { scheduled: true };
+  const last = lastPushAt.get(key) || 0;
+  const since = Date.now() - last;
+  const delay = last === 0
     ? SYNC_PUSH_DEBOUNCE_MS
     : Math.max(SYNC_PUSH_DEBOUNCE_MS, SYNC_PUSH_MIN_INTERVAL_MS - since);
-  pushTimer = setTimeout(async () => {
-    pushTimer = 0;
-    const next = pendingJob;
-    pendingJob = null;
+  const timer = setTimeout(() => {
+    pushTimers.delete(key);
+    const next = pendingJobs.get(key);
     if (!next) return;
-    lastPushAt = Date.now();
-    try {
-      const result = await pushOnly(next.job, { storage: next.storage });
-      if (typeof onResult === 'function') onResult(result);
-    } catch (error) {
-      /* status already reports it; local save is unaffected */
-      if (typeof onResult === 'function') {
-        onResult({ action: 'error', reason: (error && error.code) || 'push-failed' });
-      }
-    }
+    pendingJobs.delete(key);
+    // One push at a time: two concurrent pushes would race for the same
+    // baseline in local storage. A slow push (it is bounded by the request
+    // timeout) therefore delays the projects queued behind it.
+    pushChain = pushChain.then(() => runScheduledPush(key, next));
   }, delay);
+  pushTimers.set(key, timer);
   return { scheduled: true };
 }
 
+/**
+ * Push one queued project and report the outcome to whoever queued it.
+ *
+ * The rate limit is stamped when the push actually starts, so a project that
+ * waited behind another project's slow push still keeps its own interval.
+ */
+async function runScheduledPush(key, next) {
+  lastPushAt.set(key, Date.now());
+  try {
+    const result = await pushOnly(next.job, { storage: next.storage });
+    if (typeof next.onResult === 'function') next.onResult(result);
+  } catch (error) {
+    /* status already reports it; local save is unaffected */
+    if (typeof next.onResult === 'function') {
+      next.onResult({ action: 'error', reason: (error && error.code) || 'push-failed' });
+    }
+  }
+}
+
+/**
+ * Drop every queued push. A push that already started keeps running: a
+ * remote write cannot be taken back.
+ */
 export function cancelScheduledPush() {
-  clearTimeout(pushTimer);
-  pushTimer = 0;
-  pendingJob = null;
+  for (const timer of pushTimers.values()) clearTimeout(timer);
+  pushTimers.clear();
+  pendingJobs.clear();
 }
 
 export function init() {
