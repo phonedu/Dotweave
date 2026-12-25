@@ -22,7 +22,7 @@
 
 `npm run check:desktop`（完整桌面门禁）：在静态检查之外运行 `cargo clippy -p pixel-desktop --all-targets -- -D warnings` 与 `cargo test -p pixel-desktop --lib`；需要 Windows WebView2 或 Linux webkit2gtk/GTK 开发库。
 
-`npm run test:e2e`：先 `build:web`（wasm-pack → `src/web/pkg`），再由入口 `scripts/e2e.mjs` 用 Playwright 浏览器加载 `src/web` 按领域顺序运行端到端验收。共享静态服务/浏览器/路由 mock/夹具/页面 helper 与检查运行器在 `scripts/e2e/harness.mjs`，场景按领域拆在 `scripts/e2e/*.mjs`（编辑与导出、选择与工具、首页工程与同步、时间轴动画、图层、交互守卫、工具与设置、主题与背景、画布视图工具、元数据性能与移动端/离线）。当前包含 106 项检查（以脚本输出为准）。
+`npm run test:e2e`：先 `build:web`（wasm-pack → `src/web/pkg`），再由入口 `scripts/e2e.mjs` 用 Playwright 浏览器加载 `src/web` 按领域顺序运行端到端验收。共享静态服务/浏览器/路由 mock/夹具/页面 helper 与检查运行器在 `scripts/e2e/harness.mjs`，场景按领域拆在 `scripts/e2e/*.mjs`（编辑与导出、选择与工具、首页工程与同步、时间轴动画、图层、交互守卫、工具与设置、主题与背景、画布视图工具、元数据性能与移动端/离线）。当前包含 118 项检查（以脚本输出为准）。
 
 `npm run check:full` = `check` + `test:e2e`。门禁红即停；未执行的门禁不得写成通过。
 

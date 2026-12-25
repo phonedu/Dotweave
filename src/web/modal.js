@@ -32,7 +32,9 @@ function push(el) {
   stack.push(el);
   apply();
   const initial = el.id === 'projects-dialog'
-    ? el.querySelector('#projects-new') || el.querySelector('#home-sync')
+    ? (window.matchMedia('(max-width: 820px)').matches
+      ? el
+      : (el.querySelector('#projects-new') || el.querySelector('#home-sync')))
     : (el.querySelector('#settings-shell') || el.querySelector('#settings-close'));
   requestAnimationFrame(() => {
     if (!el.hidden) initial?.focus({ preventScroll: true });
@@ -71,6 +73,9 @@ function trapTab(event) {
   if (!top.contains(active)) {
     event.preventDefault();
     first.focus();
+  } else if (active === top) {
+    event.preventDefault();
+    (event.shiftKey ? last : first).focus();
   } else if (event.shiftKey && active === first) {
     event.preventDefault();
     last.focus();

@@ -397,7 +397,7 @@ export async function run(ctx) {
       await waitSession(mp);
       await mp.locator("#btn-home").click();
       await mp.waitForSelector("#projects-dialog:not([hidden])");
-      await mp.locator("#projects-new").click();
+      await mp.locator('#home-nav [data-home-tab="new"]').click();
       await mp.waitForSelector("#new-dialog:not([hidden])");
       const preview = await mp.evaluate(() => {
         const dialog = document.querySelector("#new-dialog .dialog").getBoundingClientRect();
@@ -409,7 +409,7 @@ export async function run(ctx) {
       assert(preview.focus !== "new-width", "mobile new-project dialog auto-focused an input");
       await mp.locator("#new-cancel").click();
       await mp.waitForTimeout(150);
-      await mp.locator("#gallery-settings").click();
+      await mp.locator('#home-nav [data-home-tab="settings"]').click();
       await mp.waitForSelector("#settings-dialog:not([hidden])");
       const root = await mp.evaluate(() => {
         const close = document.querySelector("#settings-close").getBoundingClientRect();
@@ -440,7 +440,7 @@ export async function run(ctx) {
       tp.on("pageerror", (error) => pageErrors.push(String(error)));
       await tp.goto(`${base}/`);
       await tp.waitForSelector("#projects-dialog:not([hidden])");
-      await tp.locator("#projects-new").click();
+      await tp.locator('#home-nav [data-home-tab="new"]').click();
       await tp.waitForSelector("#new-dialog:not([hidden])");
       await tp.locator("#new-create").click();
       await tp.waitForFunction(() => document.querySelector("#projects-dialog").hidden);

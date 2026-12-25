@@ -91,6 +91,11 @@ html[data-motion-ready] #app.page-enter { animation: page-enter-in var(--motion-
 /* Mobile floating capsule indicator: the only surface allowed the slight
    spring. The capsule shell only moves its indicator between entries. */
 .home-capsule-indicator { transition: transform var(--motion-260) var(--ease-spring); }
+/* The Home capsule rises with the panel only when Home is reopened; JS adds
+   .enter then, so the start-up Home never plays it. */
+@media (max-width: 820px) {
+  html[data-motion-ready] .home-capsule.enter { animation: overlay-rise-in var(--motion-200) var(--ease-out) both; }
+}
 
 /* ---------- top bar ---------- */
 
@@ -2161,6 +2166,7 @@ html[data-hand="left"] #panels.collapsed {
 /* : project library as the Home screen and category settings. Layout only;
    colours, radii, type and materials stay on tokens.css. */
 #projects-dialog.home[hidden] { display: none; }
+#projects-dialog.home:focus { outline: none; }
 #projects-dialog.home {
   display: block;
   padding: 0;
@@ -2266,14 +2272,69 @@ html[data-hand="left"] #panels.collapsed {
 .home-foot { display: flex; justify-content: space-between; margin-top: 26px; color: var(--text-secondary); font-size: var(--font-11); }
 #projects-dialog.home .home-close-row { margin-top: 18px; }
 #projects-dialog.home .home-close-row[hidden] { display: none; }
+/* Floating bottom capsule: mobile Home only (≤820px). Desktop and the editor
+   keep their existing top bar / timeline and never show it. It sits inside
+   the Home overlay so every modal above it (z-index 70+) paints over it. */
+.home-capsule {
+  display: none;
+  position: fixed;
+  inset-inline: 0;
+  bottom: calc(var(--space-12) + env(safe-area-inset-bottom));
+  margin-inline: auto;
+  width: min(276px, calc(100vw - 32px));
+  height: 60px;
+  padding: 4px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border: .5px solid var(--material-float-edge);
+  border-radius: var(--radius-pill);
+  background: var(--material-float-bg);
+  -webkit-backdrop-filter: var(--material-blur-thick);
+  backdrop-filter: var(--material-blur-thick);
+  box-shadow: var(--shadow-float);
+  z-index: 2;
+}
+.home-capsule-indicator {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc((100% - 8px) / 3);
+  border-radius: var(--radius-pill);
+  background: var(--state-selected);
+}
+.home-capsule[data-active="new"] .home-capsule-indicator { transform: translateX(100%); }
+.home-capsule[data-active="settings"] .home-capsule-indicator { transform: translateX(200%); }
+.home-capsule-item {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-width: 0;
+  height: auto;
+  padding: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: var(--font-12);
+  line-height: 1.1;
+}
+.home-capsule-item:hover { background: transparent; color: var(--text-primary); }
+.home-capsule-item:active { background: transparent; }
+.home-capsule-item[aria-current="page"] { color: var(--brand-text); font-weight: 600; }
+.home-capsule-item svg { width: 22px; height: 22px; stroke-width: 1.9; }
 @media (max-width: 820px) {
   #projects-dialog.home { padding: 0; }
-  #projects-dialog.home .dialog.gallery.home-shell { padding: calc(14px + env(safe-area-inset-top)) 14px calc(24px + env(safe-area-inset-bottom)); }
+  #projects-dialog.home .dialog.gallery.home-shell { padding: calc(14px + env(safe-area-inset-top)) 14px calc(104px + env(safe-area-inset-bottom)); }
   .home-head { min-height: 38px; margin-bottom: 14px; }
   .home-sub { display: none; }
   .home-sync { width: var(--control-40); min-width: var(--control-40); height: var(--control-40); padding: 0; }
   .home-sync-label { display: none; }
-  .home-new, .home-settings { height: var(--control-40); padding: 0 10px; font-size: var(--font-12); }
+  /* Dedupe: New/Settings live in the capsule on narrow Home; sync stays here. */
+  .home-actions #projects-new, .home-actions #gallery-settings { display: none; }
+  .home-capsule { display: grid; }
   .home-hero { grid-template-columns: 72px minmax(0, 1fr); min-height: 0; margin-bottom: 16px; }
   .home-hero-art { height: auto; min-height: 72px; }
   .home-hero-art img { padding: 8px; }

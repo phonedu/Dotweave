@@ -3903,6 +3903,21 @@ function wire() {
   $('.settings-content')?.addEventListener('scroll', closeSettingsHelp, { passive: true });
   $('#gallery-settings').addEventListener('click', () => openSettings());
   $('#home-sync').addEventListener('click', () => openSettings('sync', { detail: true }));
+  $('#home-nav').addEventListener('click', (event) => {
+    const tab = event.target.closest('[data-home-tab]');
+    if (!tab) return;
+    if (tab.dataset.homeTab === 'home') {
+      const shell = $('#projects-dialog .home-shell');
+      if (shell) shell.scrollTop = 0;
+    } else if (tab.dataset.homeTab === 'new') {
+      $('#projects-new').click();
+    } else if (tab.dataset.homeTab === 'settings') {
+      $('#gallery-settings').click();
+    }
+  });
+  $('#home-nav').addEventListener('animationend', (event) => {
+    if (event.target === event.currentTarget) event.currentTarget.classList.remove('enter');
+  });
   $('#settings-close').addEventListener('click', () => { closeSettingsHelp(); $('#settings-dialog').hidden = true; });
   $('#settings-back').addEventListener('click', () => {
     closeSettingsHelp();

@@ -1211,6 +1211,7 @@ export async function openProjectsDialog(options = {}) {
   else if (typeof options.home === 'boolean') projectsHomeMode = options.home;
   if ('home' in options) projectsExpanded = false;
   const dialog = $('#projects-dialog');
+  const wasHidden = dialog.hidden;
   const hero = $('#home-hero');
   const heroName = $('#home-hero-name');
   const heroMeta = $('#home-hero-meta');
@@ -1467,6 +1468,15 @@ export async function openProjectsDialog(options = {}) {
 
   const homeShell = dialog.querySelector('.home-shell');
   if (homeShell) homeShell.scrollTop = 0;
+  const capsule = $('#home-nav');
+  if (capsule) {
+    capsule.dataset.active = 'home';
+    capsule.classList.remove('enter');
+    if (wasHidden && document.documentElement.dataset.motionReady === '1') {
+      void capsule.offsetWidth;
+      capsule.classList.add('enter');
+    }
+  }
   dialog.hidden = false;
 }
 

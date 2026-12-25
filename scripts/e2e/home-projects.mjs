@@ -661,6 +661,319 @@ export async function run(ctx) {
       await page.setViewportSize({ width: 1280, height: 800 });
       await page.waitForTimeout(120);
     });
+    await runStep("mobile Home bottom capsule navigates, dedupes and respects themes and dialogs", async () => {
+      const mctx = await browser.newContext({
+        viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1,
+      });
+      const mp = await mctx.newPage();
+      const errs = [];
+      mp.on("pageerror", (error) => errs.push(String(error)));
+      const dctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+      const dp = await dctx.newPage();
+      dp.on("pageerror", (error) => errs.push(String(error)));
+      try {
+        await mp.goto(`${base}/`);
+        await mp.waitForSelector("#projects-dialog:not([hidden])");
+        await mp.waitForFunction(() => document.documentElement.dataset.motionReady === "1");
+        const mobile = await mp.evaluate(() => {
+          const nav = document.querySelector("#home-nav");
+          const cs = getComputedStyle(nav);
+          const rect = nav.getBoundingClientRect();
+          const items = [...nav.querySelectorAll("[data-home-tab]")].map((b) => {
+            const r = b.getBoundingClientRect();
+            return {
+              tab: b.dataset.homeTab,
+              w: r.width,
+              h: r.height,
+              label: b.textContent.trim(),
+              current: b.getAttribute("aria-current"),
+            };
+          });
+          const indicator = document.querySelector(".home-capsule-indicator");
+          const indCs = getComputedStyle(indicator);
+          const indRect = indicator.getBoundingClientRect();
+          const shell = document.querySelector("#projects-dialog .home-shell");
+          const probe = document.createElement("div");
+          nav.parentElement.appendChild(probe);
+          probe.style.background = cs.getPropertyValue("--material-float-bg");
+          const tokenBg = getComputedStyle(probe).backgroundColor;
+          probe.style.background = "none";
+          probe.style.border = `1px solid ${cs.getPropertyValue("--material-float-edge")}`;
+          const tokenEdge = getComputedStyle(probe).borderTopColor;
+          probe.remove();
+          return {
+            display: cs.display,
+            enter: nav.classList.contains("enter"),
+            animation: cs.animationName,
+            items,
+            navRect: { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom },
+            width: innerWidth,
+            height: innerHeight,
+            newDisplay: getComputedStyle(document.querySelector("#projects-new")).display,
+            settingsDisplay: getComputedStyle(document.querySelector("#gallery-settings")).display,
+            syncRight: document.querySelector("#home-sync").getBoundingClientRect().right,
+            ariaLabel: nav.getAttribute("aria-label"),
+            backdrop: cs.backdropFilter,
+            bg: cs.backgroundColor,
+            tokenBg,
+            edge: cs.borderTopColor,
+            tokenEdge,
+            indWidth: indRect.width,
+            indTransition: indCs.transitionProperty,
+            indDuration: indCs.transitionDuration,
+            indTiming: indCs.transitionTimingFunction,
+            shellPaddingBottom: parseFloat(getComputedStyle(shell).paddingBottom),
+            focusInside: document.querySelector("#projects-dialog").contains(document.activeElement),
+          };
+        });
+        assert(mobile.display === "grid", `capsule hidden at 390: ${mobile.display}`);
+        assert(!mobile.enter && mobile.animation === "none",
+          `capsule animated on start-up: ${JSON.stringify(mobile)}`);
+        assert(mobile.items.length === 3 && mobile.items.map((item) => item.label).join("/") === "首页/新建/设置",
+          `capsule entries wrong: ${JSON.stringify(mobile.items)}`);
+        assert(mobile.items.every((item) => item.w >= 44 && item.h >= 44),
+          `capsule touch targets below 44: ${JSON.stringify(mobile.items)}`);
+        assert(mobile.items[0].current === "page" && mobile.items[1].current === null
+          && mobile.items[2].current === null,
+        `capsule current tab wrong: ${JSON.stringify(mobile.items)}`);
+        assert(mobile.navRect.left >= -1 && mobile.navRect.right <= mobile.width + 1
+          && Math.abs((mobile.navRect.left + mobile.navRect.right) / 2 - mobile.width / 2) <= 1,
+        `capsule not centered inside the viewport: ${JSON.stringify(mobile.navRect)}`);
+        assert(mobile.navRect.bottom <= mobile.height - 8,
+          `capsule ignores the bottom safe gap: ${JSON.stringify(mobile.navRect)}`);
+        assert(mobile.newDisplay === "none" && mobile.settingsDisplay === "none",
+          `mobile Home header still duplicates New/Settings: ${JSON.stringify(mobile)}`);
+        assert(mobile.syncRight <= mobile.width + 1, "mobile Home sync icon left the viewport");
+        assert(mobile.ariaLabel === "首页导航", "capsule nav missing aria-label");
+        assert(mobile.backdrop !== "none", "capsule lost its frosted material");
+        assert(mobile.bg === mobile.tokenBg && mobile.edge === mobile.tokenEdge,
+          `capsule does not consume material tokens: ${JSON.stringify(mobile)}`);
+        assert(Math.abs(mobile.indWidth - mobile.items[0].w) <= 1,
+          `capsule indicator width mismatch: ${JSON.stringify(mobile)}`);
+        assert(mobile.indTransition === "transform" && mobile.indDuration.includes("0.26s")
+          && mobile.indTiming.includes("cubic-bezier(0.34, 1.16, 0.64, 1)"),
+        `capsule indicator transition mismatch: ${JSON.stringify(mobile)}`);
+        assert(mobile.shellPaddingBottom >= 104,
+          `Home content lacks capsule clearance: ${mobile.shellPaddingBottom}`);
+        assert(mobile.focusInside, "mobile Home opened without initial focus inside the dialog");
+
+        // Theme matrix: the capsule follows the floating material tokens.
+        const initialTheme = await mp.evaluate(() => document.documentElement.dataset.theme);
+        const themeColors = {};
+        for (const theme of ["dark", "light", "hc"]) {
+          themeColors[theme] = await mp.evaluate((name) => {
+            const root = document.documentElement;
+            root.dataset.themeSwitching = "";
+            root.dataset.theme = name;
+            const nav = document.querySelector("#home-nav");
+            const cs = getComputedStyle(nav);
+            const probe = document.createElement("div");
+            nav.parentElement.appendChild(probe);
+            probe.style.background = cs.getPropertyValue("--material-float-bg");
+            const tokenBg = getComputedStyle(probe).backgroundColor;
+            probe.style.background = "none";
+            probe.style.border = `1px solid ${cs.getPropertyValue("--material-float-edge")}`;
+            const tokenEdge = getComputedStyle(probe).borderTopColor;
+            probe.remove();
+            const active = document.querySelector('.home-capsule-item[aria-current="page"]');
+            const activeProbe = document.createElement("span");
+            nav.parentElement.appendChild(activeProbe);
+            activeProbe.style.color = getComputedStyle(active).getPropertyValue("--brand-text");
+            const tokenActive = getComputedStyle(activeProbe).color;
+            activeProbe.remove();
+            const result = {
+              bg: cs.backgroundColor,
+              tokenBg,
+              edge: cs.borderTopColor,
+              tokenEdge,
+              active: getComputedStyle(active).color,
+              tokenActive,
+            };
+            delete root.dataset.themeSwitching;
+            return result;
+          }, theme);
+          assert(themeColors[theme].bg === themeColors[theme].tokenBg
+            && themeColors[theme].edge === themeColors[theme].tokenEdge
+            && themeColors[theme].active === themeColors[theme].tokenActive,
+          `capsule does not follow ${theme} tokens: ${JSON.stringify(themeColors[theme])}`);
+        }
+        assert(new Set(Object.values(themeColors).map((entry) => entry.bg)).size === 3,
+          `capsule material identical across themes: ${JSON.stringify(themeColors)}`);
+        assert(new Set(Object.values(themeColors).map((entry) => entry.active)).size === 3,
+          `capsule active colour identical across themes: ${JSON.stringify(themeColors)}`);
+        await mp.evaluate((theme) => {
+          if (theme) document.documentElement.dataset.theme = theme;
+          else delete document.documentElement.dataset.theme;
+        }, initialTheme);
+
+        // Indicator slides between the three equal slots.
+        await mp.evaluate(() => { document.querySelector("#home-nav").dataset.active = "new"; });
+        await mp.waitForTimeout(320);
+        const slid = await mp.evaluate(() => getComputedStyle(
+          document.querySelector(".home-capsule-indicator")).transform);
+        assert(slid !== "none" && slid.startsWith("matrix"), `capsule indicator did not slide: ${slid}`);
+        await mp.evaluate(() => { document.querySelector("#home-nav").dataset.active = "home"; });
+
+        // Breakpoint: 820 shows, 821 drops the capsule and restores header buttons.
+        await mp.setViewportSize({ width: 820, height: 844 });
+        await mp.waitForTimeout(80);
+        const at820 = await mp.evaluate(() => getComputedStyle(document.querySelector("#home-nav")).display);
+        await mp.setViewportSize({ width: 821, height: 844 });
+        await mp.waitForTimeout(80);
+        const at821 = await mp.evaluate(() => ({
+          nav: getComputedStyle(document.querySelector("#home-nav")).display,
+          newBtn: getComputedStyle(document.querySelector("#projects-new")).display,
+        }));
+        assert(at820 === "grid", `capsule hidden at 820: ${at820}`);
+        assert(at821.nav === "none" && at821.newBtn !== "none",
+          `capsule/header wrong at 821: ${JSON.stringify(at821)}`);
+        await mp.setViewportSize({ width: 390, height: 844 });
+        await mp.waitForTimeout(80);
+
+        // Entry motion contract, gated on motion-ready and collapsed by reduced motion.
+        const motion = await mp.evaluate(() => {
+          const nav = document.querySelector("#home-nav");
+          const wasEnter = nav.classList.contains("enter");
+          nav.classList.remove("enter");
+          const off = getComputedStyle(nav).animationName;
+          nav.classList.add("enter");
+          const cs = getComputedStyle(nav);
+          const on = {
+            name: cs.animationName,
+            duration: cs.animationDuration,
+            timing: cs.animationTimingFunction,
+          };
+          document.documentElement.removeAttribute("data-motion-ready");
+          const ungated = getComputedStyle(nav).animationName;
+          document.documentElement.dataset.motionReady = "1";
+          if (!wasEnter) nav.classList.remove("enter");
+          return { off, on, ungated };
+        });
+        assert(motion.off === "none", `capsule animates without enter: ${JSON.stringify(motion)}`);
+        assert(motion.ungated === "none", `capsule ignores motion-ready: ${JSON.stringify(motion)}`);
+        assert(motion.on.name === "overlay-rise-in" && motion.on.duration.includes("0.2s")
+          && motion.on.timing.includes("cubic-bezier(0.32, 0.72, 0, 1)"),
+        `capsule entry motion mismatch: ${JSON.stringify(motion)}`);
+
+        // New from the capsule hides Home, creates a project, and the editor has no bottom nav.
+        await mp.locator('#home-nav [data-home-tab="new"]').click();
+        await mp.waitForSelector("#new-dialog:not([hidden])");
+        const whileNew = await mp.evaluate(() => ({
+          homeHidden: document.querySelector("#projects-dialog").hidden,
+          capsuleWidth: document.querySelector("#home-nav").getBoundingClientRect().width,
+        }));
+        assert(whileNew.homeHidden && whileNew.capsuleWidth === 0,
+          `capsule stayed visible over New: ${JSON.stringify(whileNew)}`);
+        await mp.locator("#new-width").fill("16");
+        await mp.locator("#new-height").fill("16");
+        await mp.locator("#new-create").click();
+        await mp.waitForFunction(
+          () => /16×16/.test(document.querySelector("#status-hint").textContent)
+            && document.querySelector("#projects-dialog").hidden,
+          undefined,
+          { timeout: 10000 }
+        );
+        const inEditor = await mp.evaluate(() => ({
+          homeHidden: document.querySelector("#projects-dialog").hidden,
+          capsule: document.querySelector("#home-nav").getBoundingClientRect().width,
+          tabbar: Boolean(document.querySelector("#home-nav").offsetParent),
+        }));
+        assert(inEditor.homeHidden && inEditor.capsule === 0 && !inEditor.tabbar,
+          `capsule leaked into the editor: ${JSON.stringify(inEditor)}`);
+
+        // Returning Home replays the capsule entry and clears it on animationend.
+        await mp.evaluate(() => {
+          window.__capsuleEnters = 0;
+          const nav = document.querySelector("#home-nav");
+          new MutationObserver(() => {
+            if (nav.classList.contains("enter")) window.__capsuleEnters += 1;
+          }).observe(nav, { attributes: true, attributeFilter: ["class"] });
+        });
+        await mp.locator("#btn-home").click();
+        await mp.waitForSelector("#projects-dialog:not([hidden])");
+        await mp.waitForFunction(() => window.__capsuleEnters > 0);
+        const reopened = await mp.evaluate(() => ({
+          display: getComputedStyle(document.querySelector("#home-nav")).display,
+        }));
+        assert(reopened.display === "grid", `capsule missing after returning Home: ${JSON.stringify(reopened)}`);
+        await mp.waitForFunction(() => !document.querySelector("#home-nav").classList.contains("enter"));
+
+        // Tapping the current Home tab scrolls the Home content back to the top.
+        const scrolled = await mp.evaluate(() => {
+          const shell = document.querySelector("#projects-dialog .home-shell");
+          const prev = shell.style.paddingBottom;
+          shell.style.paddingBottom = "900px";
+          shell.scrollTop = 240;
+          const before = shell.scrollTop;
+          document.querySelector('#home-nav [data-home-tab="home"]').click();
+          const after = shell.scrollTop;
+          shell.style.paddingBottom = prev;
+          return { before, after };
+        });
+        assert(scrolled.before > 0 && scrolled.after === 0,
+          `capsule Home tab did not scroll to top: ${JSON.stringify(scrolled)}`);
+
+        // Settings from the capsule opens above the capsule; closing returns Home.
+        await mp.locator('#home-nav [data-home-tab="settings"]').click();
+        await mp.waitForSelector("#settings-dialog:not([hidden])");
+        const covered = await mp.evaluate(() => {
+          const nav = document.querySelector("#home-nav");
+          const rect = nav.getBoundingClientRect();
+          const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.bottom - 10);
+          return {
+            covered: Boolean(hit && hit.closest("#settings-dialog")),
+            homeVisible: !document.querySelector("#projects-dialog").hidden,
+          };
+        });
+        assert(covered.covered && covered.homeVisible,
+          `settings dialog does not paint over the capsule: ${JSON.stringify(covered)}`);
+        await mp.locator("#settings-close").click();
+        await mp.waitForSelector("#settings-dialog", { state: "hidden" });
+        const backHome = await mp.evaluate(() => ({
+          homeHidden: document.querySelector("#projects-dialog").hidden,
+          display: getComputedStyle(document.querySelector("#home-nav")).display,
+          active: document.querySelector("#home-nav").dataset.active,
+        }));
+        assert(!backHome.homeHidden && backHome.display === "grid" && backHome.active === "home",
+          `capsule wrong after closing settings: ${JSON.stringify(backHome)}`);
+
+        // Reduced motion collapses the capsule entry/indicator motion.
+        await mp.emulateMedia({ reducedMotion: "reduce" });
+        try {
+          const reduced = await mp.evaluate(() => {
+            const nav = document.querySelector("#home-nav");
+            nav.classList.add("enter");
+            const result = {
+              anim: parseFloat(getComputedStyle(nav).animationDuration),
+              trans: parseFloat(getComputedStyle(document.querySelector(".home-capsule-indicator")).transitionDuration),
+            };
+            nav.classList.remove("enter");
+            return result;
+          });
+          assert(reduced.anim <= 0.001 && reduced.trans <= 0.001,
+            `reduced-motion capsule durations: ${JSON.stringify(reduced)}`);
+        } finally {
+          await mp.emulateMedia({ reducedMotion: "no-preference" });
+        }
+
+        // Desktop keeps the header actions and never shows the capsule.
+        await dp.goto(`${base}/`);
+        await dp.waitForSelector("#projects-dialog:not([hidden])");
+        const desktop = await dp.evaluate(() => ({
+          nav: getComputedStyle(document.querySelector("#home-nav")).display,
+          newBtn: getComputedStyle(document.querySelector("#projects-new")).display,
+          settingsBtn: getComputedStyle(document.querySelector("#gallery-settings")).display,
+          sync: getComputedStyle(document.querySelector("#home-sync")).display,
+        }));
+        assert(desktop.nav === "none" && desktop.newBtn !== "none"
+          && desktop.settingsBtn !== "none" && desktop.sync !== "none",
+        `desktop Home nav/header wrong: ${JSON.stringify(desktop)}`);
+        assert(errs.length === 0, `errors during capsule check: ${errs.join("; ")}`);
+      } finally {
+        await dctx.close();
+        await mctx.close();
+      }
+    });
     await runStep("cloud list imports a remote project and aligns sync state", async () => {
       // Build the remote project in a fresh context so its id is not local here.
       const source = await browser.newContext({ acceptDownloads: true, serviceWorkers: "block" });
