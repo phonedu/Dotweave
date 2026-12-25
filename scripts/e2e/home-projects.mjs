@@ -921,7 +921,8 @@ export async function run(ctx) {
         assert(scrolled.before > 0 && scrolled.after === 0,
           `capsule Home tab did not scroll to top: ${JSON.stringify(scrolled)}`);
 
-        // Settings from the capsule opens above the capsule; closing returns Home.
+        // The capsule floats above the settings page: on narrow screens it is
+        // the navigation bar, so the settings page keeps no close button.
         await mp.locator('#home-nav [data-home-tab="settings"]').click();
         await mp.waitForSelector("#settings-dialog:not([hidden])");
         const covered = await mp.evaluate(() => {
@@ -929,13 +930,36 @@ export async function run(ctx) {
           const rect = nav.getBoundingClientRect();
           const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.bottom - 10);
           return {
-            covered: Boolean(hit && hit.closest("#settings-dialog")),
+            capsuleOnTop: Boolean(hit && hit.closest("#home-nav")),
             homeVisible: !document.querySelector("#projects-dialog").hidden,
+            active: nav.dataset.active,
+            current: nav.querySelector('[aria-current="page"]')?.dataset.homeTab || null,
+            closeVisible: getComputedStyle(document.querySelector("#settings-close")).display !== "none",
+            backVisible: getComputedStyle(document.querySelector("#settings-back")).display !== "none",
           };
         });
-        assert(covered.covered && covered.homeVisible,
-          `settings dialog does not paint over the capsule: ${JSON.stringify(covered)}`);
-        await mp.locator("#settings-close").click();
+        assert(covered.capsuleOnTop && covered.homeVisible && covered.active === "settings"
+          && covered.current === "settings",
+        `capsule is not the navigation on top of settings: ${JSON.stringify(covered)}`);
+        assert(!covered.closeVisible && !covered.backVisible,
+          `mobile settings still shows close/back: ${JSON.stringify(covered)}`);
+
+        // From a settings subpage the capsule returns to the category list.
+        await mp.locator('.settings-nav [data-settings-cat="storage"]').click();
+        await mp.waitForTimeout(150);
+        assert(await mp.evaluate(() => document.querySelector("#settings-shell").classList.contains("cat-open")),
+          "mobile settings subpage did not open");
+        await mp.locator('#home-nav [data-home-tab="settings"]').click();
+        await mp.waitForTimeout(150);
+        const backToList = await mp.evaluate(() => ({
+          catOpen: document.querySelector("#settings-shell").classList.contains("cat-open"),
+          settingsOpen: !document.querySelector("#settings-dialog").hidden,
+        }));
+        assert(!backToList.catOpen && backToList.settingsOpen,
+          `capsule did not return to the settings list: ${JSON.stringify(backToList)}`);
+
+        // The Home entry of the capsule closes settings and returns Home.
+        await mp.locator('#home-nav [data-home-tab="home"]').click();
         await mp.waitForSelector("#settings-dialog", { state: "hidden" });
         const backHome = await mp.evaluate(() => ({
           homeHidden: document.querySelector("#projects-dialog").hidden,

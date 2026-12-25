@@ -837,7 +837,9 @@ export async function run(ctx) {
       await page.setViewportSize({ width: 390, height: 844 });
       await page.evaluate(() => window.__openSettings("appearance"));
       await page.waitForSelector("#settings-dialog:not([hidden])");
-      await page.locator("#settings-back").click();
+      // The narrow-screen back button is hidden (the capsule navigates), so the
+      // handler is driven directly.
+      await page.evaluate(() => document.querySelector("#settings-back").click());
       await page.waitForTimeout(360);
       const root = await page.evaluate(() => ({
         catOpen: document.querySelector("#settings-shell").classList.contains("cat-open"),
@@ -864,7 +866,7 @@ export async function run(ctx) {
       await page.waitForTimeout(360);
 
       // Back keeps the source panel while it slides out, then focuses it.
-      await page.locator("#settings-back").click();
+      await page.evaluate(() => document.querySelector("#settings-back").click());
       const leaving = await page.evaluate(() => ({
         catOpen: document.querySelector("#settings-shell").classList.contains("cat-open"),
         panel: document.querySelector(".settings-panel.on")?.dataset.settingsPanel,

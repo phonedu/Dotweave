@@ -2289,8 +2289,10 @@ html[data-hand="left"] #panels.collapsed {
 #projects-dialog.home .home-close-row { margin-top: 18px; }
 #projects-dialog.home .home-close-row[hidden] { display: none; }
 /* Floating bottom capsule: mobile Home only (≤820px). Desktop and the editor
-   keep their existing top bar / timeline and never show it. It sits inside
-   the Home overlay so every modal above it (z-index 70+) paints over it. */
+   keep their existing top bar / timeline and never show it. It is a body-level
+   sibling of the Home overlay, so it can float above the settings page
+   (z-index 72) and stay usable while settings are open; the action dialogs
+   (new 74, canvas 75, export 76, project 77, import 78) still paint over it. */
 .home-capsule {
   display: none;
   position: fixed;
@@ -2307,7 +2309,7 @@ html[data-hand="left"] #panels.collapsed {
   -webkit-backdrop-filter: var(--material-blur-thick);
   backdrop-filter: var(--material-blur-thick);
   box-shadow: var(--shadow-float);
-  z-index: 2;
+  z-index: 73;
 }
 .home-capsule-indicator {
   position: absolute;
@@ -2350,7 +2352,7 @@ html[data-hand="left"] #panels.collapsed {
   .home-sync-label { display: none; }
   /* Dedupe: New/Settings live in the capsule on narrow Home; sync stays here. */
   .home-actions #projects-new, .home-actions #gallery-settings { display: none; }
-  .home-capsule { display: grid; }
+  html[data-home-nav="on"] .home-capsule { display: grid; }
   .home-hero { grid-template-columns: 72px minmax(0, 1fr); min-height: 0; margin-bottom: 16px; }
   .home-hero-art { height: auto; min-height: 72px; }
   .home-hero-art img { padding: 8px; }
@@ -3400,6 +3402,14 @@ body.timeline-resizing { cursor: ns-resize; user-select: none; }
   #settings-dialog #settings-shell.cat-open .settings-head .icon-btn { display: none; }
   #settings-dialog .settings-back svg,
   #settings-dialog .settings-head .icon-btn svg { width: 22px; height: 22px; }
+  /* On narrow screens the bottom capsule is the navigation bar: the settings
+     page drops its own close/back buttons (system back and the capsule cover
+     it) and keeps clearance so the capsule never covers the last row. */
+  #settings-dialog .settings-head .icon-btn,
+  #settings-dialog .settings-back,
+  #settings-dialog #settings-shell.cat-open .settings-back { display: none; }
+  #settings-dialog .settings-nav,
+  #settings-dialog .settings-content { padding-bottom: calc(104px + env(safe-area-inset-bottom)); }
   #settings-shell:focus { outline: none; }
 #settings-dialog .settings-layout {
     display: block;

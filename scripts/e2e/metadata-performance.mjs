@@ -387,7 +387,7 @@ export async function run(ctx) {
       assert(perf.maxBytes < 256 * 1024, `dirty region transfer ${perf.maxBytes} bytes exceeds 256 KiB`);
       assert(perf.avgBytes < 128 * 1024, `average transfer ${perf.avgBytes} bytes is not a dirty region`);
     });
-    await runStep("mobile settings keep close/back on the left and back closes layers", async () => {
+    await runStep("mobile settings uses the capsule navigation and hides its own close/back buttons", async () => {
       const mctx = await browser.newContext({
         viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1,
       });
@@ -412,13 +412,26 @@ export async function run(ctx) {
       await mp.locator('#home-nav [data-home-tab="settings"]').click();
       await mp.waitForSelector("#settings-dialog:not([hidden])");
       const root = await mp.evaluate(() => {
-        const close = document.querySelector("#settings-close").getBoundingClientRect();
-        return { closeLeft: close.left, backHidden: document.querySelector("#settings-back").hidden };
+        const nav = document.querySelector("#home-nav");
+        const rect = nav.getBoundingClientRect();
+        const top = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+        return {
+          closeDisplay: getComputedStyle(document.querySelector("#settings-close")).display,
+          backDisplay: getComputedStyle(document.querySelector("#settings-back")).display,
+          capsuleDisplay: getComputedStyle(nav).display,
+          capsuleOnTop: Boolean(top && top.closest("#home-nav")),
+          current: nav.querySelector('[aria-current="page"]')?.dataset.homeTab || null,
+        };
       });
-      assert(root.closeLeft < 24 && root.backHidden, `mobile settings header wrong: ${JSON.stringify(root)}`);
+      assert(root.closeDisplay === "none" && root.backDisplay === "none",
+        `mobile settings still shows close/back: ${JSON.stringify(root)}`);
+      assert(root.capsuleDisplay === "grid" && root.capsuleOnTop,
+        `capsule is not usable on top of the settings page: ${JSON.stringify(root)}`);
+      assert(root.current === "settings",
+        `capsule does not mark settings as the current tab: ${JSON.stringify(root)}`);
       await mp.locator('[data-settings-cat="storage"]').click();
       await mp.waitForTimeout(100);
-      assert(await mp.locator("#settings-back").isVisible(), "mobile settings detail back button not visible");
+      assert(await mp.locator("#settings-back").isHidden(), "mobile settings detail still shows the back button");
       assert(await mp.locator("#settings-close").isHidden(), "mobile settings detail still shows the close button");
       await mp.goBack();
       await mp.waitForTimeout(150);

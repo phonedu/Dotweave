@@ -4114,17 +4114,61 @@ function wire() {
   $('.settings-content')?.addEventListener('scroll', closeSettingsHelp, { passive: true });
   $('#gallery-settings').addEventListener('click', () => openSettings());
   $('#home-sync').addEventListener('click', () => openSettings('sync', { detail: true }));
+  // The capsule is the mobile navigation bar: it floats above the settings
+  // page, so Home and Settings can be switched at any time. It only exists
+  // while the Home screen is on, so the editor never shows it.
+  function syncHomeNav() {
+    const nav = $('#home-nav');
+    if (!nav) return;
+    const home = $('#projects-dialog');
+    const settings = $('#settings-dialog');
+    const homeOpen = Boolean(home && !home.hidden);
+    document.documentElement.dataset.homeNav = homeOpen ? 'on' : 'off';
+    const tab = settings && !settings.hidden ? 'settings' : 'home';
+    nav.dataset.active = tab;
+    for (const item of nav.querySelectorAll('[data-home-tab]')) {
+      if (item.dataset.homeTab === tab) item.setAttribute('aria-current', 'page');
+      else item.removeAttribute('aria-current');
+    }
+  }
+  for (const target of [$('#projects-dialog'), $('#settings-dialog')]) {
+    if (!target || typeof MutationObserver !== 'function') continue;
+    new MutationObserver(() => syncHomeNav()).observe(target, {
+      attributes: true,
+      attributeFilter: ['hidden'],
+    });
+  }
+  syncHomeNav();
   $('#home-nav').addEventListener('click', (event) => {
     const tab = event.target.closest('[data-home-tab]');
     if (!tab) return;
+    const settings = $('#settings-dialog');
+    const settingsOpen = Boolean(settings && !settings.hidden);
+    const closeSettings = () => {
+      if (!settingsOpen) return;
+      closeSettingsHelp();
+      settings.hidden = true;
+    };
     if (tab.dataset.homeTab === 'home') {
+      closeSettings();
       const shell = $('#projects-dialog .home-shell');
       if (shell) shell.scrollTop = 0;
     } else if (tab.dataset.homeTab === 'new') {
+      closeSettings();
       $('#projects-new').click();
     } else if (tab.dataset.homeTab === 'settings') {
-      $('#gallery-settings').click();
+      if (!settingsOpen) {
+        openSettings();
+        return;
+      }
+      // Already in settings: from a subpage the tab returns to the category
+      // list, on the list itself it stays where it is.
+      const shell = $('#settings-shell');
+      if (shell && (shell.classList.contains('cat-open') || shell.classList.contains('theme-editing'))) {
+        $('#settings-back').click();
+      }
     }
+    syncHomeNav();
   });
   $('#home-nav').addEventListener('animationend', (event) => {
     if (event.target === event.currentTarget) event.currentTarget.classList.remove('enter');
