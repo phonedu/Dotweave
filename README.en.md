@@ -4,7 +4,7 @@
 
 # Pixweft
 
-**An open-source pixel art and frame-by-frame animation editor for desktop, mobile and the web**
+**A free, open-source pixel art editor and pixel animation software for desktop, mobile and web**
 
 Keep working on the same `.pxproj` project across Web/PWA, Windows, Linux, macOS and Android. Read-only `.aseprite` import, local-first, no account, no backend, no telemetry. Free and open source under MPL-2.0.
 
@@ -15,7 +15,7 @@ Keep working on the same `.pxproj` project across Web/PWA, Windows, Linux, macOS
 [![Platforms](https://img.shields.io/badge/platforms-Web%20%7C%20Windows%20%7C%20Linux%20%7C%20macOS%20%7C%20Android-555.svg)](https://github.com/phonedu/Pixweft/releases)
 [![Rust + WASM](https://img.shields.io/badge/core-Rust%20%2B%20WASM-orange.svg)](https://www.rust-lang.org/)
 
-[Try online](https://phonedu.github.io/Pixweft/app/) · [Website](https://phonedu.github.io/Pixweft/) · [简体中文](README.md) · [Download latest](https://github.com/phonedu/Pixweft/releases/latest) · [User guide](docs/USER-GUIDE.md) · [Features](docs/FEATURES.md) · [FAQ](docs/FAQ.md) · [Support](#support)
+[Try online](https://phonedu.github.io/Pixweft/app/) · [Website](https://phonedu.github.io/Pixweft/) · [Compare pixel art editors](https://phonedu.github.io/Pixweft/alternatives.html) · [简体中文](README.md) · [Download latest](https://github.com/phonedu/Pixweft/releases/latest) · [User guide](docs/USER-GUIDE.md) · [Features](docs/FEATURES.md) · [FAQ](docs/FAQ.md) · [Support](#support)
 
 </div>
 

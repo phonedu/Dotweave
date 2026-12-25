@@ -26,7 +26,7 @@ for (const required of ["index.html", "assets/styles.css"]) {
 
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });
-for (const file of ["index.html", "features.html", "download.html", "en.html", "404.html", "robots.txt", "sitemap.xml", ".nojekyll"]) {
+for (const file of ["index.html", "features.html", "download.html", "alternatives.html", "en.html", "404.html", "robots.txt", "sitemap.xml", ".nojekyll"]) {
   cpSync(path.join(SITE, file), path.join(OUT, file));
 }
 for (const name of readdirSync(SITE).filter((entry) => /^[a-f0-9]{16,}\.txt$/.test(entry))) {

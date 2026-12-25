@@ -4,7 +4,7 @@
 
 # Pixweft
 
-**在电脑、手机和平板上都能画的开源像素画与逐帧动画编辑器**
+**免费开源的跨设备像素画编辑器与逐帧动画软件**
 
 同一份 `.pxproj` 工程在 Web/PWA、Windows、Linux、macOS 与 Android 间接着改；支持只读导入 `.aseprite`；本地优先、无账号、无后端、无遥测，MPL-2.0 开源免费。
 
@@ -17,7 +17,7 @@
 
 <sub>原名 Dotweave（点织）；项目于 2026 年 12 月更名为 Pixweft，当前版本、文档与下载统一使用 Pixweft。</sub>
 
-[在线使用](https://phonedu.github.io/Pixweft/app/) · [官网](https://phonedu.github.io/Pixweft/) · [下载最新版](https://github.com/phonedu/Pixweft/releases/latest) · [English](README.en.md) · [上手指南](docs/USER-GUIDE.md) · [功能与概念](docs/FEATURES.md) · [FAQ](docs/FAQ.md) · [支持项目](#支持项目)
+[在线使用](https://phonedu.github.io/Pixweft/app/) · [官网](https://phonedu.github.io/Pixweft/) · [像素画软件对比](https://phonedu.github.io/Pixweft/alternatives.html) · [下载最新版](https://github.com/phonedu/Pixweft/releases/latest) · [English](README.en.md) · [上手指南](docs/USER-GUIDE.md) · [功能与概念](docs/FEATURES.md) · [FAQ](docs/FAQ.md) · [支持项目](#支持项目)
 
 </div>
 
