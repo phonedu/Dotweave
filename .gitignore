@@ -21,6 +21,7 @@
 /tmp/
 /.scratch/
 /website/.media-tmp/
+/.trae-html-share-packages/
 node_modules/
 *.keystore
 *.jks
