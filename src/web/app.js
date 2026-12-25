@@ -4305,6 +4305,12 @@ async function boot() {
   document.title = `Pixweft · ${BUILD}`;
   const homeLoad = showHomeFirst ? openProjectsDialog({ home: true }) : null;
   if (homeLoad) homeLoad.catch((e) => console.error(e));
+  // Overlay entry animations stay off for the start-up paint: the first Home
+  // screen must appear as-is, without a fade or any waiting state. Overlays
+  // opened later animate in; closing always stays instant.
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    document.documentElement.dataset.motionReady = '1';
+  }));
   const sessionTask = (async () => {
     await init();
     let loaded = false;

@@ -162,6 +162,8 @@
     box-shadow: var(--shadow-float);
   }
   #timeline.open .timeline-body { display: flex; }
+  /* Bottom sheet entry: fade + 16px rise. Closing stays instant. */
+  html[data-motion-ready] #timeline.open .timeline-body { animation: overlay-sheet-in var(--motion-260) var(--ease-out) both; }
   .timeline-body { flex-wrap: wrap; }
   #timeline:not(.open) #tag-strip { display: none; }
   #frame-strip { flex: 1 1 100%; order: 1; }

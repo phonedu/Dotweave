@@ -808,26 +808,32 @@ export async function run(ctx) {
     });
     await runStep("colour flyout fits and scrolls with a full palette", async () => {
       await newCanvas(page, 16, 16, "colorfit");
-      const measure = () => page.evaluate(() => {
-        const pop = document.querySelector("#color-popover");
-        const rect = pop.getBoundingClientRect();
-        const actions = ["#palette-add", "#palette-remove", "#palette-left", "#palette-right"]
-          .map((id) => document.querySelector(id));
-        const preset = document.querySelector("#palette-preset");
-        return {
-          bottom: rect.bottom,
-          top: rect.top,
-          viewH: innerHeight,
-          scrollH: pop.scrollHeight,
-          clientH: pop.clientHeight,
-          overflow: getComputedStyle(pop).overflowY,
-          actionTops: actions.map((el) => Math.round(el.getBoundingClientRect().top)),
-          actionWidths: actions.map((el) => Math.round(el.getBoundingClientRect().width)),
-          presetTop: Math.round(preset.getBoundingClientRect().top),
-          presetWidth: Math.round(preset.getBoundingClientRect().width),
-          popWidth: Math.round(rect.width),
-        };
-      });
+      const measure = async () => {
+        // Fit is asserted on the settled flyout: the entry rise shifts it by up to 4px.
+        await page.evaluate(() => Promise.all(
+          document.getAnimations().map((a) => a.finished.catch(() => {}))
+        ));
+        return page.evaluate(() => {
+          const pop = document.querySelector("#color-popover");
+          const rect = pop.getBoundingClientRect();
+          const actions = ["#palette-add", "#palette-remove", "#palette-left", "#palette-right"]
+            .map((id) => document.querySelector(id));
+          const preset = document.querySelector("#palette-preset");
+          return {
+            bottom: rect.bottom,
+            top: rect.top,
+            viewH: innerHeight,
+            scrollH: pop.scrollHeight,
+            clientH: pop.clientHeight,
+            overflow: getComputedStyle(pop).overflowY,
+            actionTops: actions.map((el) => Math.round(el.getBoundingClientRect().top)),
+            actionWidths: actions.map((el) => Math.round(el.getBoundingClientRect().width)),
+            presetTop: Math.round(preset.getBoundingClientRect().top),
+            presetWidth: Math.round(preset.getBoundingClientRect().width),
+            popWidth: Math.round(rect.width),
+          };
+        });
+      };
 
       await page.setViewportSize({ width: 390, height: 844 });
       await page.locator("#color-pin").click();

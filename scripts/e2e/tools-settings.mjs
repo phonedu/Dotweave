@@ -281,7 +281,10 @@ export async function run(ctx) {
       for (const cat of ["appearance", "sync", "storage", "editor", "about"]) {
         await page.evaluate((c) => window.__openSettings(c), cat);
         await page.waitForSelector("#settings-dialog:not([hidden])");
-        await page.waitForTimeout(80);
+        // Measure the settled dialog: the entry animation scales the panel in.
+        await page.evaluate(() => Promise.all(
+          document.getAnimations().map((a) => a.finished.catch(() => {}))
+        ));
         sizes.push(await page.locator("#settings-shell").boundingBox());
       }
       const first = sizes[0];
@@ -452,6 +455,118 @@ export async function run(ctx) {
         "toast exit animation mismatch"
       );
       await page.waitForFunction(() => document.querySelector("#toast").hidden, undefined, { timeout: 2000 });
+    });
+    await runStep("overlays animate in with motion tokens and close instantly", async () => {
+      // Menus: entry animation exists only after the start-up paint.
+      await page.locator("#btn-more").click();
+      await page.waitForSelector("#more-menu:not([hidden])");
+      const menu = await page.evaluate(() => {
+        const el = document.querySelector("#more-menu");
+        const cs = getComputedStyle(el);
+        const gated = document.documentElement.dataset.motionReady === "1";
+        document.documentElement.removeAttribute("data-motion-ready");
+        const withoutGate = getComputedStyle(el).animationName;
+        document.documentElement.dataset.motionReady = "1";
+        return {
+          gated,
+          withoutGate,
+          name: cs.animationName,
+          duration: cs.animationDuration,
+          timing: cs.animationTimingFunction,
+        };
+      });
+      assert(menu.gated, "motion-ready gate missing after start-up");
+      assert(menu.withoutGate === "none", `menu animated without the start-up gate: ${menu.withoutGate}`);
+      assert(menu.name === "overlay-rise-in", `menu entry animation mismatch: ${menu.name}`);
+      assert(menu.duration.includes("0.15s"), `menu entry duration mismatch: ${menu.duration}`);
+      assert(menu.timing.includes("cubic-bezier(0.32, 0.72, 0, 1)"), `menu entry easing mismatch: ${menu.timing}`);
+      // Closing stays instant: the outside press hides it in the same task.
+      const menuClosed = await page.evaluate(() => {
+        document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+        return document.querySelector("#more-menu").hidden;
+      });
+      assert(menuClosed, "more menu did not close synchronously");
+
+      // Dialogs: scrim + panel, and the desktop settings category crossfade.
+      await page.evaluate(() => window.__openSettings("appearance"));
+      await page.waitForSelector("#settings-dialog:not([hidden])");
+      const dialog = await page.evaluate(() => {
+        const scrim = getComputedStyle(document.querySelector("#settings-dialog"));
+        const panel = getComputedStyle(document.querySelector("#settings-dialog .dialog"));
+        const content = document.querySelector("#settings-dialog .settings-panel.on");
+        const contentCs = content ? getComputedStyle(content) : null;
+        return {
+          desktop: matchMedia("(min-width: 821px)").matches,
+          scrim: { name: scrim.animationName, duration: scrim.animationDuration },
+          panel: { name: panel.animationName, duration: panel.animationDuration },
+          content: contentCs ? { name: contentCs.animationName, duration: contentCs.animationDuration } : null,
+        };
+      });
+      assert(dialog.scrim.name === "overlay-scrim-in" && dialog.scrim.duration.includes("0.15s"),
+        `dialog scrim entry mismatch: ${JSON.stringify(dialog.scrim)}`);
+      assert(dialog.panel.name === "overlay-rise-in" && dialog.panel.duration.includes("0.2s"),
+        `dialog panel entry mismatch: ${JSON.stringify(dialog.panel)}`);
+      if (dialog.desktop) {
+        assert(dialog.content?.name === "overlay-rise-in" && dialog.content.duration.includes("0.15s"),
+          `settings category entry mismatch: ${JSON.stringify(dialog.content)}`);
+      }
+      await page.locator('#settings-dialog [data-settings-cat="editor"]').click();
+      const switched = await page.evaluate(() => {
+        const panel = document.querySelector("#settings-dialog .settings-panel.on");
+        return { cat: panel?.dataset.settingsPanel, name: panel ? getComputedStyle(panel).animationName : "none" };
+      });
+      assert(switched.name === "overlay-rise-in",
+        `switched settings category did not animate in: ${JSON.stringify(switched)}`);
+      const closed = await page.evaluate(() => {
+        document.querySelector("#settings-close").click();
+        const el = document.querySelector("#settings-dialog");
+        return { hidden: el.hidden, display: getComputedStyle(el).display };
+      });
+      assert(closed.hidden && closed.display === "none",
+        `settings did not close instantly: ${JSON.stringify(closed)}`);
+      // Focus goes back to the opener on the next frame (existing modal.js
+      // behaviour), never on a timer.
+      await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      const focusInside = await page.evaluate(() =>
+        document.querySelector("#settings-dialog").contains(document.activeElement));
+      assert(!focusInside, "focus stayed inside the closed settings dialog");
+
+      // Reduced motion: every entry animation collapses to ~0.
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      try {
+        await page.evaluate(() => window.__openSettings("appearance"));
+        await page.waitForSelector("#settings-dialog:not([hidden])");
+        const reduced = await page.evaluate(() => ({
+          scrim: parseFloat(getComputedStyle(document.querySelector("#settings-dialog")).animationDuration),
+          panel: parseFloat(getComputedStyle(document.querySelector("#settings-dialog .dialog")).animationDuration),
+        }));
+        assert(reduced.scrim <= 0.001 && reduced.panel <= 0.001,
+          `reduced-motion overlay durations: ${JSON.stringify(reduced)}`);
+      } finally {
+        await page.evaluate(() => document.querySelector("#settings-close").click());
+        await page.emulateMedia({ reducedMotion: "no-preference" });
+      }
+
+      // Home: the panel animates when it is opened again, never at start-up.
+      await page.locator("#btn-home").click();
+      await page.waitForSelector("#projects-dialog:not([hidden])");
+      const home = await page.evaluate(() => {
+        const panel = getComputedStyle(document.querySelector("#projects-dialog .dialog"));
+        const hero = document.querySelector(".home-hero");
+        const heroCs = hero && !hero.hidden ? getComputedStyle(hero) : null;
+        return {
+          name: panel.animationName,
+          duration: panel.animationDuration,
+          hero: heroCs ? heroCs.animationName : null,
+        };
+      });
+      assert(home.name === "overlay-rise-in" && home.duration.includes("0.2s"),
+        `home panel entry mismatch: ${JSON.stringify(home)}`);
+      assert(home.hero === null || home.hero === "overlay-rise-in",
+        `home hero entry mismatch: ${home.hero}`);
+      await page.keyboard.press("Escape");
+      assert(await page.evaluate(() => document.querySelector("#projects-dialog").hidden),
+        "home did not close instantly on Escape");
     });
     await runStep("settings help buttons open an anchored floating popover", async () => {
       await page.evaluate(() => window.__openSettings("appearance"));

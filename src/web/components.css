@@ -6,6 +6,74 @@ html[data-theme-switching] *,
 html[data-theme-switching] *::before,
 html[data-theme-switching] *::after { transition: none !important; }
 
+/* ---------- overlay entry motion ----------
+   Entry only. Overlays still close by setting `hidden`, so the DOM hide and
+   the focus restore stay immediate and nothing waits on a timer. Every rule
+   is gated on html[data-motion-ready] (set after the first Home paint) so the
+   start-up screen never animates, and on the reduced-motion guard in base.css.
+   Only opacity/transform move; durations and curves come from tokens. */
+@keyframes overlay-scrim-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes overlay-rise-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes overlay-sheet-in {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: none; }
+}
+
+html[data-motion-ready] #projects-dialog:not([hidden]),
+html[data-motion-ready] #loss-dialog:not([hidden]),
+html[data-motion-ready] #settings-dialog:not([hidden]),
+html[data-motion-ready] #tag-dialog:not([hidden]),
+html[data-motion-ready] #new-dialog:not([hidden]),
+html[data-motion-ready] #export-dialog:not([hidden]),
+html[data-motion-ready] #project-action-dialog:not([hidden]),
+html[data-motion-ready] #import-dialog:not([hidden]),
+html[data-motion-ready] #canvas-dialog:not([hidden]),
+html[data-motion-ready] #command-palette:not([hidden]),
+html[data-motion-ready] .panel-scrim:not([hidden]) { animation: overlay-scrim-in var(--motion-150) var(--ease-standard) both; }
+
+html[data-motion-ready] #projects-dialog:not([hidden]) .dialog,
+html[data-motion-ready] #loss-dialog:not([hidden]) .dialog,
+html[data-motion-ready] #settings-dialog:not([hidden]) .dialog,
+html[data-motion-ready] #tag-dialog:not([hidden]) .dialog,
+html[data-motion-ready] #new-dialog:not([hidden]) .dialog,
+html[data-motion-ready] #export-dialog:not([hidden]) .dialog,
+html[data-motion-ready] #project-action-dialog:not([hidden]) .dialog,
+html[data-motion-ready] #import-dialog:not([hidden]) .dialog,
+html[data-motion-ready] #canvas-dialog:not([hidden]) .dialog,
+html[data-motion-ready] #command-palette:not([hidden]) .cmd-panel { animation: overlay-rise-in var(--motion-200) var(--ease-out) both; }
+
+/* Menus and popovers rise the same 4px, a touch faster. */
+html[data-motion-ready] #more-menu:not([hidden]),
+html[data-motion-ready] .color-more-menu:not([hidden]),
+html[data-motion-ready] .tl-more:not([hidden]),
+html[data-motion-ready] .zoom-menu:not([hidden]),
+html[data-motion-ready] .project-menu:not([hidden]),
+html[data-motion-ready] .layer-menu,
+html[data-motion-ready] .tools-more-pop:not([hidden]),
+html[data-motion-ready] .tool-popover:not([hidden]),
+html[data-motion-ready] .playback-popover:not([hidden]),
+html[data-motion-ready] .settings-help-popover:not([hidden]) { animation: overlay-rise-in var(--motion-150) var(--ease-out) both; }
+
+/* Settings category switch: desktop crossfades the new panel; the narrow
+   layout keeps its existing 320ms push. */
+@media (min-width: 821px) {
+  html[data-motion-ready] .settings-panel.on { animation: overlay-rise-in var(--motion-150) var(--ease-standard) both; }
+}
+
+/* Home "continue drawing" hero fades in when it appears; the project cards
+   ride the dialog panel and never stagger. */
+html[data-motion-ready] .home-hero:not([hidden]) { animation: overlay-rise-in var(--motion-200) var(--ease-standard) both; }
+
+/* Mobile floating capsule indicator: the only surface allowed the slight
+   spring. The capsule shell only moves its indicator between entries. */
+.home-capsule-indicator { transition: transform var(--motion-260) var(--ease-spring); }
+
 /* ---------- top bar ---------- */
 
 #topbar {

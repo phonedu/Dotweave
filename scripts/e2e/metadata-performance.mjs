@@ -457,6 +457,13 @@ export async function run(ctx) {
       await tp.waitForSelector("#more-menu:not([hidden])");
       await tp.locator("#btn-timeline-toggle").click();
       await tp.waitForFunction(() => document.querySelector("#timeline").classList.contains("open"));
+      const sheet = await tp.evaluate(() => {
+        const cs = getComputedStyle(document.querySelector("#timeline-body"));
+        return { name: cs.animationName, duration: cs.animationDuration, timing: cs.animationTimingFunction };
+      });
+      assert(sheet.name === "overlay-sheet-in", `timeline sheet entry animation mismatch: ${sheet.name}`);
+      assert(sheet.duration.includes("0.26s"), `timeline sheet duration mismatch: ${sheet.duration}`);
+      assert(sheet.timing.includes("cubic-bezier(0.32, 0.72, 0, 1)"), `timeline sheet easing mismatch: ${sheet.timing}`);
       const opened = await tp.evaluate(() => ({
         label: document.querySelector("#btn-timeline-toggle span")?.textContent,
         title: document.querySelector("#btn-timeline-toggle")?.title,
