@@ -15,6 +15,7 @@ import {
 } from './state.js';
 import { $, playPageEnter } from './dom.js';
 import * as store from './storage.js';
+import { createSaveCoordinator } from './save-coordinator.js';
 import { storeZip } from './zip.js';
 import { normalizeFolderItems } from './folder-import.js';
 import { importProjectCopies } from './project-copies.js';
@@ -276,168 +277,111 @@ function clearDraftForProject(projectId) {
   }
 }
 
-async function doAutosave(force = false) {
-  const doc = activeDoc();
-  if (!doc) return true;
-  // Background saves only write when something changed: a clean document
-  // would otherwise rewrite (and version) the record on every tab switch.
-  if (!force && !doc.dirty) return true;
-  state.lastSaveStartedAt = Date.now();
-  let bytes;
-  let revision;
-  let thumbnail = null;
-  try {
-    // The file must carry the same stable identity the shell syncs under
-    // , including for documents opened from pre-v5 records.
-    if (!doc.projectId) doc.projectId = newProjectId();
-    if (doc.session.project_id() !== doc.projectId) {
-      doc.session.set_project_id(doc.projectId);
-    }
-    const author = loadAuthor();
-    try {
-      // Always mirror the current local profile (empty clears the manifest
-      // fields) so an emptied profile cannot leave a stale attribution behind.
-      doc.session.set_project_author(JSON.stringify({
-        name: author.name,
-        handle: author.handle,
-        homepage: author.homepage,
-        license: author.license,
-        copyright: author.copyright,
-      }));
-    } catch { /* metadata must not block saving pixels */ }
-    bytes = doc.session.to_bytes();
-    // Capture identity before the await: an edit landing during the write must
-    // not be reported as saved. Revision is cheap; content_hash walks 4 MiB+
-    // per cel and would stall a 1024² save.
-    revision = doc.session.revision();
-    thumbnail = captureDisplayThumbnail();
-  } catch (e) {
-    state.saveStatus = { status: 'error', error: e };
-    updateSaveStatus();
-    return false;
+function serializeDocForSave(doc) {
+  // The coordinator has already ensured doc.projectId exists. Mirror it into
+  // the file so the bytes carry the same stable identity the shell syncs under,
+  // including for documents opened from pre-v5 records.
+  if (doc.session.project_id() !== doc.projectId) {
+    doc.session.set_project_id(doc.projectId);
   }
-  if (!doc.projectId) doc.projectId = newProjectId();
-  const projectId = doc.projectId;
-  const name = doc.name || 'Untitled';
-  state.saveStatus = { status: 'saving', error: null };
-  updateSaveStatus();
-  if (state.testSaveHoldMs) {
-    const hold = state.testSaveHoldMs;
-    state.testSaveHoldMs = 0;
-    await new Promise((resolve) => setTimeout(resolve, hold));
-  }
+  const author = loadAuthor();
   try {
-    doc.recordUpdatedAt = await store.saveProject(
-      projectId,
-      name,
-      bytes,
-      doc.recordUpdatedAt,
-      thumbnail
-    );
-    // Snapshots are best-effort and throttled: the main record is written on
-    // every save, so the snapshot only needs to be a coarse fallback.
-    const snapshotDue = force
-      || state.lastSnapshotProjectId !== projectId
-      || Date.now() - state.lastSnapshotAt >= SNAPSHOT_MIN_MS;
-    if (snapshotDue) {
-      try {
-        await store.saveSnapshot(projectId, name, bytes);
-        state.lastSnapshotAt = Date.now();
-        state.lastSnapshotProjectId = projectId;
-      } catch (e) {
-        console.warn('snapshot', e);
-      }
-    }
-    doc.savedRevision = revision;
-    doc.lastSavedAt = Date.now();
-    if (doc.session.revision() === revision) doc.dirty = false;
-    mirrorDoc(doc);
-    state.saveStatus = { status: 'saved', error: null };
-    state.saveNotice = null;
+    // Always mirror the current local profile (empty clears the manifest
+    // fields) so an emptied profile cannot leave a stale attribution behind.
+    doc.session.set_project_author(JSON.stringify({
+      name: author.name,
+      handle: author.handle,
+      homepage: author.homepage,
+      license: author.license,
+      copyright: author.copyright,
+    }));
+  } catch { /* metadata must not block saving pixels */ }
+  const bytes = doc.session.to_bytes();
+  // Capture identity before the await: an edit landing during the write must
+  // not be reported as saved. Revision is cheap; content_hash walks 4 MiB+
+  // per cel and would stall a 1024² save.
+  const revision = doc.session.revision();
+  const thumbnail = captureDisplayThumbnail();
+  return { bytes, revision, thumbnail };
+}
+
+// Serialize saves: a later call always waits for the previous write. The
+// protocol itself lives in headless save-coordinator.js; this file only wires
+// IndexedDB, serialization and DOM feedback into it.
+const saveCoordinator = createSaveCoordinator({
+  store,
+  clock: () => Date.now(),
+  createId: newProjectId,
+  serialize: serializeDocForSave,
+  activeDoc,
+  schedulePush: (job) => schedulePush(job),
+  rememberProject: (projectId) => {
     try {
       localStorage.setItem(LAST_PROJECT_KEY, projectId);
     } catch { /* private mode / quota: the project itself is saved */ }
+  },
+  onStatusChange: (status) => {
+    state.saveStatus = status;
+    // A successful write fires "saved" just before onSaved mirrors the doc;
+    // refreshing here would read the previous dirty flag, so saved paths are
+    // refreshed in onSaved (or at shell-initiated setStatus call sites).
+    if (status.status !== 'saved') {
+      updateDirty();
+      updateSaveStatus();
+    }
+  },
+  onSaved: ({ doc }) => {
+    mirrorDoc(doc);
     hideRecovery();
     clearDraft();
-    schedulePush({ projectId, name, bytes });
     updateDirty();
     updateSaveStatus();
     syncTabState();
-    if (doc.dirty) scheduleAutosave();
-    return true;
-  } catch (e) {
-    if (!(e && e.conflict)) console.error(e);
-    if (e && e.conflict) {
-      // Another tab owns the record: keep this tab's work as a conflict copy
-      // instead of leaving it only in memory.
-      try {
-        const copyId = newProjectId();
-        const copyName = `${name}（冲突副本）`;
-        const copyUpdatedAt = await store.saveProject(copyId, copyName, bytes, null, thumbnail);
-        doc.projectId = copyId;
-        doc.session.set_project_id(copyId);
-        doc.name = copyName;
-        doc.recordUpdatedAt = copyUpdatedAt;
-        doc.savedRevision = revision;
-        if (doc.session.revision() === revision) doc.dirty = false;
-        doc.lastSavedAt = Date.now();
-        mirrorDoc(doc);
-        try {
-          localStorage.setItem(LAST_PROJECT_KEY, copyId);
-        } catch { /* ignore */ }
-        hideRecovery();
-        clearDraft();
-        updateDirty();
-        updateSaveStatus();
-        syncTabState();
-        state.saveNotice = `保存冲突：已另存为「${copyName}」`;
-        toast(state.saveNotice);
-        showSaveNotice(state.saveNotice);
-        return true;
-      } catch (copyError) {
-        console.error(copyError);
-        e.message = `${e.message}；另存副本失败：${copyError.message || copyError}`;
-      }
-    }
-    state.saveStatus = { status: 'error', error: e };
+  },
+  onConflictCopy: ({ doc, notice }) => {
+    mirrorDoc(doc);
+    hideRecovery();
+    clearDraft();
     updateDirty();
     updateSaveStatus();
-    return false;
-  }
-}
+    syncTabState();
+    toast(notice);
+    showSaveNotice(notice);
+  },
+  logError: (error) => console.error(error),
+  logSnapshotError: (error) => console.warn('snapshot', error),
+  snapshotMinMs: SNAPSHOT_MIN_MS,
+  trailingMs: SAVE_TRAILING_MS,
+  minIntervalMs: SAVE_MIN_INTERVAL_MS,
+});
 
-// Serialize saves: a later call always waits for the previous write.
 export function autosave(force = false) {
-  state.saveQueue = state.saveQueue.then(() => doAutosave(force), () => doAutosave(force));
-  return state.saveQueue;
+  return saveCoordinator.save(activeDoc, { force });
 }
 
 export function saveToast(ok) {
   if (ok) {
-    toast(state.saveNotice || '已保存');
+    toast(saveCoordinator.notice() || '已保存');
     return;
   }
-  const message = (state.saveStatus.error && state.saveStatus.error.message) || '保存失败，点击状态栏重试';
+  const { error } = saveCoordinator.status();
+  const message = (error && error.message) || '保存失败，点击状态栏重试';
   toast(message);
 }
 
 // A gesture should be on disk within ~1 s, without writing on every stroke:
 // first edit waits 300 ms; further edits are coalesced until the 1 s floor.
 export function scheduleAutosave() {
-  if (state.autosaveTimer) return;
-  const sinceLast = Date.now() - state.lastSaveStartedAt;
-  // Never fire at 0ms: an explicit Save click should win the race and cancel
-  // this timer, and the trailing floor keeps writes to roughly one per second.
-  const delay = Math.max(SAVE_TRAILING_MS, SAVE_MIN_INTERVAL_MS - sinceLast);
-  state.autosaveTimer = setTimeout(() => {
-    state.autosaveTimer = 0;
-    autosave();
-  }, delay);
+  saveCoordinator.schedule();
 }
 
 export function cancelScheduledSave() {
-  clearTimeout(state.autosaveTimer);
-  state.autosaveTimer = 0;
+  saveCoordinator.cancelScheduled();
+}
+
+/** Mirror a shell-initiated save state change into the coordinator. */
+export function setSaveStatus(status) {
+  saveCoordinator.setStatus(status);
 }
 
 export function afterEdit(structureChanged = false) {
@@ -512,8 +456,8 @@ function adoptSession(
   }
   fitView();
   doc.view = captureView();
-  state.lastSnapshotAt = 0;
-  state.saveStatus = { status: 'idle', error: null };
+  saveCoordinator.resetSnapshotThrottle();
+  saveCoordinator.setStatus({ status: 'idle', error: null });
   state.imageData = null;
   syncOnion();
   $('#doc-name').value = doc.name;
@@ -593,7 +537,7 @@ export async function switchDoc(id) {
     return;
   }
   activateDoc(doc);
-  state.saveStatus = { status: doc.dirty ? 'idle' : 'saved', error: null };
+  saveCoordinator.setStatus({ status: doc.dirty ? 'idle' : 'saved', error: null });
   refreshDocumentUi();
 }
 
@@ -611,7 +555,7 @@ function discardOpenProject(projectId) {
     const next = removeDoc(doc);
     if (next) {
       activateDoc(next);
-      state.saveStatus = { status: next.dirty ? 'idle' : 'saved', error: null };
+      saveCoordinator.setStatus({ status: next.dirty ? 'idle' : 'saved', error: null });
       refreshDocumentUi();
     } else if (wasActive) {
       const session = new Session(64, 64);
@@ -643,7 +587,7 @@ export async function deleteActiveProject() {
       // Let an in-flight save finish first: otherwise its IDB write can land
       // after removeProject and recreate the record we just deleted.
       cancelScheduledSave();
-      await state.saveQueue.catch(() => {});
+      await saveCoordinator.flush();
       await store.removeProject(id);
       // Snapshots are best-effort; a failure must not keep the tab open.
       try { await store.removeSnapshots(id); } catch { /* best-effort */ }
@@ -679,7 +623,7 @@ export async function closeDoc(id) {
   const next = removeDoc(doc);
   if (next) {
     activateDoc(next);
-    state.saveStatus = { status: next.dirty ? 'idle' : 'saved', error: null };
+    saveCoordinator.setStatus({ status: next.dirty ? 'idle' : 'saved', error: null });
     refreshDocumentUi();
   } else {
     refreshTabs();
@@ -691,10 +635,7 @@ export async function closeDoc(id) {
  * so a test can rename while that save is in flight.
  */
 export function holdNextSaveForTest(ms) {
-  const value = Number(ms);
-  state.testSaveHoldMs = Number.isFinite(value)
-    ? Math.min(5000, Math.max(0, value))
-    : 0;
+  saveCoordinator.holdNextForTest(ms);
 }
 
 export function renameActiveDoc(name) {
@@ -841,7 +782,7 @@ export async function importAsepriteBytes(bytes, fileName) {
         doc.recordUpdatedAt = metadata.updatedAt;
         doc.lastSavedAt = metadata.updatedAt;
         mirrorDoc(doc);
-        state.saveStatus = { status: 'saved', error: null };
+        saveCoordinator.setStatus({ status: 'saved', error: null });
         markRecentProject(doc.projectId);
         try { localStorage.setItem(LAST_PROJECT_KEY, doc.projectId); } catch { /* ignore */ }
         updateDirty();
@@ -852,7 +793,7 @@ export async function importAsepriteBytes(bytes, fileName) {
         removeDoc(doc);
         if (previous && state.docs.includes(previous)) {
           activateDoc(previous);
-          state.saveStatus = { status: previous.dirty ? 'idle' : 'saved', error: null };
+          saveCoordinator.setStatus({ status: previous.dirty ? 'idle' : 'saved', error: null });
           refreshDocumentUi();
         } else {
           refreshTabs();
@@ -1100,7 +1041,7 @@ export async function openStoredProject(id) {
   doc.lastSavedAt = rec.updatedAt || 0;
   mirrorDoc(doc);
   state.lastLoadedAt = rec.updatedAt || 0;
-  state.saveStatus = { status: 'saved', error: null };
+  saveCoordinator.setStatus({ status: 'saved', error: null });
   try {
     localStorage.setItem(LAST_PROJECT_KEY, rec.id);
   } catch { /* ignore */ }
@@ -1408,7 +1349,7 @@ export async function openProjectsDialog(options = {}) {
           // discard tabs after the record is gone so a failed IDB delete
           // leaves the editor intact.
           cancelScheduledSave();
-          await state.saveQueue.catch(() => {});
+          await saveCoordinator.flush();
           await store.removeProject(rec.id);
           try { await store.removeSnapshots(rec.id); } catch { /* best-effort */ }
           forgetRecentProject(rec.id);
@@ -1571,7 +1512,7 @@ export function showRecovery(snap, message) {
       doc.recordUpdatedAt = null;
       mirrorDoc(doc);
       state.lastSavedAt = 0;
-      state.saveStatus = { status: 'idle', error: null };
+      saveCoordinator.setStatus({ status: 'idle', error: null });
       updateDirty();
       updateSaveStatus();
       refreshTabs();
@@ -1584,7 +1525,7 @@ export function showRecovery(snap, message) {
     bar.hidden = true;
     // Wait for any in-flight save before clearing, so it cannot re-create the
     // slots right after the discard.
-    await state.saveQueue.catch(() => {});
+    await saveCoordinator.flush();
     await store.clearSnapshots().catch(() => {});
     clearDraft();
     toast('已丢弃快照');

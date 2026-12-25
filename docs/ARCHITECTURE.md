@@ -38,7 +38,7 @@ IO/存储层（pixel-io + Web storage/sync）
 
 | 模块 | 职责 |
 |---|---|
-| `state.js` | 常量、`ui`、可变 `state`（session/docs/视图/手势/保存状态）、`layerIndex()` |
+| `state.js` | 常量、`ui`、可变 `state`（session/docs/视图/手势/保存状态镜像）、`layerIndex()` |
 | `dom.js` | 共享 DOM 句柄（stage/viewCanvas/offCanvas/ctx/toast） |
 | `color.js` / `layout.js` / `prefs.js` | 颜色转换；桌面/窄屏与左右手布局；本地偏好统一入口 |
 | `render.js` | 视图数学、棋盘/网格/选区/光标 overlay、脏区刷新、rAF 合并、HUD/统计 |
@@ -47,7 +47,8 @@ IO/存储层（pixel-io + Web storage/sync）
 | `chrome.js` / `timeline.js` / `layer-tree.js` / `bridge.js` / `glyphs.js` | 面板/图层/颜色/状态；时间轴矩阵/帧/标签/播放/洋葱；图层树；事件桥；图标 |
 | `selection.js` | 选区建立/变换/移动/同步与 transform box |
 | `input.js` | 指针/滚轮/键盘手势、平移缩放、笔/触控仲裁、快捷键 |
-| `persistence.js` / `export-policy.js` / `storage.js` / `docs.js` / `zip.js` | 自动保存/导入导出/快照恢复/草稿；无 DOM 导出策略（文件名/帧范围/精灵表尺寸/追踪校验）；IndexedDB；多标签文档；ZIP |
+| `persistence.js` / `export-policy.js` / `storage.js` / `docs.js` / `zip.js` | 自动保存/导入导出/快照恢复/草稿的 IndexedDB 与 DOM 适配；无 DOM 导出策略（文件名/帧范围/精灵表尺寸/追踪校验）；IndexedDB；多标签文档；ZIP |
+| `save-coordinator.js` | 无依赖保存协议：串行写入队列、300ms/1s 自动保存节流、revision 代际守卫、10s 快照节流、冲突副本、同步入队与可观察状态迁移；store/clock/serializer/identity/sync/UI 钩子全部注入 |
 | `author.js` | 作者档案、可见署名、导出元数据与追踪 ID/台账 |
 | `desktop.js` | Tauri 壳桥接：拦截文件选择、原生打开/保存命令、Android base64 JSON 保存回退、窗口标题同步；浏览器保持下载 fallback |
 | `commands.js` | 壳层命令注册表、快捷键绑定、命令面板 |
@@ -117,7 +118,7 @@ Cel: id, layer, frame, offset(x,y), image, linkGroup(Option)
 - `.pxproj` 是 ZIP（`manifest.json` + `palette.json` + Cel PNG + 未知资源）；解析/写入在 `pixel-io`；文件路径（核心 `save`/桌面壳）用临时文件 + 原子替换 + 失败回滚；Android SAF content URI 流式截断写入，非原子（失败可能留下部分文件）。
 - 每个浏览器 origin 或桌面/Android 壳 WebView 数据目录各自拥有 IndexedDB `pixeltool`（DB v5）：`projects`（工程字节）、`projectMeta`（首页元数据/缩略图投影，未知字段保留）、`snapshots`（3 槽恢复快照）、`themes`（自定义与主题仓库导入主题，含仓库元数据）、`themeAssets`（背景 Blob）；壳/浏览器/设备之间不共享。
 - 本地偏好走 `prefs.js`/localStorage（每个壳/origin 独立）；同步凭据/状态、追踪台账、作者档案只存当前壳/浏览器本机；`pixeltool` 前缀是保持旧数据兼容的内部标识。
-- 自动保存约 1s 节流、保存队列串行、保存代际守卫防止旧写覆盖；页面隐藏/关闭写草稿；切换/关闭标签前保存。
+- 自动保存由无依赖的 `save-coordinator.js` 编排（约 1s 节流的串行写入队列、保存代际守卫防止旧写覆盖、10s 快照节流、冲突副本与同步入队）；`persistence.js` 只注入 IndexedDB 读写、序列化/作者元数据、身份、同步调度与 DOM/草稿/恢复刷新；无 DOM 单测见 `scripts/save-coordinator.test.mjs`；页面隐藏/关闭写草稿；切换/关闭标签前保存。
 - 多标签最多 6 个 Session；同记录并发保存由 revision 检测并另存冲突副本。
 - 同步在 `src/web/sync/`：`core.js` 为无副作用整文件三态决策/冲突 key/守卫；`state.js` 为 v2 每后端独立基线/上次结果与旧单后端迁移（令牌与状态分 key）；`backends.js` 生成确定性后端 ID；`gitee.js` 为 Gitee Contents API provider（`projects/<projectId>.pxproj`，单工程 2 MiB）；`index.js` 提供控制器与旧接口兼容（自动推送/拉取、云端列表/导入、冲突副本、竞态取消）；详见 [SYNC.md](SYNC.md) 与 [DATA-AND-SYNC.md](DATA-AND-SYNC.md)。
 

@@ -22,7 +22,7 @@ export const DRAFT_MAX_BYTES = 1024 * 1024;
 export const DRAFT_KEY = 'pixeltool:draft';
 export const LAST_PROJECT_KEY = 'pixeltool:last';
 // Shown in the tab title so a stale cached build is obvious at a glance.
-export const BUILD = '20261225.5';
+export const BUILD = '20261225.6';
 export const DEBUG = new URLSearchParams(location.search).has('debug');
 
 export const ui = {
@@ -89,22 +89,15 @@ export const state = {
   gesture: null,
   clipboard: null, // {x,y,w,h,pixels} app-level, cleared on open/new
   pinch: null,
-  autosaveTimer: 0,
-  lastSaveStartedAt: 0,
-  lastSnapshotAt: 0,
-  lastSnapshotProjectId: null,
-  saveQueue: Promise.resolve(),
   saveStatus: { status: 'idle', error: null },
   lastSavedAt: 0,
   lastLoadedAt: 0,
   recordUpdatedAt: null,
-  saveNotice: null,
   pointers: new Map(),
   longPress: null, // touch long-press timer/point; transient gesture state
   longPressFired: 0, // pointer id that already picked a colour
   lastGestureError: null,
   playback: { timer: 0, playing: false },
-  testSaveHoldMs: 0, // e2e-only: hold the next save after capturing bytes
 };
 
 /** Index of the selected layer, resolved from its stable id. */

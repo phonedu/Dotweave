@@ -15,6 +15,8 @@
 
 每个壳/浏览器各自拥有 IndexedDB 数据库 `pixeltool`：`projects`、`projectMeta`、`snapshots`、`themes`、`themeAssets`。`pixeltool` 是历史内部标识，为兼容本机旧数据保留，不影响产品显示名称。
 
+自动保存协议集中在无 DOM 的 `src/web/save-coordinator.js`：串行写入队列、约 1s 节流、写入中继续编辑不误清未保存状态、10s 快照节流与冲突副本；IndexedDB 读写与界面反馈由 `persistence.js` 注入。
+
 ## 导入、删除与迁移边界（重要）
 
 - **导入是复制**：从文件导入 `.pxproj`/备份 ZIP，或从文件夹批量导入 `.pxproj`，都会把工程字节复制进当前壳的本机工程库，并作为独立的新工程记录保存；软件不保存对来源文件或来源文件夹的路径引用，导入完成后软件运行时不再读取来源位置。

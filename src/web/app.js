@@ -137,6 +137,7 @@ import { canvasRect, toPixel, refreshCanvas, renderStats, fitView, draw, zoomAt 
 import {
   autosave,
   saveToast,
+  setSaveStatus,
   afterEdit,
   newDocument,
   openFile,
@@ -4357,7 +4358,7 @@ async function boot() {
     let snap = null;
     if (loaded) {
       state.lastSavedAt = state.lastLoadedAt;
-      state.saveStatus = { status: 'saved', error: null };
+      setSaveStatus({ status: 'saved', error: null });
       updateSaveStatus();
     } else {
       await newDocument(64, 64);

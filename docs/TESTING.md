@@ -12,7 +12,7 @@
 - `check:release`：打包目标（NSIS/deb/AppImage/APK）、许可/图标、`release.yml` 触发/权限/产物路径与 Android secrets、三段发布说明校验。
 - `check:ui-doc`：`src/web/tokens.css` 的 `:root` 令牌与 `docs/UI-SYSTEM.md` 令牌清单一致，文档中出现的令牌都存在。
 - `check:ui-raw`：组件/屏幕 CSS 不得直接写颜色/圆角字面量，只能引用 token（允许 `0`/`50%`）。
-- `test:persistence`：`.aseprite` 导入持久化、无 DOM 导出策略、备份 ZIP 解析与文件夹导入过滤/帧解码单测（`scripts/export-policy.test.mjs`、`scripts/backup.test.mjs`、`scripts/folder-import.test.mjs`）。
+- `test:persistence`：自动保存协调器（节流、串行、代际守卫、快照、冲突副本、同步入队）、`.aseprite` 导入持久化与副本/文件夹导入持久化、无 DOM 导出策略、备份 ZIP 解析与文件夹导入过滤/帧解码单测（`scripts/save-coordinator.test.mjs`、`scripts/persistence.test.mjs`、`scripts/export-policy.test.mjs`、`scripts/backup.test.mjs`、`scripts/folder-import.test.mjs`、`scripts/project-copies.test.mjs`）。
 - `test:release`：发布产物稳定别名规范化与重复防护单测（带版本名重命名为稳定别名、只允许稳定别名进入 `SHA256SUMS`、重复/未映射产物校验失败；`scripts/release-artifacts.test.mjs`）。
 - `test:sync`：同步核心、provider 与矩阵测试（三态决策/冲突 key/守卫、v2 多后端状态与旧单后端迁移、条件写冲突、后端切换保留基线与认领、旧 name-key 兼容；内存 provider/fake Gitee HTTP/fake WebDAV 条件请求，以及首同步/双设备收敛与冲突/断网重试/删除守卫/切换后端去重矩阵）。
 - `test:themes`：主题规则单元测试（固定/可删除解析、元数据校验与展示、对比度门槛）。
@@ -35,7 +35,7 @@
 | 图像/Golden | 合成、混合模式、缩放、PNG/动画导出、缩略图与局部脏区一致性 | `pixel-render`/`pixel-io`/`pixel-wasm` 测试 |
 | 格式往返/畸形 | `.pxproj`/PNG 往返、未知字段/资源、截断/炸弹/路径穿越/超限拒绝 | `pixel-io`、`pixel-wasm`、e2e |
 | 端到端 | 打开→画→保存→重开→导出→导入、双标签冲突、离线、主题/背景、导出、时间轴/图层/选区/画布/性能 | `scripts/e2e.mjs` + `scripts/e2e/harness.mjs` + `scripts/e2e/*.mjs` |
-| 无 DOM 用例 | 导出策略（文件名、帧/tag 范围、精灵表尺寸、追踪校验）、`.aseprite` 导入持久化 | `scripts/export-policy.test.mjs`、`scripts/persistence.test.mjs` |
+| 无 DOM 用例 | 保存协调器（节流、串行、代际守卫、快照、冲突副本、同步入队）、导出策略（文件名、帧/tag 范围、精灵表尺寸、追踪校验）、`.aseprite` 导入持久化与副本导入 | `scripts/save-coordinator.test.mjs`、`scripts/export-policy.test.mjs`、`scripts/persistence.test.mjs`、`scripts/project-copies.test.mjs` |
 | 性能 | 1024²×64 处理延迟/帧率/字节/内存 | e2e 性能步骤、`cargo test --release --test performance` |
 | 发布产物 | NSIS/deb/AppImage/APK/DMG 打包、安装/卸载/启动、包元数据、签名与 SHA256SUMS、三段发布说明 | `npm run build:desktop`、`build:android`、macOS workflow（`workflow_dispatch` 产 arm64 DMG artifact）、`release:collect`、`release:notes`、`release:verify`、`check:release` |
 

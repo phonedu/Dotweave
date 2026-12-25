@@ -818,7 +818,9 @@ export async function run(ctx) {
       repoMock.themes["themes/repo-a/theme.json"] = {
         body: { ...baseTheme, name: "仓库主题 A 未来", version: "1.2.0", updatedAt: "2026-12-17" },
       };
-      repoMock.delayMs = 350;
+      // Keep the install fetch pending well past the delete confirmation so
+      // the conflict toast cannot be overwritten before the next rAF poll.
+      repoMock.delayMs = 1200;
       await page.evaluate(() => window.__openSettings("appearance"));
       await page.waitForFunction(() => {
         const row = document.querySelector('.repo-theme-row[data-repo-theme="repo-a"]');
