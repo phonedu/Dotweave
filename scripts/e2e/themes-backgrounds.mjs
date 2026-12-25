@@ -168,6 +168,35 @@ export async function run(ctx) {
       assert(opened.simple === 26 && opened.advanced === 10 && opened.materials === 3,
         `editor token counts ${JSON.stringify(opened)}`);
 
+      // Mode tabs are settings pages too: each newly shown section crossfades
+      // with the shared 150ms entry and fits the dialog.
+      const readPane = (paneId) => page.evaluate((id) => {
+        const pane = document.getElementById(id);
+        const content = document.querySelector(".settings-content");
+        const cs = getComputedStyle(pane);
+        return {
+          hidden: pane.hidden,
+          name: cs.animationName,
+          duration: cs.animationDuration,
+          timing: cs.animationTimingFunction,
+          overflow: content.scrollWidth - content.clientWidth,
+        };
+      }, paneId);
+      await page.locator('[data-te-mode="advanced"]').click();
+      const advPane = await readPane("te-advanced");
+      assert(!advPane.hidden && advPane.name === "overlay-rise-in" && advPane.duration.includes("0.15s")
+        && advPane.timing.includes("cubic-bezier(0.2, 0, 0, 1)") && advPane.overflow <= 1,
+        `advanced tab entry mismatch: ${JSON.stringify(advPane)}`);
+      await page.locator('[data-te-mode="background"]').click();
+      const bgPane = await readPane("te-background");
+      assert(!bgPane.hidden && bgPane.name === "overlay-rise-in" && bgPane.duration.includes("0.15s")
+        && bgPane.overflow <= 1, `background tab entry mismatch: ${JSON.stringify(bgPane)}`);
+      await page.locator('[data-te-mode="simple"]').click();
+      const simplePane = await readPane("te-simple");
+      assert(!simplePane.hidden && simplePane.name === "overlay-rise-in" && simplePane.duration.includes("0.15s")
+        && simplePane.overflow <= 1, `simple tab entry mismatch: ${JSON.stringify(simplePane)}`);
+      await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))));
+
       await page.locator("#te-name").fill("E2E 主题");
       await setHex("surface-desk", "#101820");
       await setHex("surface-panel", "#202830");

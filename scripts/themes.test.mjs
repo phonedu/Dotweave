@@ -151,3 +151,23 @@ test("custom themes derive floating material tokens from semantic colours", () =
   assert.ok(vars["--material-float-edge"].startsWith("#") || vars["--material-float-edge"].startsWith("rgb"));
   assert.notEqual(vars["--material-float-bg"], vars["--material-float-strong-bg"]);
 });
+
+test("custom themes derive layered shadows for light/dark/hc and scale strength", () => {
+  const layers = (value) => (value.match(/rgba?\(/g) || []).length;
+  for (const base of ["light", "dark", "hc"]) {
+    const soft = buildThemeVars({ base, colors: COLORS, options: { shadowStrength: 0.5 } });
+    for (const name of ["--shadow-float", "--shadow-menu", "--shadow-settings-dialog"]) {
+      assert.equal(layers(soft[name]), 4, `${base} ${name} must keep four layers`);
+      assert.match(soft[name], /-\d+px/, `${base} ${name} needs a negative spread`);
+    }
+    assert.equal(layers(soft["--shadow-settings-card"]), 3, `${base} card shadow must keep three layers`);
+    const strong = buildThemeVars({ base, colors: COLORS, options: { shadowStrength: 1 } });
+    for (const name of ["--shadow-float", "--shadow-menu", "--shadow-settings-card", "--shadow-settings-dialog"]) {
+      assert.equal(strong[name], undefined, `${base} ${name} at strength 1 uses the base theme token`);
+    }
+  }
+  const light = buildThemeVars({ base: "light", colors: COLORS, options: { shadowStrength: 0.5 } });
+  const dark = buildThemeVars({ base: "dark", colors: COLORS, options: { shadowStrength: 0.5 } });
+  assert.notEqual(light["--shadow-settings-card"], dark["--shadow-settings-card"]);
+  assert.notEqual(light["--shadow-settings-dialog"], dark["--shadow-settings-dialog"]);
+});

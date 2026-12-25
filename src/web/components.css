@@ -24,6 +24,12 @@ html[data-theme-switching] *::after { transition: none !important; }
   from { opacity: 0; transform: translateY(16px); }
   to { opacity: 1; transform: none; }
 }
+/* Home -> editor page switch: opacity only, so canvas pointer mapping and
+   geometry never move while the editor fades in over the desk. */
+@keyframes page-enter-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
 
 html[data-motion-ready] #projects-dialog:not([hidden]),
 html[data-motion-ready] #loss-dialog:not([hidden]),
@@ -61,14 +67,26 @@ html[data-motion-ready] .playback-popover:not([hidden]),
 html[data-motion-ready] .settings-help-popover:not([hidden]) { animation: overlay-rise-in var(--motion-150) var(--ease-out) both; }
 
 /* Settings category switch: desktop crossfades the new panel; the narrow
-   layout keeps its existing 320ms push. */
+   layout keeps its existing 320ms push and only crossfades when swapping
+   between subpages that are already open (settings-swap). */
 @media (min-width: 821px) {
   html[data-motion-ready] .settings-panel.on { animation: overlay-rise-in var(--motion-150) var(--ease-standard) both; }
 }
+@media (max-width: 820px) {
+  html[data-motion-ready] #settings-shell.cat-open.settings-swap .settings-panel.on { animation: overlay-rise-in var(--motion-150) var(--ease-standard) both; }
+}
+
+/* Theme editor tabs (simple / advanced / background) switch pages inside
+   the settings panel: the newly shown section crossfades like a category. */
+html[data-motion-ready] .te-sections.pane-enter { animation: overlay-rise-in var(--motion-150) var(--ease-standard) both; }
 
 /* Home "continue drawing" hero fades in when it appears; the project cards
    ride the dialog panel and never stagger. */
 html[data-motion-ready] .home-hero:not([hidden]) { animation: overlay-rise-in var(--motion-200) var(--ease-standard) both; }
+
+/* Page switch to the editor after leaving Home. The class is added only for
+   real Home -> editor transitions (never at start-up) and removed on finish. */
+html[data-motion-ready] #app.page-enter { animation: page-enter-in var(--motion-200) var(--ease-standard) both; }
 
 /* Mobile floating capsule indicator: the only surface allowed the slight
    spring. The capsule shell only moves its indicator between entries. */

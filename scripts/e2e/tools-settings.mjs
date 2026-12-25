@@ -487,6 +487,22 @@ export async function run(ctx) {
       });
       assert(menuClosed, "more menu did not close synchronously");
 
+      // Every top-level dialog wraps an animated panel and keeps a motion
+      // rule, so a new dialog cannot silently skip the shared entry.
+      const dialogInventory = await page.evaluate(() => {
+        const rules = [...document.styleSheets].flatMap((sheet) => {
+          try { return [...sheet.cssRules].map((rule) => rule.cssText); } catch (e) { return []; }
+        }).join("\n");
+        return [...document.querySelectorAll('[id$="-dialog"], #command-palette')].map((el) => ({
+          id: el.id,
+          panel: Boolean(el.querySelector(".dialog, .cmd-panel")),
+          animated: rules.includes(`#${el.id}:not([hidden])`),
+        }));
+      });
+      assert(dialogInventory.length >= 10, `dialog inventory shrank: ${JSON.stringify(dialogInventory)}`);
+      assert(dialogInventory.every((entry) => entry.panel && entry.animated),
+        `dialog without entry motion: ${JSON.stringify(dialogInventory.filter((entry) => !entry.panel || !entry.animated))}`);
+
       // Dialogs: scrim + panel, and the desktop settings category crossfade.
       await page.evaluate(() => window.__openSettings("appearance"));
       await page.waitForSelector("#settings-dialog:not([hidden])");
@@ -568,6 +584,62 @@ export async function run(ctx) {
       assert(await page.evaluate(() => document.querySelector("#projects-dialog").hidden),
         "home did not close instantly on Escape");
     });
+    await runStep("home to editor page switch fades the editor in without delaying close", async () => {
+      await page.evaluate(() => document.querySelector("#btn-home").click());
+      await page.waitForSelector("#projects-dialog:not([hidden])");
+      await page.evaluate(() => Promise.all(
+        document.getAnimations().map((a) => a.finished.catch(() => {}))
+      ));
+      const card = page.locator("#projects-dialog .project-card").first();
+      if (await card.count()) await card.click();
+      else await page.locator("#projects-continue").click();
+      await page.waitForFunction(
+        () => getComputedStyle(document.querySelector("#app")).animationName === "page-enter-in",
+        undefined,
+        { timeout: 2000 }
+      );
+      const entry = await page.evaluate(() => {
+        const app = document.querySelector("#app");
+        const cs = getComputedStyle(app);
+        return {
+          duration: cs.animationDuration,
+          timing: cs.animationTimingFunction,
+          homeHidden: document.querySelector("#projects-dialog").hidden,
+        };
+      });
+      assert(entry.homeHidden, "home did not hide synchronously when opening a project");
+      assert(entry.duration.includes("0.2s"), `page entry duration mismatch: ${entry.duration}`);
+      assert(entry.timing.includes("cubic-bezier(0.2, 0, 0, 1)"),
+        `page entry easing mismatch: ${entry.timing}`);
+      await page.evaluate(() => Promise.all(
+        document.getAnimations().map((a) => a.finished.catch(() => {}))
+      ));
+      const settled = await page.evaluate(() => ({
+        enter: document.querySelector("#app").classList.contains("page-enter"),
+        opacity: getComputedStyle(document.querySelector("#app")).opacity,
+      }));
+      assert(!settled.enter && settled.opacity === "1",
+        `page entry did not settle: ${JSON.stringify(settled)}`);
+
+      // Reduced motion collapses the page fade to ~0.
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      try {
+        const reduced = await page.evaluate(() => {
+          const app = document.querySelector("#app");
+          app.classList.remove("page-enter");
+          void app.offsetWidth;
+          app.classList.add("page-enter");
+          const cs = getComputedStyle(app);
+          const result = { name: cs.animationName, duration: parseFloat(cs.animationDuration) };
+          app.classList.remove("page-enter");
+          return result;
+        });
+        assert(reduced.name === "page-enter-in" && reduced.duration <= 0.001,
+          `reduced-motion page entry: ${JSON.stringify(reduced)}`);
+      } finally {
+        await page.emulateMedia({ reducedMotion: "no-preference" });
+      }
+    });
     await runStep("settings help buttons open an anchored floating popover", async () => {
       await page.evaluate(() => window.__openSettings("appearance"));
       await page.waitForSelector("#settings-dialog:not([hidden])");
@@ -590,6 +662,7 @@ export async function run(ctx) {
 
       await page.locator('[data-settings-cat="storage"]').click();
       await page.waitForTimeout(120);
+      await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))));
       const compact = await page.locator(".settings-panel.on .settings-note").first().textContent();
       assert(
         /工程只存本机/.test(compact) && /不覆盖已有工程/.test(compact) && /不改动或删除来源/.test(compact),
@@ -688,7 +761,10 @@ export async function run(ctx) {
           groups[2].join(",") === "about",
         `settings nav groups mismatch: ${JSON.stringify(groups)}`
       );
-      const tokenNames = ["--material-float-bg", "--material-float-strong-bg", "--material-float-edge"];
+      const tokenNames = [
+        "--material-float-bg", "--material-float-strong-bg", "--material-float-edge",
+        "--shadow-float", "--shadow-menu", "--shadow-settings-card", "--shadow-settings-dialog",
+      ];
       const readTokens = () => page.evaluate((names) => {
         const cs = getComputedStyle(document.documentElement);
         return Object.fromEntries(names.map((name) => [name, cs.getPropertyValue(name).trim()]));
@@ -709,7 +785,10 @@ export async function run(ctx) {
             edge: pop.borderTopColor,
             blur: pop.backdropFilter || pop.webkitBackdropFilter,
             tokens: Object.fromEntries(
-              ["--material-float-bg", "--material-float-strong-bg", "--material-float-edge"].map((name) => [
+              [
+                "--material-float-bg", "--material-float-strong-bg", "--material-float-edge",
+                "--shadow-float", "--shadow-menu", "--shadow-settings-card", "--shadow-settings-dialog",
+              ].map((name) => [
                 name,
                 getComputedStyle(document.documentElement).getPropertyValue(name).trim(),
               ])
@@ -722,14 +801,29 @@ export async function run(ctx) {
         assert(s.blur.includes("blur("), `${theme}: floating popover lost backdrop blur: ${s.blur}`);
         assert(s.edge !== "rgba(0, 0, 0, 0)" && s.edge !== "transparent", `${theme}: floating edge missing`);
         for (const [name, value] of Object.entries(s.tokens)) assert(value, `${theme}: token missing ${name}`);
+        const layers = (value) => (value.match(/rgba?\(/g) || []).length;
+        for (const name of ["--shadow-float", "--shadow-menu", "--shadow-settings-dialog"]) {
+          assert(layers(s.tokens[name]) >= 4, `${theme}: ${name} must be a layered shadow: ${s.tokens[name]}`);
+        }
+        assert(layers(s.tokens["--shadow-settings-card"]) >= 3,
+          `${theme}: card shadow must be layered: ${s.tokens["--shadow-settings-card"]}`);
+        assert(/-\d+px/.test(s.tokens["--shadow-menu"]) && /-\d+px/.test(s.tokens["--shadow-settings-dialog"]),
+          `${theme}: ambient shadow layers must use a negative spread to avoid side haze`);
       }
       assert(
         surfaces.dark.pop !== surfaces.light.pop && surfaces.dark.edge !== surfaces.light.edge,
         `floating material must adapt to light/dark: ${JSON.stringify({ dark: surfaces.dark.pop, light: surfaces.light.pop })}`
       );
       assert(
-        surfaces.hc.tokens["--material-float-strong-bg"] !== surfaces.dark.tokens["--material-float-strong-bg"],
-        "hc material tokens did not change"
+        surfaces.dark.tokens["--shadow-float"] !== surfaces.light.tokens["--shadow-float"]
+          && surfaces.dark.tokens["--shadow-settings-card"] !== surfaces.light.tokens["--shadow-settings-card"]
+          && surfaces.dark.tokens["--shadow-settings-dialog"] !== surfaces.light.tokens["--shadow-settings-dialog"],
+        "light theme must not inherit dark shadows for floats, cards or the settings dialog"
+      );
+      assert(
+        surfaces.hc.tokens["--material-float-strong-bg"] !== surfaces.dark.tokens["--material-float-strong-bg"]
+          && surfaces.hc.tokens["--shadow-menu"] !== surfaces.dark.tokens["--shadow-menu"],
+        "hc material and shadow tokens did not change"
       );
       await page.keyboard.press("Escape");
       await page.evaluate((theme) => {
@@ -738,6 +832,154 @@ export async function run(ctx) {
       }, previous);
       await page.waitForTimeout(60);
       await page.evaluate(() => { document.querySelector("#settings-dialog").hidden = true; });
+    });
+    await runStep("mobile settings subpage switches fade and back keeps the outgoing page", async () => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.evaluate(() => window.__openSettings("appearance"));
+      await page.waitForSelector("#settings-dialog:not([hidden])");
+      await page.locator("#settings-back").click();
+      await page.waitForTimeout(360);
+      const root = await page.evaluate(() => ({
+        catOpen: document.querySelector("#settings-shell").classList.contains("cat-open"),
+        navInert: document.querySelector(".settings-nav").inert,
+      }));
+      assert(!root.catOpen && !root.navInert, `settings root not restored: ${JSON.stringify(root)}`);
+
+      // Root -> subpage keeps the 320ms push without stacking the panel fade.
+      await page.locator('#settings-dialog [data-settings-cat="sync"]').click();
+      const pushed = await page.evaluate(() => {
+        const shell = document.querySelector("#settings-shell");
+        const panel = document.querySelector(".settings-panel.on");
+        const content = document.querySelector(".settings-content");
+        return {
+          panel: panel?.dataset.settingsPanel,
+          swap: shell.classList.contains("settings-swap"),
+          name: panel ? getComputedStyle(panel).animationName : null,
+          transition: getComputedStyle(content).transitionDuration,
+        };
+      });
+      assert(pushed.panel === "sync" && !pushed.swap && pushed.name === "none",
+        `root -> subpage should only push: ${JSON.stringify(pushed)}`);
+      assert(pushed.transition.includes("0.32s"), `push transition missing: ${pushed.transition}`);
+      await page.waitForTimeout(360);
+
+      // Back keeps the source panel while it slides out, then focuses it.
+      await page.locator("#settings-back").click();
+      const leaving = await page.evaluate(() => ({
+        catOpen: document.querySelector("#settings-shell").classList.contains("cat-open"),
+        panel: document.querySelector(".settings-panel.on")?.dataset.settingsPanel,
+        swap: document.querySelector("#settings-shell").classList.contains("settings-swap"),
+      }));
+      assert(!leaving.catOpen && leaving.panel === "sync" && !leaving.swap,
+        `back flashed another panel while sliding out: ${JSON.stringify(leaving)}`);
+      await page.waitForTimeout(80);
+      const focusCat = await page.evaluate(() =>
+        document.activeElement?.dataset?.settingsCat || document.activeElement?.id);
+      assert(focusCat === "sync", `back focus did not return to the source category: ${focusCat}`);
+      await page.waitForTimeout(300);
+
+      // Subpage -> subpage (appearance -> theme editor -> cancel) crossfades.
+      await page.locator('#settings-dialog [data-settings-cat="appearance"]').click();
+      await page.waitForTimeout(360);
+      await page.locator("#theme-new").click();
+      await page.waitForFunction(() => document.querySelector('[data-settings-panel="theme-editor"]')?.classList.contains("on"));
+      const swapIn = await page.evaluate(() => {
+        const shell = document.querySelector("#settings-shell");
+        const panel = document.querySelector(".settings-panel.on");
+        const cs = panel ? getComputedStyle(panel) : null;
+        return {
+          panel: panel?.dataset.settingsPanel,
+          swap: shell.classList.contains("settings-swap"),
+          name: cs?.animationName,
+          duration: cs?.animationDuration,
+        };
+      });
+      assert(swapIn.panel === "theme-editor" && swapIn.swap && swapIn.name === "overlay-rise-in"
+          && swapIn.duration.includes("0.15s"), `editor swap entry mismatch: ${JSON.stringify(swapIn)}`);
+      await page.locator("#te-cancel").click();
+      await page.waitForFunction(() => document.querySelector('[data-settings-panel="appearance"]')?.classList.contains("on"));
+      const swapBack = await page.evaluate(() => {
+        const shell = document.querySelector("#settings-shell");
+        const panel = document.querySelector(".settings-panel.on");
+        const cs = panel ? getComputedStyle(panel) : null;
+        return {
+          panel: panel?.dataset.settingsPanel,
+          swap: shell.classList.contains("settings-swap"),
+          name: cs?.animationName,
+          duration: cs?.animationDuration,
+        };
+      });
+      assert(swapBack.panel === "appearance" && swapBack.swap && swapBack.name === "overlay-rise-in"
+          && swapBack.duration.includes("0.15s"), `editor cancel swap mismatch: ${JSON.stringify(swapBack)}`);
+
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      try {
+        const reduced = await page.evaluate(() => {
+          const shell = document.querySelector("#settings-shell");
+          shell.classList.remove("settings-swap");
+          void shell.offsetWidth;
+          shell.classList.add("settings-swap");
+          const panel = document.querySelector(".settings-panel.on");
+          const cs = getComputedStyle(panel);
+          return { name: cs.animationName, duration: parseFloat(cs.animationDuration) };
+        });
+        assert(reduced.name === "overlay-rise-in" && reduced.duration <= 0.001,
+          `reduced-motion settings swap: ${JSON.stringify(reduced)}`);
+      } finally {
+        await page.emulateMedia({ reducedMotion: "no-preference" });
+      }
+      await page.evaluate(() => { document.querySelector("#settings-dialog").hidden = true; });
+      await page.setViewportSize({ width: 1280, height: 800 });
+    });
+    await runStep("all settings categories render across themes and viewports", async () => {
+      const cats = [
+        ["appearance", "外观"], ["editor", "编辑"], ["author", "作者"],
+        ["sync", "同步 · Gitee"], ["storage", "导入与存储"], ["about", "关于"],
+      ];
+      const previousTheme = await page.evaluate(() => document.documentElement.getAttribute("data-theme"));
+      for (const vp of [{ w: 1280, h: 800, mobile: false }, { w: 390, h: 844, mobile: true }]) {
+        await page.setViewportSize({ width: vp.w, height: vp.h });
+        for (const theme of ["dark", "light", "hc"]) {
+          await page.evaluate((value) => { document.documentElement.dataset.theme = value; }, theme);
+          for (const [cat, label] of cats) {
+            await page.evaluate((name) => window.__openSettings(name), cat);
+            await page.waitForSelector("#settings-dialog:not([hidden])");
+            await page.evaluate(() => Promise.all(
+              document.getAnimations().map((a) => a.finished.catch(() => {}))
+            ));
+            const info = await page.evaluate(() => {
+              const panel = document.querySelector(".settings-panel.on");
+              const content = document.querySelector(".settings-content");
+              const cs = getComputedStyle(document.documentElement);
+              return {
+                cat: panel?.dataset.settingsPanel,
+                title: document.querySelector("#settings-title")?.textContent?.trim(),
+                chars: (panel?.textContent || "").trim().length,
+                overflow: content.scrollWidth - content.clientWidth,
+                cardShadow: cs.getPropertyValue("--shadow-settings-card").trim(),
+              };
+            });
+            assert(info.cat === cat, `${theme}/${vp.w}: opened ${cat}, panel ${info.cat}`);
+            if (vp.mobile) assert(info.title === label, `${theme}/390: ${cat} title ${info.title}`);
+            else assert(info.title === "设置", `${theme}/1280: ${cat} desktop title ${info.title}`);
+            assert(info.chars > 0, `${theme}/${vp.w}: ${cat} panel empty`);
+            assert(info.overflow <= 1, `${theme}/${vp.w}: ${cat} overflows by ${info.overflow}`);
+            assert(info.cardShadow.includes("rgba("), `${theme}/${vp.w}: ${cat} card shadow missing`);
+            await page.evaluate(() => { document.querySelector("#settings-dialog").hidden = true; });
+          }
+        }
+      }
+      await page.evaluate((value) => {
+        if (value === null) document.documentElement.removeAttribute("data-theme");
+        else document.documentElement.dataset.theme = value;
+      }, previousTheme);
+      await page.evaluate(() => {
+        const shell = document.querySelector("#settings-shell");
+        if (shell) shell.classList.remove("cat-open", "settings-swap");
+        const dialog = document.querySelector("#settings-dialog");
+        if (dialog) dialog.hidden = true;
+      });
+      await page.setViewportSize({ width: 1280, height: 800 });
     });
     await runStep("canvas adjustment fits without a scrollbar and closes from the header", async () => {
       await page.setViewportSize({ width: 390, height: 844 });

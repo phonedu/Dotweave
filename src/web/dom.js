@@ -25,3 +25,15 @@ export function cssVar(name) {
 export function invalidateThemeTokens() {
   tokenCache.clear();
 }
+
+// Lightweight Home -> editor page switch: fade the editor shell in once.
+// Never runs during start-up (before data-motion-ready) and only touches
+// opacity, so canvas geometry and pointer mapping stay untouched.
+export function playPageEnter() {
+  if (document.documentElement.dataset.motionReady !== '1') return;
+  const app = $('#app');
+  if (!app) return;
+  app.classList.remove('page-enter');
+  void app.offsetWidth;
+  app.classList.add('page-enter');
+}

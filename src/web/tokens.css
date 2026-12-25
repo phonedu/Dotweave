@@ -107,14 +107,25 @@
   --material-blur-thin: blur(12px) saturate(140%);
   --material-blur-thick: blur(24px) saturate(150%);
   --material-settings-head: blur(26px) saturate(160%);
-  --shadow-float: 0 0 0 .5px rgba(255, 255, 255, .07),
-                  0 1px 2px rgba(0, 0, 0, .18),
-                  0 10px 28px rgba(0, 0, 0, .24);
-  --shadow-menu: 0 0 0 .5px rgba(255, 255, 255, .10),
-                 0 2px 6px rgba(0, 0, 0, .28),
-                 0 16px 40px rgba(0, 0, 0, .42);
-  --shadow-settings-card: 0 6px 18px rgba(0, 0, 0, .05);
-  --shadow-settings-dialog: 0 24px 80px rgba(0, 0, 0, .45);
+  /* Elevation is one top light source (x = 0): a hairline edge, a tight
+     contact shadow, a mid layer and a low-alpha ambient layer with negative
+     spread so it stays under the card instead of fogging the sides. Dark
+     themes lean on the edge highlight and surface steps, not heavy black. */
+  --shadow-float: 0 0 0 .5px rgba(255, 255, 255, .10),
+                  0 1px 2px rgba(0, 0, 0, .24),
+                  0 6px 16px -2px rgba(0, 0, 0, .18),
+                  0 18px 40px -8px rgba(0, 0, 0, .20);
+  --shadow-menu: 0 0 0 .5px rgba(255, 255, 255, .12),
+                 0 2px 6px rgba(0, 0, 0, .26),
+                 0 12px 28px -4px rgba(0, 0, 0, .22),
+                 0 32px 64px -12px rgba(0, 0, 0, .26);
+  --shadow-settings-card: 0 0 0 .5px rgba(255, 255, 255, .05),
+                          0 1px 2px rgba(0, 0, 0, .24),
+                          0 4px 10px -2px rgba(0, 0, 0, .18);
+  --shadow-settings-dialog: 0 0 0 .5px rgba(255, 255, 255, .08),
+                            0 2px 6px rgba(0, 0, 0, .28),
+                            0 12px 28px -4px rgba(0, 0, 0, .26),
+                            0 32px 64px -12px rgba(0, 0, 0, .30);
 
   /* ---------- spacing (4px base; 2/6 are the half-step) ---------- */
   --space-2: 2px;
@@ -245,12 +256,21 @@ html[data-theme="light"] {
   --onion-prev: #C0392B;
   --onion-next: #1F6FB2;
   --guide: rgba(0, 87, 184, .55);
-  --shadow-float: 0 0 0 .5px rgba(0, 0, 0, .08),
-                  0 1px 2px rgba(0, 0, 0, .08),
-                  0 10px 28px rgba(0, 0, 0, .12);
-  --shadow-menu: 0 0 0 .5px rgba(0, 0, 0, .10),
-                 0 2px 6px rgba(0, 0, 0, .12),
-                 0 16px 40px rgba(0, 0, 0, .18);
+  --shadow-float: 0 0 0 .5px rgba(0, 0, 0, .06),
+                  0 1px 2px rgba(0, 0, 0, .06),
+                  0 6px 16px -2px rgba(0, 0, 0, .06),
+                  0 18px 40px -8px rgba(0, 0, 0, .09);
+  --shadow-menu: 0 0 0 .5px rgba(0, 0, 0, .07),
+                 0 2px 6px rgba(0, 0, 0, .06),
+                 0 12px 28px -4px rgba(0, 0, 0, .09),
+                 0 32px 64px -12px rgba(0, 0, 0, .14);
+  --shadow-settings-card: 0 0 0 .5px rgba(0, 0, 0, .04),
+                          0 1px 2px rgba(0, 0, 0, .05),
+                          0 4px 10px -2px rgba(0, 0, 0, .06);
+  --shadow-settings-dialog: 0 0 0 .5px rgba(0, 0, 0, .07),
+                            0 2px 6px rgba(0, 0, 0, .06),
+                            0 12px 28px -4px rgba(0, 0, 0, .09),
+                            0 32px 64px -12px rgba(0, 0, 0, .14);
 }
 
 /* ---------- theme: high contrast / retro print  ---------- */
@@ -310,10 +330,19 @@ html[data-theme="hc"] {
   --onion-prev: #E4572E;
   --onion-next: #6FB7B0;
   --guide: rgba(228, 87, 46, .80);
-  --shadow-float: 0 0 0 1px rgba(244, 235, 221, .18),
-                  0 2px 4px rgba(0, 0, 0, .50),
-                  0 12px 30px rgba(0, 0, 0, .60);
-  --shadow-menu: 0 0 0 1px rgba(244, 235, 221, .24),
-                 0 3px 8px rgba(0, 0, 0, .55),
-                 0 18px 44px rgba(0, 0, 0, .65);
+  --shadow-float: 0 0 0 1px rgba(244, 235, 221, .20),
+                  0 1px 2px rgba(0, 0, 0, .40),
+                  0 6px 16px -2px rgba(0, 0, 0, .30),
+                  0 18px 40px -8px rgba(0, 0, 0, .30);
+  --shadow-menu: 0 0 0 1px rgba(244, 235, 221, .26),
+                 0 2px 6px rgba(0, 0, 0, .42),
+                 0 12px 28px -4px rgba(0, 0, 0, .34),
+                 0 32px 64px -12px rgba(0, 0, 0, .36);
+  --shadow-settings-card: 0 0 0 .5px rgba(244, 235, 221, .16),
+                          0 1px 2px rgba(0, 0, 0, .34),
+                          0 4px 10px -2px rgba(0, 0, 0, .26);
+  --shadow-settings-dialog: 0 0 0 1px rgba(244, 235, 221, .18),
+                            0 2px 6px rgba(0, 0, 0, .40),
+                            0 12px 28px -4px rgba(0, 0, 0, .34),
+                            0 32px 64px -12px rgba(0, 0, 0, .36);
 }

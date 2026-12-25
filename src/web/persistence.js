@@ -13,7 +13,7 @@ import {
   MAX_DOCS,
   layerIndex,
 } from './state.js';
-import { $ } from './dom.js';
+import { $, playPageEnter } from './dom.js';
 import * as store from './storage.js';
 import { storeZip } from './zip.js';
 import { normalizeFolderItems } from './folder-import.js';
@@ -1275,6 +1275,7 @@ export async function openProjectsDialog(options = {}) {
       heroMeta.textContent = `${formatStamp(last.updatedAt)} · ${formatBytes(last.size)}`;
       continueBtn.onclick = () => {
         dialog.hidden = true;
+        playPageEnter();
         openStoredProject(last.id);
       };
     } else {
@@ -1422,6 +1423,7 @@ export async function openProjectsDialog(options = {}) {
       card.append(thumb, titleRow, meta);
       const openCard = () => {
         dialog.hidden = true;
+        playPageEnter();
         openStoredProject(rec.id);
       };
       card.onclick = (event) => {

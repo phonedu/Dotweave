@@ -2,7 +2,7 @@
 // shortcuts. This module owns the canvas listeners.
 
 import { state, ui, layerIndex } from './state.js';
-import { $, viewCanvas } from './dom.js';
+import { $, playPageEnter, viewCanvas } from './dom.js';
 import { rgbaToPacked, packedToRgba } from './color.js';
 import {
   canvasRect,
@@ -768,7 +768,10 @@ function onKeyDown(e) {
       else if (!$('#settings-dialog').hidden) $('#settings-dialog').hidden = true;
       else if (!$('#new-dialog').hidden) $('#new-cancel').click();
       else if (!$('#canvas-dialog').hidden) $('#canvas-dialog').hidden = true;
-      else $('#projects-dialog').hidden = true;
+      else {
+        $('#projects-dialog').hidden = true;
+        playPageEnter();
+      }
     }
     return;
   }

@@ -47,7 +47,7 @@ import {
   withAlpha,
 } from './themes.js';
 import { state, ui, BUILD, DEBUG, LAST_PROJECT_KEY, layerIndex } from './state.js';
-import { $ } from './dom.js';
+import { $, playPageEnter } from './dom.js';
 import * as store from './storage.js';
 import { hexToRgba, rgbaToPacked, packedToRgba, rgbaToHex } from './color.js';
 import {
@@ -469,6 +469,7 @@ const SETTINGS_CATS = {
   sync: '同步 · Gitee',
   storage: '导入与存储',
   editor: '编辑',
+  author: '作者',
   about: '关于',
   'theme-editor': '编辑主题',
 };
@@ -478,6 +479,8 @@ function selectSettingsCategory(cat, detail = true, { focus = true } = {}) {
   const title = $('#settings-title');
   const back = $('#settings-back');
   const editing = cat === 'theme-editor';
+  const wasOpenDetail = shell.classList.contains('cat-open');
+  const prevPanel = document.querySelector('[data-settings-panel].on')?.dataset.settingsPanel;
   // Leaving the editor by any route drops the live preview back to the saved
   // theme before the new category paints.
   if (shell.classList.contains('theme-editing') && !editing && themeDraft) {
@@ -492,7 +495,11 @@ function selectSettingsCategory(cat, detail = true, { focus = true } = {}) {
   if (cat === 'appearance' && repoState.status === 'idle') void loadThemeRepository();
   const touch = narrowScreen();
   const openDetail = touch && detail;
+  // Narrow subpages already open: swap the panel with a crossfade; root <->
+  // subpage keeps the 320ms push without stacking the panel entry on top.
   shell.classList.toggle('cat-open', openDetail);
+  if (touch && wasOpenDetail && openDetail && prevPanel && prevPanel !== cat) shell.classList.add('settings-swap');
+  else shell.classList.remove('settings-swap');
   shell.classList.toggle('theme-editing', editing);
   title.textContent = editing ? '编辑主题' : (openDetail ? (SETTINGS_CATS[cat] || '设置') : '设置');
   back.hidden = !(openDetail || editing);
@@ -509,7 +516,9 @@ function selectSettingsCategory(cat, detail = true, { focus = true } = {}) {
   if (!openDetail && touch) {
     document.querySelectorAll('[data-settings-cat]').forEach((b) => b.classList.remove('on'));
   }
-  if (focus) {
+  // On narrow screens a back press keeps the outgoing page still while it
+  // slides away; the next open resets the scroll instead.
+  if (focus && (openDetail || !touch)) {
     const scroller = $('.settings-content');
     if (scroller) scroller.scrollTop = 0;
   }
@@ -1595,17 +1604,22 @@ function buildThemeRows() {
   advanced.appendChild(buildMaterialGroup());
 }
 
-function setThemeEditorMode(mode) {
-  const advanced = mode === 'advanced';
-  const background = mode === 'background';
+function setThemeEditorMode(mode, animate = false) {
+  const prevVisible = document.querySelector('#te-simple:not([hidden]), #te-advanced:not([hidden]), #te-background:not([hidden])');
   document.querySelectorAll('[data-te-mode]').forEach((button) => {
     const active = button.dataset.teMode === mode;
     button.classList.toggle('on', active);
     button.setAttribute('aria-pressed', String(active));
   });
-  $('#te-simple').hidden = advanced || background;
-  $('#te-advanced').hidden = !advanced;
-  $('#te-background').hidden = !background;
+  for (const pane of [$('#te-simple'), $('#te-advanced'), $('#te-background')]) {
+    const show = pane.id === `te-${mode}`;
+    pane.hidden = !show;
+    pane.classList.remove('pane-enter');
+    if (show && animate && prevVisible && prevVisible !== pane) {
+      void pane.offsetWidth;
+      pane.classList.add('pane-enter');
+    }
+  }
 }
 
 function syncThemePreview() {
@@ -3258,6 +3272,7 @@ function wire() {
     localStorage.setItem(NEW_SIZE_KEY, JSON.stringify({ w, h }));
     closeNewDialog();
     $('#projects-dialog').hidden = true;
+    playPageEnter();
     if (!(await autosave())) {
       toast('保存失败，已取消新建');
       return;
@@ -3895,7 +3910,8 @@ function wire() {
       void cancelThemeEditor({ navigate: true, notify: true });
       return;
     }
-    selectSettingsCategory('appearance', false);
+    const active = document.querySelector('[data-settings-panel].on')?.dataset.settingsPanel;
+    selectSettingsCategory(active && active !== 'theme-editor' ? active : 'appearance', false);
   });
   // Any close path (close button, Escape, import picker, category) must drop the
   // unsaved editor preview back to the saved theme.
@@ -4154,7 +4170,7 @@ function wire() {
     if (file) await importThemeFile(file);
   });
   document.querySelectorAll('[data-te-mode]').forEach((button) => {
-    button.addEventListener('click', () => setThemeEditorMode(button.dataset.teMode));
+    button.addEventListener('click', () => setThemeEditorMode(button.dataset.teMode, true));
   });
   $('#te-name').addEventListener('input', () => {
     if (themeDraft) themeDraft.name = $('#te-name').value;
@@ -4310,6 +4326,10 @@ async function boot() {
   // opened later animate in; closing always stays instant.
   requestAnimationFrame(() => requestAnimationFrame(() => {
     document.documentElement.dataset.motionReady = '1';
+    const app = $('#app');
+    app.addEventListener('animationend', (event) => {
+      if (event.target === app && event.animationName === 'page-enter-in') app.classList.remove('page-enter');
+    });
   }));
   const sessionTask = (async () => {
     await init();

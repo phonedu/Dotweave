@@ -44,6 +44,14 @@ export async function run(ctx) {
           undefined,
           { timeout: 10000 }
         );
+        // The editor never plays its Home -> editor entry on start-up.
+        await hp.waitForFunction(() => document.documentElement.dataset.motionReady === "1");
+        const bootMotion = await hp.evaluate(() => ({
+          enter: document.querySelector("#app").classList.contains("page-enter"),
+          name: getComputedStyle(document.querySelector("#app")).animationName,
+        }));
+        assert(!bootMotion.enter && bootMotion.name === "none",
+          `editor animated on start-up: ${JSON.stringify(bootMotion)}`);
         await hp.locator("#projects-new").click();
         assert(await hp.locator("#new-dialog").isVisible(), "Home New button did not work before the list filled");
         assert(errs.length === 0, `page errors on Home launch: ${errs.join("; ")}`);

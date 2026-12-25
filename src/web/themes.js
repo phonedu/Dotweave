@@ -608,12 +608,33 @@ export function readBuiltinTheme(base) {
 function shadowVars(base, strength) {
   if (strength === 1) return {};
   const light = base === 'light';
+  const hc = base === 'hc';
   const scale = (value) => Math.round(value * strength * 1000) / 1000;
+  const ink = (alpha) => `rgba(0, 0, 0, ${scale(alpha)})`;
+  const rim = (alpha) => (light
+    ? `rgba(0, 0, 0, ${alpha})`
+    : `rgba(${hc ? '244, 235, 221' : '255, 255, 255'}, ${alpha})`);
+  if (light) {
+    return {
+      '--shadow-float': `0 0 0 .5px ${rim(0.06)}, 0 1px 2px ${ink(0.06)}, 0 6px 16px -2px ${ink(0.06)}, 0 18px 40px -8px ${ink(0.09)}`,
+      '--shadow-menu': `0 0 0 .5px ${rim(0.07)}, 0 2px 6px ${ink(0.06)}, 0 12px 28px -4px ${ink(0.09)}, 0 32px 64px -12px ${ink(0.14)}`,
+      '--shadow-settings-card': `0 0 0 .5px ${rim(0.04)}, 0 1px 2px ${ink(0.05)}, 0 4px 10px -2px ${ink(0.06)}`,
+      '--shadow-settings-dialog': `0 0 0 .5px ${rim(0.07)}, 0 2px 6px ${ink(0.06)}, 0 12px 28px -4px ${ink(0.09)}, 0 32px 64px -12px ${ink(0.14)}`,
+    };
+  }
+  if (hc) {
+    return {
+      '--shadow-float': `0 0 0 1px ${rim(0.20)}, 0 1px 2px ${ink(0.40)}, 0 6px 16px -2px ${ink(0.30)}, 0 18px 40px -8px ${ink(0.30)}`,
+      '--shadow-menu': `0 0 0 1px ${rim(0.26)}, 0 2px 6px ${ink(0.42)}, 0 12px 28px -4px ${ink(0.34)}, 0 32px 64px -12px ${ink(0.36)}`,
+      '--shadow-settings-card': `0 0 0 .5px ${rim(0.16)}, 0 1px 2px ${ink(0.34)}, 0 4px 10px -2px ${ink(0.26)}`,
+      '--shadow-settings-dialog': `0 0 0 1px ${rim(0.18)}, 0 2px 6px ${ink(0.40)}, 0 12px 28px -4px ${ink(0.34)}, 0 32px 64px -12px ${ink(0.36)}`,
+    };
+  }
   return {
-    '--shadow-float': `0 1px 2px rgba(0, 0, 0, ${scale(light ? 0.08 : 0.18)}), 0 10px 28px rgba(0, 0, 0, ${scale(light ? 0.12 : 0.24)})`,
-    '--shadow-menu': `0 2px 6px rgba(0, 0, 0, ${scale(light ? 0.12 : 0.28)}), 0 16px 40px rgba(0, 0, 0, ${scale(light ? 0.18 : 0.42)})`,
-    '--shadow-settings-card': `0 6px 18px rgba(0, 0, 0, ${scale(0.05)})`,
-    '--shadow-settings-dialog': `0 24px 80px rgba(0, 0, 0, ${scale(light ? 0.18 : 0.45)})`,
+    '--shadow-float': `0 0 0 .5px ${rim(0.10)}, 0 1px 2px ${ink(0.24)}, 0 6px 16px -2px ${ink(0.18)}, 0 18px 40px -8px ${ink(0.20)}`,
+    '--shadow-menu': `0 0 0 .5px ${rim(0.12)}, 0 2px 6px ${ink(0.26)}, 0 12px 28px -4px ${ink(0.22)}, 0 32px 64px -12px ${ink(0.26)}`,
+    '--shadow-settings-card': `0 0 0 .5px ${rim(0.05)}, 0 1px 2px ${ink(0.24)}, 0 4px 10px -2px ${ink(0.18)}`,
+    '--shadow-settings-dialog': `0 0 0 .5px ${rim(0.08)}, 0 2px 6px ${ink(0.28)}, 0 12px 28px -4px ${ink(0.26)}, 0 32px 64px -12px ${ink(0.30)}`,
   };
 }
 

@@ -73,7 +73,8 @@
 - `check:ui-raw` 禁止组件/屏幕 CSS 写颜色与圆角字面量（`0`/`50%` 例外），并校验 transition/animation 必须使用 motion/ease 令牌、只动画允许的颜色/透明度/transform 属性，禁止布局与 blur/filter 动画。
 - 动效只用 `--motion-*` 与 `--ease-*` 令牌；只动画 `transform`/`opacity`/颜色，不动画布局、`blur`/`backdrop-filter`，不进入画布绘制路径，不阻塞输入与保存；单次过渡上限 `--motion-320`；`prefers-reduced-motion: reduce` 时全部降级为近零且无延迟。
 - 动效保持柔和克制：不做全局按钮按压缩放、工具/色板/Toast 缩放或回弹；控件反馈以颜色/透明度与小幅指示器过渡为主，Toast 仅淡入淡出+≤4px 位移；页面/内容切换以 crossfade 与小幅位移为主（参考 Open UI 真实应用实录，不照搬游戏化弹跳）。
-- 浮层/面板/页面只做进场动效，关闭保持瞬时（仍由 `hidden` 切换，DOM 隐藏与焦点恢复零延迟，不引入退场计时器）；全部挂在 `html[data-motion-ready]` 下（首屏渲染完成后才设置，启动首屏不播动画）；只用淡入与 ≤4px 位移，不做缩放：对话框 scrim 淡入（`--motion-150`/`--ease-standard`）+ 面板淡入、上移 4px（`--motion-200`/`--ease-out`）；菜单与 popover 淡入 + 上移 4px（`--motion-150`/`--ease-out`）；窄屏底部 sheet 淡入 + 上移 16px（`--motion-260`/`--ease-out`）；桌面设置分类切换内容淡入 + 上移 4px（`--motion-150`/`--ease-standard`，窄屏保留既有 320ms 右推）；首页“继续绘制”hero 出现时淡入（`--motion-200`），工程卡片随面板淡入、不做逐卡 stagger；图层面板抽屉沿用既有 200ms 滑入。
+- 阴影统一顶部光源（`x = 0`）：接触影 + 过渡层 + 负 spread 的环境光三层低 alpha 叠加，浮层/菜单/对话框加发丝边或 1px 亮边；浅色/深色/高对比/自定义主题各自派生，浅色与高对比不得继承深色值；深色靠表面明度与微亮边区分层级，不堆高 alpha 黑影。组件只消费 `--shadow-float` / `--shadow-menu` / `--shadow-settings-card` / `--shadow-settings-dialog`。
+- 浮层/面板/页面只做进场动效，关闭保持瞬时（仍由 `hidden` 切换，DOM 隐藏与焦点恢复零延迟，不引入退场计时器）；全部挂在 `html[data-motion-ready]` 下（首屏渲染完成后才设置，启动首屏不播动画）；只用淡入与 ≤4px 位移，不做缩放：对话框 scrim 淡入（`--motion-150`/`--ease-standard`）+ 面板淡入、上移 4px（`--motion-200`/`--ease-out`）；菜单与 popover 淡入 + 上移 4px（`--motion-150`/`--ease-out`）；窄屏底部 sheet 淡入 + 上移 16px（`--motion-260`/`--ease-out`）；桌面与窄屏已展开子页之间的设置内容切换（含主题编辑器的简单/高级/背景标签）淡入 + 上移 4px（`--motion-150`/`--ease-standard`，窄屏仅在 `settings-swap` 下生效）；窄屏根页↔子页保留既有 320ms 右推且不叠加面板动画，返回时保持来源面板完成滑出、不重置来源页滚动并让焦点回到来源分类；首页“继续绘制”hero 出现时淡入（`--motion-200`），工程卡片随面板淡入、不做逐卡 stagger；图层面板抽屉沿用既有 200ms 滑入；首页进入编辑器时编辑器壳淡入（`--motion-200`/`--ease-standard`，仅 opacity，不动画布局与画布坐标，新建工程/继续或打开工程/Esc 返回触发，首屏不播）。桌面时间轴浮层、文档标签切换、设置搜索过滤与主题切换保持即时显隐（不加动画）。
 
 ## 3. 布局与页面
 
