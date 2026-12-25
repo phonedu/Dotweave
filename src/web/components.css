@@ -3408,8 +3408,6 @@ body.timeline-resizing { cursor: ns-resize; user-select: none; }
   #settings-dialog .settings-head .icon-btn,
   #settings-dialog .settings-back,
   #settings-dialog #settings-shell.cat-open .settings-back { display: none; }
-  #settings-dialog .settings-nav,
-  #settings-dialog .settings-content { padding-bottom: calc(104px + env(safe-area-inset-bottom)); }
   #settings-shell:focus { outline: none; }
 #settings-dialog .settings-layout {
     display: block;
@@ -3419,7 +3417,8 @@ body.timeline-resizing { cursor: ns-resize; user-select: none; }
   }
   #settings-dialog .settings-nav {
     display: flex;
-    padding: 12px 16px calc(24px + env(safe-area-inset-bottom));
+    /* Clearance for the floating capsule (60px + 12px offset + safe area). */
+    padding: 12px 16px calc(104px + env(safe-area-inset-bottom));
     border: 0;
     background: var(--surface-desk);
     height: 100%;
@@ -3484,7 +3483,8 @@ body.timeline-resizing { cursor: ns-resize; user-select: none; }
     position: absolute;
     inset: 0;
     z-index: 2;
-    padding: 16px 16px calc(24px + env(safe-area-inset-bottom));
+    /* Clearance for the floating capsule (60px + 12px offset + safe area). */
+    padding: 16px 16px calc(104px + env(safe-area-inset-bottom));
     background: var(--surface-desk);
     transform: translateX(100%);
     transition: transform var(--motion-320) var(--ease-out);
