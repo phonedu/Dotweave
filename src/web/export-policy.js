@@ -4,11 +4,53 @@
 export const EXPORT_FORMATS = ['png', 'gif', 'apng', 'sheet'];
 export const EXPORT_RANGES = ['current', 'all', 'tag'];
 export const EXPORT_PRESETS = {
-  publish: { watermark: true, metadata: true, trace: false },
-  deliver: { watermark: false, metadata: true, trace: false },
-  trace: { watermark: false, metadata: true, trace: true },
-  archive: { watermark: false, metadata: true, trace: false },
+  publish: { watermark: true, metadata: true, trace: false, package: false },
+  deliver: { watermark: false, metadata: true, trace: false, package: false },
+  trace: { watermark: false, metadata: true, trace: true, package: false },
+  archive: { watermark: false, metadata: true, trace: false, package: true },
 };
+export const SHEET_PRESETS = {
+  generic: {
+    label: '通用（Pixweft）',
+    padding: 0,
+    extrude: 0,
+    template: '{name}_{index}',
+    hint: '通用 JSON 保留 Pixweft 原字段，并附带帧名模板。',
+  },
+  'aseprite-hash': {
+    label: 'Godot（Aseprite JSON Hash）',
+    padding: 2,
+    extrude: 1,
+    template: '{name}_{index}',
+    hint: 'Godot 请把纹理过滤设为 Nearest、关闭 Mipmap；外扩 1px 防相邻帧渗色。',
+  },
+  'aseprite-array': {
+    label: 'Unity（Aseprite JSON Array）',
+    padding: 2,
+    extrude: 1,
+    template: '{name}_{index}',
+    hint: 'Unity Sprite 导入请用 Filter Mode = Point、Compression = None，不预乘 alpha；不写 .meta。',
+  },
+};
+
+export function sheetPresetDefaults(preset) {
+  return SHEET_PRESETS[preset] || SHEET_PRESETS.generic;
+}
+
+/** User-facing validation for sprite-sheet layout/template inputs. */
+export function spriteSheetError({ count = 1, padding = 0, extrude = 0, template = '' } = {}) {
+  const safePadding = Math.max(0, Number(padding) || 0);
+  const safeExtrude = Math.max(0, Number(extrude) || 0);
+  if (safeExtrude > safePadding) return '外扩不能大于内边距';
+  const safeTemplate = String(template || '').trim() || SHEET_PRESETS.generic.template;
+  if (safeTemplate.length > 120) return '帧命名模板不能超过 120 个字符';
+  if (Number(count) > 1
+    && !safeTemplate.includes('{index}')
+    && !safeTemplate.includes('{index1}')) {
+    return '多帧导出时帧名模板需包含 {index} 或 {index1}';
+  }
+  return null;
+}
 
 export function safeBaseName(value, fallback = 'pixweft') {
   const cleaned = String(value || '')
@@ -55,17 +97,21 @@ export function spriteSheetSize({
   columns = 1,
   spacing = 0,
   margin = 0,
+  padding = 0,
 }) {
   const safeCount = Math.max(1, count);
   const safeColumns = Math.max(1, Math.min(safeCount, Number(columns) || 1));
   const safeSpacing = Math.max(0, Number(spacing) || 0);
   const safeMargin = Math.max(0, Number(margin) || 0);
+  const safePadding = Math.max(0, Number(padding) || 0);
+  const cellWidth = width * scale + safePadding * 2;
+  const cellHeight = height * scale + safePadding * 2;
   const rows = Math.ceil(safeCount / safeColumns);
   return {
     columns: safeColumns,
     rows,
-    width: safeMargin * 2 + safeColumns * width * scale + (safeColumns - 1) * safeSpacing,
-    height: safeMargin * 2 + rows * height * scale + (rows - 1) * safeSpacing,
+    width: safeMargin * 2 + safeColumns * cellWidth + (safeColumns - 1) * safeSpacing,
+    height: safeMargin * 2 + rows * cellHeight + (rows - 1) * safeSpacing,
   };
 }
 

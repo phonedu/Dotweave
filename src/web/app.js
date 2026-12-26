@@ -153,6 +153,7 @@ import {
   runExport,
   syncExportFields,
   applyExportPreset,
+  applySheetPreset,
   regenerateExportTrace,
   backupAllProjects,
   importFolderFiles,
@@ -3998,11 +3999,17 @@ function wire() {
   for (const id of [
     '#export-format', '#export-scale', '#export-range', '#export-tag',
     '#export-background', '#export-loop', '#export-columns',
-    '#export-spacing', '#export-margin',
+    '#export-spacing', '#export-margin', '#export-padding',
+    '#export-extrude', '#export-template',
+    '#export-package',
   ]) {
     $(id).addEventListener('input', () => syncExportFields());
     $(id).addEventListener('change', () => syncExportFields());
   }
+  $('#export-sheet-preset').addEventListener(
+    'change',
+    () => applySheetPreset($('#export-sheet-preset').value)
+  );
   $('#export-cancel').addEventListener('click', closeExportDialog);
   $('#export-run').addEventListener('click', () => runExport());
   document.addEventListener('pointerdown', (event) => {

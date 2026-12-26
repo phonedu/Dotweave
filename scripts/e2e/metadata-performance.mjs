@@ -38,6 +38,7 @@ export async function run(ctx) {
       await openMore(page);
       await page.locator("#btn-export").click();
       await page.waitForSelector("#export-dialog:not([hidden])");
+      await page.locator("#export-format").selectOption("png");
       await page.locator("#export-scale").selectOption("1");
       await page.locator("#export-background").selectOption("transparent");
       assert(await page.locator("#export-watermark").isChecked(), "publish preset did not enable the watermark");
@@ -62,6 +63,7 @@ export async function run(ctx) {
       await openMore(page);
       await page.locator("#btn-export").click();
       await page.waitForSelector("#export-dialog:not([hidden])");
+      await page.locator("#export-format").selectOption("png");
       await page.locator("#export-scale").selectOption("1");
       await page.locator("#export-background").selectOption("transparent");
       const [textDownload] = await Promise.all([

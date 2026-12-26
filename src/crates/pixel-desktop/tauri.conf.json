@@ -11,7 +11,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Pixweft · 20261226.06",
+        "title": "Pixweft · 20261226.08",
         "width": 1280,
         "height": 800,
         "minWidth": 720,
@@ -27,7 +27,7 @@
   "bundle": {
     "active": true,
     "publisher": "phonedu",
-    "copyright": "Copyright © 2026 phonedu",
+    "copyright": "Copyright 漏 2026 phonedu",
     "category": "GraphicsAndDesign",
     "shortDescription": "Cross-device pixel art editor",
     "longDescription": "Pixweft is a local-first pixel art and frame animation editor with a Rust/WASM core and a native Tauri desktop shell.",

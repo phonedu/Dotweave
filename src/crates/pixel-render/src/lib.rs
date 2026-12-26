@@ -15,7 +15,7 @@ mod animation;
 
 pub use animation::{
     encode_apng, encode_gif, encode_sprite_sheet, supports_scale, AnimationFrame,
-    SpriteSheetOptions, SpriteSheetOutput, SpriteTag,
+    SpriteSheetFormat, SpriteSheetOptions, SpriteSheetOutput, SpriteTag,
 };
 
 use std::io::Cursor;

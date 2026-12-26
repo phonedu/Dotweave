@@ -1766,7 +1766,12 @@ html[data-hand="left"] #panels.collapsed {
 #export-dialog #export-background { width: 112px; }
 #export-dialog #export-columns,
 #export-dialog #export-spacing,
-#export-dialog #export-margin { width: 56px; }
+#export-dialog #export-margin,
+#export-dialog #export-padding,
+#export-dialog #export-extrude { width: 52px; }
+#export-dialog #export-sheet-preset { width: 196px; }
+#export-dialog #export-template { width: 150px; }
+#export-dialog #export-sheet-hint { margin: 4px 0 0; }
 #export-dialog #export-info { margin: 8px 0 0; }
 .dialog-label { color: var(--text-secondary); font-size: 12px; }
 #tag-dialog .dialog-row { align-items: flex-end; }

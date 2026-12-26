@@ -72,12 +72,21 @@ import {
   EXPORT_FORMATS,
   EXPORT_PRESETS,
   EXPORT_RANGES,
+  SHEET_PRESETS,
   exportFileNames,
   exportFrameIndices,
   exportTraceError,
   safeBaseName,
+  sheetPresetDefaults,
+  spriteSheetError,
   spriteSheetSize,
 } from './export-policy.js';
+import {
+  buildDeliveryLicense,
+  buildDeliveryManifest,
+  buildDeliveryReadme,
+  deliveryPackageName,
+} from './delivery.js';
 import {
   appendTraceEntry,
   authorMetadata,
@@ -1956,6 +1965,10 @@ function saveExportPrefs() {
       columns: $('#export-columns').value,
       spacing: $('#export-spacing').value,
       margin: $('#export-margin').value,
+      sheetPreset: $('#export-sheet-preset').value,
+      padding: $('#export-padding').value,
+      extrude: $('#export-extrude').value,
+      template: $('#export-template').value,
       preset: $('#export-preset').value,
       metadata: $('#export-metadata').checked,
       watermark: $('#export-watermark').checked,
@@ -1963,6 +1976,7 @@ function saveExportPrefs() {
       watermarkPos: $('#export-watermark-pos').value,
       watermarkOpacity: $('#export-watermark-opacity').value,
       trace: $('#export-trace').checked,
+      package: $('#export-package').checked,
     });
   } catch {
     // A full/blocked store only loses remembered preferences.
@@ -2031,6 +2045,7 @@ function updateExportInfo() {
       columns: $('#export-columns').value,
       spacing: $('#export-spacing').value,
       margin: $('#export-margin').value,
+      padding: $('#export-padding').value,
     });
     width = size.width;
     height = size.height;
@@ -2038,7 +2053,16 @@ function updateExportInfo() {
   let note = '';
   if (format === 'gif') note = ' · GIF 仅有 1-bit 透明与 256 色，半透明/多色会降级';
   if (format === 'apng') note = ' · APNG 保留 alpha';
-  if (format === 'sheet') note = ' · PNG + JSON';
+  if (format === 'sheet') {
+    note = ' · PNG + JSON';
+    const sheetError = spriteSheetError({
+      count,
+      padding: $('#export-padding').value,
+      extrude: $('#export-extrude').value,
+      template: $('#export-template').value,
+    });
+    if (sheetError) note += ` · ${sheetError}`;
+  }
   $('#export-info').textContent = `${format === 'png' ? '当前帧' : `${count} 帧`} · ${width}×${height}${note}`;
 }
 
@@ -2076,6 +2100,7 @@ export function applyExportPreset(preset) {
   $('#export-watermark').checked = choice.watermark;
   $('#export-metadata').checked = choice.metadata;
   $('#export-trace').checked = choice.trace;
+  $('#export-package').checked = choice.package;
   if (choice.trace) {
     $('#export-background').value = 'transparent';
     if (!exportTraceId) exportTraceId = newTraceId();
@@ -2083,13 +2108,31 @@ export function applyExportPreset(preset) {
   syncExportFields();
 }
 
+export function applySheetPreset(preset) {
+  const choice = Object.hasOwn(SHEET_PRESETS, preset) ? preset : 'generic';
+  const defaults = sheetPresetDefaults(choice);
+  $('#export-sheet-preset').value = choice;
+  $('#export-padding').value = String(defaults.padding);
+  $('#export-extrude').value = String(defaults.extrude);
+  $('#export-template').value = defaults.template;
+  syncExportFields();
+}
+
 export function syncExportFields() {
   const format = $('#export-format').value;
   const isPng = format === 'png';
+  const isSheet = format === 'sheet';
   $('#export-range-row').hidden = isPng;
   $('#export-tag-field').hidden = isPng || $('#export-range').value !== 'tag';
-  $('#export-loop-field').hidden = isPng || format === 'sheet';
-  $('#export-sheet-row').hidden = format !== 'sheet';
+  $('#export-loop-field').hidden = isPng || isSheet;
+  $('#export-sheet-row').hidden = !isSheet;
+  $('#export-sheet-layout-row').hidden = !isSheet;
+  $('#export-template-row').hidden = !isSheet;
+  const sheetHint = $('#export-sheet-hint');
+  sheetHint.hidden = !isSheet;
+  if (isSheet) {
+    sheetHint.textContent = sheetPresetDefaults($('#export-sheet-preset').value).hint;
+  }
   updateExportInfo();
   updateExportAuthorHint();
   syncExportTraceUi();
@@ -2123,16 +2166,36 @@ export function openExportDialog() {
     $('#export-watermark-opacity').value = String(prefs.watermarkOpacity);
   }
   $('#export-trace').checked = prefs.trace === true;
+  $('#export-package').checked = typeof prefs.package === 'boolean'
+    ? prefs.package
+    : Boolean(EXPORT_PRESETS[$('#export-preset').value]?.package);
   exportTraceId = newTraceId();
   $('#export-trace-recipient').value = '';
   for (const [id, key] of [
     ['#export-columns', 'columns'],
     ['#export-spacing', 'spacing'],
     ['#export-margin', 'margin'],
+    ['#export-padding', 'padding'],
+    ['#export-extrude', 'extrude'],
+    ['#export-template', 'template'],
   ]) {
     if (prefs[key] !== undefined && prefs[key] !== null) {
       $(id).value = String(prefs[key]);
     }
+  }
+  const sheetPreset = Object.hasOwn(SHEET_PRESETS, prefs.sheetPreset)
+    ? prefs.sheetPreset
+    : 'generic';
+  $('#export-sheet-preset').value = sheetPreset;
+  const sheetDefaults = sheetPresetDefaults(sheetPreset);
+  if (prefs.padding === undefined || prefs.padding === null) {
+    $('#export-padding').value = String(sheetDefaults.padding);
+  }
+  if (prefs.extrude === undefined || prefs.extrude === null) {
+    $('#export-extrude').value = String(sheetDefaults.extrude);
+  }
+  if (prefs.template === undefined || prefs.template === null) {
+    $('#export-template').value = sheetDefaults.template;
   }
   refreshExportTags();
   $('#export-name').value = currentName();
@@ -2152,10 +2215,27 @@ export async function runExport() {
   const scale = Number($('#export-scale').value);
   const background = $('#export-background').value === 'document';
   const base = safeBaseName($('#export-name').value, currentName());
+  const packageIt = $('#export-package').checked;
+  const presetKey = Object.hasOwn(EXPORT_PRESETS, $('#export-preset').value)
+    ? $('#export-preset').value
+    : 'deliver';
+  const exportedAt = Date.now();
   const indices = format === 'png' ? [ui.frame] : exportIndices();
   if (format !== 'png' && !indices.length) {
     toast('没有可导出的帧');
     return;
+  }
+  if (format === 'sheet') {
+    const sheetError = spriteSheetError({
+      count: indices.length,
+      padding: $('#export-padding').value,
+      extrude: $('#export-extrude').value,
+      template: $('#export-template').value,
+    });
+    if (sheetError) {
+      toast(sheetError);
+      return;
+    }
   }
   let overlaySet = false;
   let metadataSet = false;
@@ -2175,6 +2255,28 @@ export async function runExport() {
       profile.name || profile.handle || profile.homepage || profile.signature
       || profile.copyright || profile.license
     );
+    // Capture the editable project before temporary export state is applied;
+    // the archive must represent the current in-memory document.
+    let projectMeta = null;
+    let projectBytes = null;
+    if (packageIt) {
+      const doc = activeDoc();
+      if (!doc) {
+        toast('没有可打包的工程');
+        return;
+      }
+      if (!doc.projectId) doc.projectId = newProjectId();
+      const projectFrames = JSON.parse(state.session.frames_json());
+      projectBytes = serializeDocForSave(doc).bytes;
+      projectMeta = {
+        id: doc.projectId,
+        name: currentName(),
+        width: state.cw,
+        height: state.ch,
+        frameCount: projectFrames.length,
+        file: `${base}.pxproj`,
+      };
+    }
     const overlayPixels = state.cw * scale * state.ch * scale;
     if (hasIdentity && $('#export-watermark').checked
       && overlayPixels > 2048 * 2048) {
@@ -2202,12 +2304,14 @@ export async function runExport() {
       state.session.set_export_trace_id(exportTraceId);
       traceSet = true;
     }
+    const outputs = [];
     let exportedFile = '';
+    let sheetInfo = null;
     if (format === 'png') {
       const bytes = state.session.export_png_ex(ui.frame, scale, background);
-      [exportedFile] = exportFileNames('png', base, scale);
-      if (!(await download(bytes, exportedFile, 'image/png'))) return;
-      toast(`已导出 PNG（${scale}×）`);
+      const [name] = exportFileNames('png', base, scale);
+      exportedFile = name;
+      outputs.push({ name, bytes, kind: 'image', mime: 'image/png' });
     } else if (format === 'gif' || format === 'apng') {
       const options = {
         frames: indices,
@@ -2218,29 +2322,132 @@ export async function runExport() {
       const bytes = format === 'gif'
         ? state.session.export_animation_gif(JSON.stringify(options))
         : state.session.export_animation_apng(JSON.stringify(options));
-      [exportedFile] = exportFileNames(format, base);
-      if (!(await download(bytes, exportedFile, format === 'gif' ? 'image/gif' : 'image/apng'))) return;
-      toast(format === 'gif'
-        ? '已导出 GIF（半透明/超过 256 色可能降级）'
-        : '已导出 APNG');
+      const [name] = exportFileNames(format, base);
+      exportedFile = name;
+      outputs.push({
+        name,
+        bytes,
+        kind: 'image',
+        mime: format === 'gif' ? 'image/gif' : 'image/apng',
+      });
     } else {
+      const preset = $('#export-sheet-preset').value;
+      const sheetPreset = Object.hasOwn(SHEET_PRESETS, preset) ? preset : 'generic';
+      const [sheetPngFile, sheetJsonFile] = exportFileNames('sheet', base);
       const options = {
         frames: indices,
         scale,
         background,
-        columns: Math.max(1, Number($('#export-columns').value) || 1),
-        spacing: Math.max(0, Number($('#export-spacing').value) || 0),
-        margin: Math.max(0, Number($('#export-margin').value) || 0),
+        preset: sheetPreset,
+        columns: Math.max(1, Math.floor(Number($('#export-columns').value) || 1)),
+        spacing: Math.max(0, Math.floor(Number($('#export-spacing').value) || 0)),
+        margin: Math.max(0, Math.floor(Number($('#export-margin').value) || 0)),
+        padding: Math.max(0, Math.floor(Number($('#export-padding').value) || 0)),
+        extrude: Math.max(0, Math.floor(Number($('#export-extrude').value) || 0)),
+        name: base,
+        image: sheetPngFile,
+        template: $('#export-template').value.trim() || '{name}_{index}',
       };
       const png = state.session.export_sprite_sheet_png(JSON.stringify(options));
-      const json = state.session.export_sprite_sheet_json(JSON.stringify(options));
-      const [sheetPngFile, sheetJsonFile] = exportFileNames('sheet', base);
+      // The wasm JSON export returns a string; package bytes and hashes need
+      // the encoded UTF-8 bytes (the single-file path lets saveBytes encode it).
+      const json = new TextEncoder().encode(
+        state.session.export_sprite_sheet_json(JSON.stringify(options))
+      );
       exportedFile = sheetPngFile;
-      if (!(await download(png, exportedFile, 'image/png'))) return;
+      outputs.push({ name: sheetPngFile, bytes: png, kind: 'sheet', mime: 'image/png' });
+      outputs.push({ name: sheetJsonFile, bytes: json, kind: 'sheet-metadata', mime: 'application/json' });
+      sheetInfo = {
+        preset: sheetPreset,
+        columns: options.columns,
+        spacing: options.spacing,
+        margin: options.margin,
+        padding: options.padding,
+        extrude: options.extrude,
+        template: options.template,
+      };
+    }
+    if (packageIt) {
+      const projectFile = projectMeta.file;
+      const payload = [
+        { name: projectFile, bytes: projectBytes, kind: 'project' },
+        ...outputs.map((item) => ({ name: item.name, bytes: item.bytes, kind: item.kind })),
+      ];
+      const licenseBytes = new TextEncoder().encode(buildDeliveryLicense({
+        projectName: projectMeta.name,
+        author: profile,
+        exportedAt,
+      }));
+      const licenseFile = { name: 'LICENSE.txt', bytes: licenseBytes, kind: 'license' };
+      const readmeText = buildDeliveryReadme({
+        projectName: projectMeta.name,
+        exportedAt,
+        preset: presetKey,
+        author: profile,
+        files: [...payload, licenseFile, { name: 'README.md', kind: 'readme' }]
+          .map((item) => ({ name: item.name, kind: item.kind })),
+        traceOn,
+        traceId: traceOn ? exportTraceId : '',
+      });
+      const readmeBytes = new TextEncoder().encode(readmeText);
+      const readmeFile = { name: 'README.md', bytes: readmeBytes, kind: 'readme' };
+      const hashed = [];
+      for (const item of [...payload, licenseFile, readmeFile]) {
+        hashed.push({
+          name: item.name,
+          kind: item.kind,
+          bytes: item.bytes.byteLength,
+          sha256: await hashBytes(item.bytes),
+        });
+      }
+      const manifest = buildDeliveryManifest({
+        exportedAt,
+        project: projectMeta,
+        author: profile,
+        exportInfo: {
+          format,
+          preset: presetKey,
+          scale,
+          range: format === 'png' ? 'current' : $('#export-range').value,
+          background: background ? 'document' : 'transparent',
+          frameCount: indices.length,
+          frames: indices,
+          loop: (format === 'gif' || format === 'apng') ? $('#export-loop').checked : undefined,
+          sheet: sheetInfo || undefined,
+          metadata: metadataSet,
+          watermark: overlaySet,
+          trace: traceSet,
+          traceId: traceOn ? exportTraceId : '',
+        },
+        files: hashed,
+      });
+      const manifestBytes = new TextEncoder().encode(`${JSON.stringify(manifest, null, 2)}\n`);
+      const packageName = deliveryPackageName(base);
+      const packageEntries = [
+        { name: projectFile, data: projectBytes },
+        ...outputs.map((item) => ({ name: item.name, data: item.bytes })),
+        { name: 'LICENSE.txt', data: licenseBytes },
+        { name: 'README.md', data: readmeBytes },
+        { name: 'manifest.json', data: manifestBytes },
+      ];
+      const zip = storeZip(packageEntries);
+      if (!(await download(zip, packageName, 'application/zip'))) return;
+      exportedFile = packageName;
+      toast(`已导出交付档案 ZIP（${packageEntries.length} 个文件）`);
+    } else if (format === 'png') {
+      if (!(await download(outputs[0].bytes, outputs[0].name, 'image/png'))) return;
+      toast(`已导出 PNG（${scale}×）`);
+    } else if (format === 'gif' || format === 'apng') {
+      if (!(await download(outputs[0].bytes, outputs[0].name, outputs[0].mime))) return;
+      toast(format === 'gif'
+        ? '已导出 GIF（半透明/超过 256 色可能降级）'
+        : '已导出 APNG');
+    } else {
+      if (!(await download(outputs[0].bytes, outputs[0].name, 'image/png'))) return;
       let jsonSaved = false;
       let jsonError = null;
       try {
-        jsonSaved = await download(json, sheetJsonFile, 'application/json');
+        jsonSaved = await download(outputs[1].bytes, outputs[1].name, 'application/json');
       } catch (e) {
         jsonError = e;
       }

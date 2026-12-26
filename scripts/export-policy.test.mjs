@@ -5,10 +5,13 @@ import {
   EXPORT_FORMATS,
   EXPORT_PRESETS,
   EXPORT_RANGES,
+  SHEET_PRESETS,
   exportFileNames,
   exportFrameIndices,
   exportTraceError,
   safeBaseName,
+  sheetPresetDefaults,
+  spriteSheetError,
   spriteSheetSize,
 } from '../src/web/export-policy.js';
 
@@ -86,6 +89,37 @@ test('sprite sheet geometry clamps columns and applies scale, spacing and margin
     spriteSheetSize({ width: 10, height: 10, count: 2, columns: 'bad', spacing: 'bad', margin: 'bad' }),
     { columns: 1, rows: 2, width: 10, height: 20 }
   );
+  assert.deepEqual(
+    spriteSheetSize({
+      width: 16,
+      height: 8,
+      count: 3,
+      scale: 2,
+      columns: 2,
+      spacing: 1,
+      margin: 2,
+      padding: 2,
+    }),
+    { columns: 2, rows: 2, width: 4 + 2 * 36 + 1, height: 4 + 2 * 20 + 1 }
+  );
+});
+
+test('sprite sheet presets carry layout defaults and reject invalid layout/template', () => {
+  assert.deepEqual(Object.keys(SHEET_PRESETS), ['generic', 'aseprite-hash', 'aseprite-array']);
+  assert.deepEqual(sheetPresetDefaults('generic'), SHEET_PRESETS.generic);
+  assert.equal(sheetPresetDefaults('unknown'), SHEET_PRESETS.generic);
+  assert.equal(SHEET_PRESETS.generic.padding, 0);
+  assert.equal(SHEET_PRESETS.generic.extrude, 0);
+  assert.equal(SHEET_PRESETS['aseprite-hash'].padding, 2);
+  assert.equal(SHEET_PRESETS['aseprite-hash'].extrude, 1);
+  assert.equal(SHEET_PRESETS['aseprite-array'].padding, 2);
+  assert.equal(sheetPresetDefaults('aseprite-hash').template, '{name}_{index}');
+  assert.equal(spriteSheetError({ count: 1, padding: 0, extrude: 0, template: '{name}' }), null);
+  assert.match(spriteSheetError({ count: 2, padding: 1, extrude: 2 }), /外扩/);
+  assert.match(spriteSheetError({ count: 2, template: '{name}' }), /index/);
+  assert.equal(spriteSheetError({ count: 2, template: '{name}_{index1}' }), null);
+  assert.equal(spriteSheetError({ count: 2, template: '' }), null);
+  assert.match(spriteSheetError({ count: 2, template: 'x'.repeat(121) }), /120/);
 });
 
 test('export file names cover every format and its companion JSON', () => {
@@ -114,9 +148,9 @@ test('trace export rejects GIF and document backgrounds before writing files', (
     null
   );
   assert.deepEqual(EXPORT_PRESETS, {
-    publish: { watermark: true, metadata: true, trace: false },
-    deliver: { watermark: false, metadata: true, trace: false },
-    trace: { watermark: false, metadata: true, trace: true },
-    archive: { watermark: false, metadata: true, trace: false },
+    publish: { watermark: true, metadata: true, trace: false, package: false },
+    deliver: { watermark: false, metadata: true, trace: false, package: false },
+    trace: { watermark: false, metadata: true, trace: true, package: false },
+    archive: { watermark: false, metadata: true, trace: false, package: true },
   });
 });

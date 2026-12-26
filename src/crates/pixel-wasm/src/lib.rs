@@ -22,8 +22,8 @@ use pixel_core::{
 use serde::Deserialize;
 
 use pixel_render::{
-    composite_background, AnimationFrame, MovePreview, OnionStyle, Preview, SpriteSheetOptions,
-    SpriteTag,
+    composite_background, AnimationFrame, MovePreview, OnionStyle, Preview, SpriteSheetFormat,
+    SpriteSheetOptions, SpriteTag,
 };
 use pixel_tools::{
     clamp_selection_rect, clip_to_canvas, ellipse_outline_points, line_points, normalize_rect,
@@ -110,6 +110,24 @@ struct AnimationRequest {
     spacing: u32,
     #[serde(default)]
     margin: u32,
+    /// `generic` (default), `aseprite-hash` (Godot) or `aseprite-array` (Unity).
+    #[serde(default)]
+    preset: String,
+    /// Transparent padding around each sprite-sheet frame.
+    #[serde(default)]
+    padding: u32,
+    /// Repeat edge pixels outward into padding; must not exceed `padding`.
+    #[serde(default)]
+    extrude: u32,
+    /// Base name used by the `{name}` frame-name token.
+    #[serde(default)]
+    name: String,
+    /// PNG filename written into Aseprite `meta.image`.
+    #[serde(default)]
+    image: String,
+    /// Frame-name template with `{name}`, `{index}` and `{index1}` tokens.
+    #[serde(default)]
+    template: String,
 }
 
 fn one_scale() -> u32 {
@@ -398,16 +416,47 @@ fn new_document(width: u32, height: u32) -> Option<Document> {
     Some(doc)
 }
 
-fn parse_animation_request(options_json: &str) -> Result<AnimationRequest, JsError> {
+fn parse_animation_request_impl(options_json: &str) -> Result<AnimationRequest, String> {
     let request: AnimationRequest = serde_json::from_str(options_json)
-        .map_err(|e| err(format!("invalid animation options: {e}")))?;
+        .map_err(|e| format!("invalid animation options: {e}"))?;
     if request.frames.is_empty() {
-        return Err(err("animation needs at least one frame"));
+        return Err("animation needs at least one frame".to_string());
     }
     if !pixel_render::supports_scale(request.scale) {
-        return Err(err("animation scale must be 1, 2, 4 or 8"));
+        return Err("animation scale must be 1, 2, 4 or 8".to_string());
     }
+    if request.extrude > request.padding {
+        return Err("sprite sheet extrude must not exceed padding".to_string());
+    }
+    if request.template.chars().count() > 120 {
+        return Err("sprite sheet frame template is too long".to_string());
+    }
+    if request.frames.len() > 1 {
+        let template = request.template.trim();
+        let template = if template.is_empty() {
+            "{name}_{index}"
+        } else {
+            template
+        };
+        if !template.contains("{index}") && !template.contains("{index1}") {
+            return Err("sprite sheet frame template must contain {index} or {index1}".to_string());
+        }
+    }
+    parse_sprite_format(&request.preset)?;
     Ok(request)
+}
+
+fn parse_animation_request(options_json: &str) -> Result<AnimationRequest, JsError> {
+    parse_animation_request_impl(options_json).map_err(err)
+}
+
+fn parse_sprite_format(preset: &str) -> Result<SpriteSheetFormat, String> {
+    match preset {
+        "" | "generic" => Ok(SpriteSheetFormat::Generic),
+        "aseprite-hash" => Ok(SpriteSheetFormat::AsepriteHash),
+        "aseprite-array" => Ok(SpriteSheetFormat::AsepriteArray),
+        other => Err(format!("unknown sprite sheet preset: {other}")),
+    }
 }
 
 /// Render selected frames in request order. The document is never mutated.
@@ -480,8 +529,8 @@ fn animation_frames(
     Ok((width, height, frames))
 }
 
-fn sprite_options(request: &AnimationRequest) -> SpriteSheetOptions {
-    SpriteSheetOptions {
+fn sprite_options(request: &AnimationRequest) -> Result<SpriteSheetOptions, JsError> {
+    Ok(SpriteSheetOptions {
         columns: if request.columns == 0 {
             request.frames.len().min(8) as u32
         } else {
@@ -489,7 +538,13 @@ fn sprite_options(request: &AnimationRequest) -> SpriteSheetOptions {
         },
         spacing: request.spacing,
         margin: request.margin,
-    }
+        padding: request.padding,
+        extrude: request.extrude,
+        format: parse_sprite_format(&request.preset).map_err(err)?,
+        name: request.name.clone(),
+        image: request.image.clone(),
+        template: request.template.clone(),
+    })
 }
 
 fn sprite_tags(doc: &Document, request: &AnimationRequest) -> Vec<SpriteTag> {
@@ -904,7 +959,7 @@ impl Session {
             width,
             height,
             &frames,
-            sprite_options(&request),
+            sprite_options(&request)?,
             &sprite_tags(self.editor.document(), &request),
         )
         .map_err(err)?;
@@ -919,7 +974,7 @@ impl Session {
             width,
             height,
             &frames,
-            sprite_options(&request),
+            sprite_options(&request)?,
             &sprite_tags(self.editor.document(), &request),
         )
         .map_err(err)?;
@@ -6351,6 +6406,65 @@ mod transform_tests {
         // (3,1) is the transparent source pixel composited over the white doc.
         let i = (width + 3) as usize * 4;
         assert_eq!(&rgba[i..i + 4], &[255, 255, 255, 255]);
+    }
+
+    #[test]
+    fn sprite_sheet_presets_padding_and_validation() {
+        let mut session = Session::new(2, 1).unwrap();
+        let red = packed(Color::rgb(255, 0, 0));
+        let green = packed(Color::rgb(0, 255, 0));
+        session.begin_stroke(0, 0, 0, 0, 1, red).unwrap();
+        session.end_stroke().unwrap();
+        session.add_frame(Some(0), false).unwrap();
+        session.begin_stroke(0, 1, 1, 0, 1, green).unwrap();
+        session.end_stroke().unwrap();
+        session
+            .add_tag(
+                "walk",
+                "F0",
+                "F1",
+                packed(Color::rgb(255, 200, 0)),
+                "ping_pong",
+            )
+            .unwrap();
+        let options = r#"{"frames":[0,1],"scale":1,"background":false,"loop_play":false,"preset":"aseprite-hash","padding":1,"extrude":1,"name":"hero","image":"hero.png","template":"{name}_{index1}"}"#;
+
+        let sheet = session.export_sprite_sheet_png(options).unwrap();
+        let (width, height, rgba) = pixel_render::decode_rgba8(&sheet).unwrap();
+        assert_eq!((width, height), (8, 3));
+        let pixel = (width as usize + 1) * 4;
+        assert_eq!(&rgba[pixel..pixel + 4], &[255, 0, 0, 255]);
+        let meta = session.export_sprite_sheet_json(options).unwrap();
+        let meta: serde_json::Value = serde_json::from_str(&meta).unwrap();
+        assert_eq!(meta["meta"]["image"], "hero.png");
+        assert_eq!(meta["meta"]["size"], serde_json::json!({"w": 8, "h": 3}));
+        assert_eq!(meta["meta"]["frameTags"][0]["direction"], "pingpong");
+        assert_eq!(
+            meta["frames"]["hero_1"]["frame"],
+            serde_json::json!({"x": 1, "y": 1, "w": 2, "h": 1})
+        );
+
+        let array = r#"{"frames":[0,1],"scale":1,"background":false,"loop_play":false,"preset":"aseprite-array","padding":1,"extrude":1,"name":"hero","image":"hero.png","template":"{name}_{index1}"}"#;
+        let meta = session.export_sprite_sheet_json(array).unwrap();
+        let meta: serde_json::Value = serde_json::from_str(&meta).unwrap();
+        assert_eq!(meta["frames"][1]["filename"], "hero_2");
+
+        assert!(parse_animation_request_impl(
+            r#"{"frames":[0,1],"preset":"unknown","name":"hero","image":"hero.png"}"#
+        )
+        .is_err());
+        assert!(parse_animation_request_impl(
+            r#"{"frames":[0,1],"preset":"aseprite-hash","padding":1,"extrude":2}"#
+        )
+        .is_err());
+        assert!(parse_animation_request_impl(
+            r#"{"frames":[0,1],"preset":"aseprite-hash","name":"hero","template":"{name}"}"#
+        )
+        .is_err());
+        assert!(parse_animation_request_impl(
+            r#"{"frames":[0],"preset":"generic","template":"{name}"}"#
+        )
+        .is_ok());
     }
 
     #[test]

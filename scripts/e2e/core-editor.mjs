@@ -1,5 +1,6 @@
 import { readFileSync, existsSync, writeFileSync, rmSync } from "node:fs";
-import { deflateRawSync, deflateSync } from "node:zlib";
+import { createHash } from "node:crypto";
+import { deflateRawSync, deflateSync, inflateRawSync } from "node:zlib";
 import os from "node:os";
 import path from "node:path";
 import * as harness from "./harness.mjs";
@@ -374,7 +375,206 @@ export async function run(ctx) {
       assert((await page.locator("#export-format").inputValue()) === "sheet", "export format not remembered");
       assert((await page.locator("#export-range").inputValue()) === "tag", "export range not remembered");
       assert((await page.locator("#export-columns").inputValue()) === "2", "sprite columns not remembered");
+      assert((await page.locator("#export-sheet-preset").inputValue()) === "generic", "sprite preset not remembered");
+      assert((await page.locator("#export-padding").inputValue()) === "0", "generic padding default changed");
+      assert((await page.locator("#export-extrude").inputValue()) === "0", "generic extrude default changed");
+      assert((await page.locator("#export-template").inputValue()) === "{name}_{index}", "frame template default changed");
+
+      await page.locator("#export-sheet-preset").selectOption("aseprite-hash");
+      assert((await page.locator("#export-padding").inputValue()) === "2", "Godot preset padding default");
+      assert((await page.locator("#export-extrude").inputValue()) === "1", "Godot preset extrude default");
+      assert((await page.locator("#export-sheet-hint").textContent()).includes("Nearest"), "Godot hint missing nearest filter note");
+      await page.locator("#export-name").fill("hero");
+      const asepriteDownloads = [];
+      let resolveAseprite;
+      const twoAsepriteDownloads = new Promise((resolve) => { resolveAseprite = resolve; });
+      const onAsepriteDownload = (download) => {
+        asepriteDownloads.push(download);
+        if (asepriteDownloads.length >= 2) resolveAseprite();
+      };
+      page.on("download", onAsepriteDownload);
+      await page.locator("#export-run").click();
+      await twoAsepriteDownloads;
+      page.off("download", onAsepriteDownload);
+      const asepriteNames = asepriteDownloads.map((download) => download.suggestedFilename());
+      assert(asepriteNames.includes("hero.png") && asepriteNames.includes("hero.json"), "Aseprite sheet filenames");
+      const asepritePng = readFileSync(await asepriteDownloads.find((d) => d.suggestedFilename() === "hero.png").path());
+      assert(asepritePng.readUInt32BE(16) === 24 && asepritePng.readUInt32BE(20) === 12,
+        "Aseprite sheet PNG dimensions should include padding");
+      const asepriteJson = readFileSync(await asepriteDownloads.find((d) => d.suggestedFilename() === "hero.json").path(), "utf8");
+      const asepriteMeta = JSON.parse(asepriteJson);
+      assert(asepriteMeta.meta.image === "hero.png", "Aseprite meta.image must match saved PNG");
+      assert(asepriteMeta.meta.size.w === 24 && asepriteMeta.meta.size.h === 12, "Aseprite meta.size");
+      assert(asepriteMeta.meta.format === "RGBA8888", "Aseprite format");
+      assert(asepriteMeta.frames.hero_0 && asepriteMeta.frames.hero_1, "Aseprite hash frame names");
+      assert(asepriteMeta.frames.hero_0.frame.x === 2 && asepriteMeta.frames.hero_0.frame.y === 2,
+        "padding not reflected in frame origin");
+      assert(asepriteMeta.frames.hero_0.frame.w === 8 && asepriteMeta.frames.hero_0.frame.h === 8,
+        "Aseprite source frame size");
+      assert(asepriteMeta.frames.hero_0.duration === 100 && asepriteMeta.frames.hero_1.duration === 200,
+        "Aseprite durations");
+      assert(asepriteMeta.frames.hero_0.rotated === false && asepriteMeta.frames.hero_0.trimmed === false,
+        "Aseprite frame flags");
+      assert(asepriteMeta.meta.frameTags[0].name === "walk"
+        && asepriteMeta.meta.frameTags[0].direction === "forward", "Aseprite tag metadata");
+      assert(Array.isArray(asepriteMeta.meta.layers) && Array.isArray(asepriteMeta.meta.slices),
+        "Aseprite empty layers/slices");
+
+      await openMore(page);
+      await page.locator("#btn-export").click();
+      await page.waitForSelector("#export-dialog:not([hidden])");
+      assert((await page.locator("#export-format").inputValue()) === "sheet", "export format not remembered");
+      assert((await page.locator("#export-range").inputValue()) === "tag", "export range not remembered");
+      assert((await page.locator("#export-columns").inputValue()) === "2", "sprite columns not remembered");
+      assert((await page.locator("#export-sheet-preset").inputValue()) === "aseprite-hash",
+        "Aseprite hash preset not remembered");
+      assert((await page.locator("#export-padding").inputValue()) === "2", "sprite padding not remembered");
+      assert((await page.locator("#export-extrude").inputValue()) === "1", "sprite extrude not remembered");
+      await page.locator("#export-extrude").fill("3");
+      assert((await page.locator("#export-info").textContent()).includes("外扩不能大于内边距"),
+        "invalid extrude should be explained in the export info");
+      await page.locator("#export-extrude").fill("1");
       await page.locator("#export-cancel").click();
+    });
+    await runStep("archive preset packages a delivery ZIP with project, exports, docs and hash manifest", async () => {
+      const readDeflatedZip = (buffer) => {
+        const out = [];
+        let offset = 0;
+        while (offset + 30 <= buffer.length && buffer.readUInt32LE(offset) === 0x04034b50) {
+          const method = buffer.readUInt16LE(offset + 8);
+          const compressed = buffer.readUInt32LE(offset + 18);
+          const nameLength = buffer.readUInt16LE(offset + 26);
+          const extraLength = buffer.readUInt16LE(offset + 28);
+          const name = buffer.subarray(offset + 30, offset + 30 + nameLength).toString("utf8");
+          const start = offset + 30 + nameLength + extraLength;
+          const raw = buffer.subarray(start, start + compressed);
+          out.push({ name, data: method === 8 ? inflateRawSync(raw) : raw });
+          offset = start + compressed;
+        }
+        return out;
+      };
+      const previousPrefs = await page.evaluate(() => localStorage.getItem("pixeltool:export"));
+      const previousAuthor = await page.evaluate(() => localStorage.getItem("pixeltool:author"));
+      const profile = {
+        name: "沈城",
+        handle: "@shencheng",
+        homepage: "https://example.test/shen",
+        license: "CC BY 4.0",
+        copyright: "© 2026 沈城",
+        signature: "",
+      };
+      await page.evaluate((value) => localStorage.setItem("pixeltool:author", JSON.stringify(value)), profile);
+      try {
+        const beforeHash = await page.evaluate(() => window.__pt.session().content_hash());
+        await openMore(page);
+        await page.locator("#btn-export").click();
+        await page.waitForSelector("#export-dialog:not([hidden])");
+        await page.locator("#export-format").selectOption("sheet");
+        await page.locator("#export-sheet-preset").selectOption("aseprite-hash");
+        await page.locator("#export-range").selectOption("tag");
+        await page.locator("#export-tag").selectOption({ index: 1 });
+        await page.locator("#export-scale").selectOption("1");
+        await page.locator("#export-columns").fill("2");
+        await page.locator("#export-name").fill("hero");
+        await page.locator("#export-preset").selectOption("archive");
+        assert(await page.locator("#export-package").isChecked(), "archive preset did not enable packaging");
+        assert(!(await page.locator("#export-watermark").isChecked()), "archive preset should disable watermark");
+        assert(await page.locator("#export-metadata").isChecked(), "archive preset should keep metadata");
+        assert(!(await page.locator("#export-trace").isChecked()), "archive preset should not enable trace");
+        const downloadPromise = page.waitForEvent("download")
+          .then((download) => ({ download }))
+          .catch(() => null);
+        const failurePromise = page.waitForFunction(
+          () => document.querySelector("#toast")?.textContent.includes("导出失败"),
+          undefined,
+          { timeout: 15000 }
+        ).then(() => ({
+          error: page.evaluate(() => document.querySelector("#toast")?.textContent || ""),
+        })).catch(() => null);
+        await page.locator("#export-run").click();
+        const outcome = (await Promise.race([downloadPromise, failurePromise])) || {};
+        const download = outcome.download;
+        assert(download, `delivery export failed: ${await outcome.error || pageErrors.join("; ")}`);
+        assert(download.suggestedFilename() === "hero-delivery.zip",
+          `unexpected delivery filename: ${download.suggestedFilename()}`);
+        const zipBytes = readFileSync(await download.path());
+        const entries = readStoredZip(zipBytes);
+        assert(entries.every((entry) => entry.method === 0), "delivery ZIP should use stored entries");
+        assert(
+          entries.map((entry) => entry.name).join(",")
+            === "hero.pxproj,hero.png,hero.json,LICENSE.txt,README.md,manifest.json",
+          `delivery entries: ${entries.map((entry) => entry.name).join(",")}`
+        );
+        const byName = new Map(entries.map((entry) => [entry.name, entry.data]));
+        const manifest = JSON.parse(byName.get("manifest.json").toString("utf8"));
+        assert(manifest.format === "pixweft-delivery" && manifest.version === 1 && manifest.kind === "project",
+          "delivery manifest identity mismatch");
+        assert(manifest.project.file === "hero.pxproj" && manifest.project.width === 8
+          && manifest.project.height === 8 && manifest.project.frameCount === 2,
+          `delivery project metadata: ${JSON.stringify(manifest.project)}`);
+        assert(manifest.export.format === "sheet" && manifest.export.preset === "archive"
+          && manifest.export.scale === 1 && manifest.export.range === "tag"
+          && manifest.export.frameCount === 2 && manifest.export.background === "transparent",
+          `delivery export metadata: ${JSON.stringify(manifest.export)}`);
+        assert(manifest.export.metadata === true && manifest.export.watermark === false
+          && manifest.export.trace === false && !("traceId" in manifest.export),
+          `delivery effective options: ${JSON.stringify(manifest.export)}`);
+        assert(manifest.export.sheet && manifest.export.sheet.preset === "aseprite-hash"
+          && manifest.export.sheet.columns === 2 && manifest.export.sheet.padding === 2
+          && manifest.export.sheet.extrude === 1 && manifest.export.sheet.template === "{name}_{index}",
+          `delivery sheet options: ${JSON.stringify(manifest.export.sheet)}`);
+        assert(manifest.author.name === "沈城" && manifest.author.handle === "@shencheng"
+          && manifest.author.homepage === "https://example.test/shen"
+          && manifest.author.license === "CC BY 4.0" && manifest.author.copyright === "© 2026 沈城"
+          && !("signature" in manifest.author),
+          `delivery author: ${JSON.stringify(manifest.author)}`);
+        assert(manifest.files.length === 5, "manifest should list project, exports, LICENSE and README only");
+        for (const item of manifest.files) {
+          const data = byName.get(item.name);
+          assert(data, `manifest lists missing entry ${item.name}`);
+          assert(item.bytes === data.length, `manifest size mismatch for ${item.name}`);
+          assert(item.sha256 === createHash("sha256").update(data).digest("hex"),
+            `manifest sha256 mismatch for ${item.name}`);
+        }
+        const readme = byName.get("README.md").toString("utf8");
+        assert(readme.includes("hero.pxproj") && readme.includes("hero.json")
+          && readme.includes("manifest.json") && readme.includes("预设：归档（archive）")
+          && readme.includes("本次导出未嵌入追踪 ID"),
+          "README should describe the package files and preset");
+        const license = byName.get("LICENSE.txt").toString("utf8");
+        assert(license.includes("沈城") && license.includes("CC BY 4.0")
+          && !license.includes("data:image"), "LICENSE should state author and license");
+        const projectEntries = readDeflatedZip(byName.get("hero.pxproj"));
+        const projectManifestEntry = projectEntries.find((entry) => entry.name === "manifest.json");
+        assert(projectManifestEntry, "packaged .pxproj missing manifest.json");
+        const projectManifest = projectManifestEntry.data.toString("utf8");
+        assert(projectManifest.includes("沈城") && projectManifest.includes("CC BY 4.0"),
+          "packaged .pxproj lost author metadata");
+        assert((await page.evaluate(() => window.__pt.session().content_hash())) === beforeHash,
+          "delivery archive export changed the document hash");
+
+        await openMore(page);
+        await page.locator("#btn-export").click();
+        await page.waitForSelector("#export-dialog:not([hidden])");
+        assert((await page.locator("#export-preset").inputValue()) === "archive",
+          "export preset not remembered");
+        assert(await page.locator("#export-package").isChecked(),
+          "archive preset packaging choice not remembered");
+        await page.locator("#export-preset").selectOption("deliver");
+        assert(!(await page.locator("#export-watermark").isChecked()), "deliver preset should disable watermark");
+        assert(!(await page.locator("#export-package").isChecked()), "deliver preset should disable packaging");
+        await page.locator("#export-preset").selectOption("publish");
+        assert(await page.locator("#export-watermark").isChecked(), "publish preset should enable watermark");
+        assert(!(await page.locator("#export-package").isChecked()), "publish preset should disable packaging");
+        await page.locator("#export-cancel").click();
+      } finally {
+        await page.evaluate(([prefs, author]) => {
+          if (prefs === null) localStorage.removeItem("pixeltool:export");
+          else localStorage.setItem("pixeltool:export", prefs);
+          if (author === null) localStorage.removeItem("pixeltool:author");
+          else localStorage.setItem("pixeltool:author", author);
+        }, [previousPrefs, previousAuthor]);
+      }
     });
     await runStep("backup all projects downloads a ZIP with project entries", async () => {
       await saveNow(page);

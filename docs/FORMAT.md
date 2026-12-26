@@ -105,7 +105,10 @@ camelCase 字段：
 
 - **GIF**：1-bit 透明、256 色；半透明/多色会降级；不写追踪 ID；可写注释元数据。
 - **APNG**：保留 8-bit alpha；按帧时长与循环；可写 PNG 文本元数据与追踪 ID。
-- **精灵表**：PNG+JSON；PNG 按列/间距/边距排布（`columns=0` 表示单行最多 8 列）；JSON 含 `format: "pixweft-spritesheet"`、帧矩形、时长与标签（from/to 为导出序列下标）；倍率/背景同样生效；可写 PNG 元数据与追踪 ID。
+- **精灵表**：PNG+JSON；额外参数 `preset`、`padding`、`extrude`、`name`、`image`、`template`。`padding` 为每帧四周透明留白，`extrude` 把帧边缘像素复制到内边距（必须 ≤ `padding`，否则拒绝）；`template` 支持 `{name}`、`{index}`（0 起）、`{index1}`（1 起），多帧时必须包含 `{index}` 或 `{index1}`。每格尺寸为 `frame×scale + 2×padding`，`columns=0` 表示单行最多 8 列；倍率/背景同样生效；可写 PNG 元数据与追踪 ID。
+  - `preset: "generic"`（默认）：保持 `format: "pixweft-spritesheet"`、`size`、`frameSize`、`columns`、`spacing`、`margin`，附加 `padding`、`extrude` 与帧 `name`；帧含 `index/x/y/w/h/duration`，标签 `direction` 保持 `forward/reverse/ping_pong/ping_pong_reverse`。
+  - `preset: "aseprite-hash"`（Godot / Aseprite JSON Hash）：`frames` 为对象，键为帧名；`preset: "aseprite-array"`（Unity / Aseprite JSON Array）：`frames` 为数组，每项多 `filename`。帧项含 `frame: {x,y,w,h}`、`rotated: false`、`trimmed: false`、`spriteSourceSize: {x:0,y:0,w,h}`、`sourceSize: {w,h}`、`duration`；`meta` 含 `app`、`version`、`image`（实际导出的 PNG 文件名）、`format: "RGBA8888"`、`size`、`scale: "1"`、`frameTags`（`direction` 映射为 `forward/reverse/pingpong/pingpong_reverse`）、空的 `layers`/`slices`。
+  - 导出的 JSON 不写引擎侧过滤方式；Godot 4.7.2 自带导入器不会自动把 Aseprite JSON 转为 SpriteFrames（只自动导入 PNG），需自写脚本或支持该格式的插件读取；Godot/Unity 需自行设最近邻过滤、关闭 mipmap/压缩并避免预乘 alpha。
 - 所有格式共用 CPU 参考合成；同文档同参数导出确定。
 
 ## 8. 作者元数据、可见署名与追踪 ID
@@ -114,14 +117,27 @@ camelCase 字段：
 - 可见署名在导出缓冲上合成（签名图优先，保留文字兜底），只进导出图；不写工程/哈希。
 - 追踪 ID：16 位 hex + `Export-ID` 元数据 + 本机台账；透明区 RGB LSB（alpha=0 时 RGB 不可见）与半透明像素 alpha LSB 重复嵌入 `PXW1`+ID 载荷（160 bit 重复；需足够透明槽位）。仅透明背景 PNG/APNG/精灵表；GIF/文档背景拒绝；缩放/重压缩/裁剪/调色板量化可破坏可读性。
 - 台账只存本机 localStorage，可导出 JSON/清空；接收方信息不写进图片像素。
+- 导出预设：发布=可见署名+作者元数据；交付=作者元数据（无可见署名）；追踪=透明背景+作者元数据+追踪 ID/本机台账；归档=作者元数据+默认打包交付档案（见 §9）。预设只修改对话框可调选项，可在导出前覆盖。
 
-## 9. 文档哈希与确定性
+## 9. 交付档案 ZIP
+
+勾选「打包为交付档案 ZIP」或选择「归档」预设时生成 `<name>-delivery.zip`，使用未压缩 stored ZIP（不支持 deflate/加密/ZIP64/分包），条目固定为：
+
+- `<name>.pxproj`：当前内存文档序列化（含当前作者档案写入的 `author`，schema v10 不变）。
+- 本次导出物：与不打包导出同字节；精灵表为 `<name>.png` + `<name>.json` 两个条目。
+- `LICENSE.txt`：按作者档案生成；声明了 `license` 时写出许可，未声明时回退为保留所有权利。
+- `README.md`：文件清单、`.pxproj` 可继续编辑而导出物不能还原工程、署名/许可与追踪说明。
+- `manifest.json`：UTF-8 JSON，顶层含 `format: "pixweft-delivery"`、`version: 1`、`kind: "project"`、`exportedAt`（Unix 毫秒）、`project`（id/name/width/height/frameCount/file）、`author`（仅 name/handle/homepage/license/copyright）、`export`（format/preset/scale/background/frameCount/frames/range/metadata/watermark/trace/traceId 仅追踪时/loop/sheet 列与间距等）、`files`（除 `manifest.json` 外每个包内文件的 name/kind/bytes/sha256，SHA-256 为小写 hex）。
+
+交付包不含签名图原件、同步凭据、本机路径或追踪接收方备注，不自动上传/同步，不改文档哈希。
+
+## 10. 文档哈希与确定性
 
 `Document::hash` 为 SHA-256，固定编码顺序：name、canvas、colorMode、backgroundColor、layers（id/name/visible/locked/opacity/color/blend/isGroup/group）、frames（id/durationMs）、tags（id/name/from/to/color/direction）、按 `(layer, frame)` 排序的 cels（id/offset/linkGroup/图像宽高与像素）、palette 颜色与存在的 name/columns、未知 ZIP 资源（按路径排序）。
 
 不包含：revision、UI 状态、路径、`projectId`、`author`、未识别 JSON extras。相同命令序列回放两次哈希一致；显示/主题/背景图/选区/视图不进哈希。
 
-## 10. `.aseprite` 只读导入
+## 11. `.aseprite` 只读导入
 
 Pixweft 可从「设置 → 导入与存储 → 导入…」（选择文件）读取 `.aseprite`（Aseprite 公开文件格式，不依赖 Aseprite/外部 CLI），转换为 `Document`（RGBA8、schema v10 不变、背景透明），并作为**新工程/新标签**打开；不写回 `.aseprite`。
 
@@ -130,7 +146,7 @@ Pixweft 可从「设置 → 导入与存储 → 导入…」（选择文件）�
 - **上限**：输入 ≤288 MiB、画布/单 Cel ≤1024×1024、≤64 帧、≤64 层、组深 ≤8、解码像素与解压总量 ≤288 MiB；超限整文件拒绝，不部分导入。导入后可用 `.pxproj` 无损保存。
 - **残余限制与验收**：写回、tilemap/参考图层导入、索引色编辑不支持；自动验收覆盖 28 自生成 + 11 公开许可真实样本，未在 Aseprite 应用内做跨软件逐像素渲染对照。完整边界见 [LIMITS.md](LIMITS.md)。
 
-## 11. 验证要求
+## 12. 验证要求
 
 - 标准回归样本库：`src/crates/pixel-io/tests/fixtures/pxproj/`（自生成 v10 有效/畸形小样本 + `manifest.json`/`README.md`；生成/校验 `node scripts/make-pxproj-fixtures.mjs [--verify]`，测试 `tests/pxproj_fixtures.rs`）。
 

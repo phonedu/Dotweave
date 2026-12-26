@@ -20,7 +20,7 @@ Pixweft 是一个**跨设备的像素画与逐帧动画编辑器**：工程保�
 - **图层**：增删改排/可见/锁定/不透明度/重命名/颜色标签、图层组（父链最多 8）、六种混合模式、复制、解组、向下合并、整平、链接 Cel、缩略图。
 - **颜色**：前景/背景、HSV/RGB/HEX/Alpha、最近 12 色、调色板增删改排（≤32 色）、`.gpl` 导入导出、预设回显。
 - **动画**：最多 64 帧、时间轴矩阵、逐帧时长、多选批量链接/断链/应用时长、标签与播放方向、洋葱皮、FPS 预览。
-- **文件与交付**：`.pxproj` 往返、从设置导入 `.pxproj`/PNG/`.aseprite`（Aseprite 只读、新工程、loss report）、PNG 导出、GIF/APNG/精灵表 PNG+JSON、全部工程 ZIP 备份、作者档案/可见署名/元数据/追踪 ID（带失效边界）。
+- **文件与交付**：`.pxproj` 往返、从设置导入 `.pxproj`/PNG/`.aseprite`（Aseprite 只读、新工程、loss report）、PNG 导出、GIF/APNG/精灵表 PNG+JSON（通用/Godot Aseprite Hash/Unity Aseprite Array 预设，帧名模板与内边距/外扩）、发布/交付/追踪/归档四预设、交付档案 ZIP（`.pxproj` + 本次导出物 + README/LICENSE/带 SHA-256 的 manifest.json）、全部工程 ZIP 备份、作者档案/可见署名/元数据/追踪 ID（带失效边界）。
 - **外观与壳层**：桌面/窄屏响应式、触控与键盘、命令面板、固定三主题（跟随系统/深色/浅色）+ 可删除主题（高对比/自定义/应用内主题仓库默认拉取安装/更新，带作者/版本元数据）、工作区/首页背景、右手/左手布局；正式产品为桌面/Android 软件（资源内置离线），官网仅保留简化在线测试入口（现有 Service Worker 暂留测试用途，不再对外承诺 PWA/离线）。
 - **保存与同步**：当前浏览器测试入口/桌面壳/Android 壳各自 IndexedDB 自动保存/恢复快照/冲突副本；可选工程库同步（桌面/Android 壳：Gitee/GitHub，另可选 WebDAV；WebDAV 经壳层 Rust 原生传输命令发送，绕过 WebView CORS、保持 TLS 校验、不跟随重定向；凭据按壳/浏览器独立保存且不回显）；官网测试入口不作为同步服务承诺。
 - **桌面与 Android 壳**：Tauri v2 `pixel-desktop` 复用现有 Web/WASM；桌面原生打开/保存对话框与原子写盘、禁 Service Worker；Android arm64 自签 APK 通过系统文件选择器 content URI 读写；Windows NSIS、Linux deb/AppImage、macOS 11+ Apple Silicon ad-hoc DMG 打包与 SHA256SUMS/发布说明。

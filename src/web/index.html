@@ -776,10 +776,25 @@
       <label id="export-loop-field"><input id="export-loop" type="checkbox" checked> 循环</label>
     </div>
     <div class="dialog-row" id="export-sheet-row" hidden>
+      <label>预设
+        <select id="export-sheet-preset">
+          <option value="generic">通用（Pixweft）</option>
+          <option value="aseprite-hash">Godot（Aseprite JSON Hash）</option>
+          <option value="aseprite-array">Unity（Aseprite JSON Array）</option>
+        </select>
+      </label>
       <label>列数 <input id="export-columns" type="number" min="1" max="64" step="1" value="4"></label>
+    </div>
+    <div class="dialog-row" id="export-sheet-layout-row" hidden>
       <label>间距 <input id="export-spacing" type="number" min="0" max="64" step="1" value="0"></label>
       <label>边距 <input id="export-margin" type="number" min="0" max="64" step="1" value="0"></label>
+      <label>内边距 <input id="export-padding" type="number" min="0" max="64" step="1" value="0" title="每帧四周透明留白；Godot/Unity 预设默认 2"></label>
+      <label>外扩 <input id="export-extrude" type="number" min="0" max="64" step="1" value="0" title="把帧边缘像素复制到内边距，防采样渗色；不能大于内边距"></label>
     </div>
+    <div class="dialog-row" id="export-template-row" hidden>
+      <label>帧名模板 <input id="export-template" type="text" maxlength="120" value="{name}_{index}" placeholder="{name}_{index}"></label>
+    </div>
+    <p id="export-sheet-hint" class="dialog-hint" hidden></p>
     <details class="export-credit" open>
       <summary>署名与溯源</summary>
       <div class="dialog-row">
@@ -831,6 +846,10 @@
     <div class="dialog-row">
       <label>文件名 <input id="export-name" type="text" maxlength="120"></label>
     </div>
+    <div class="dialog-row">
+      <label><input id="export-package" type="checkbox"> 打包为交付档案 ZIP（含 .pxproj、README、LICENSE 与清单）</label>
+    </div>
+    <p id="export-package-hint" class="dialog-hint">归档预设默认打包；包内含本次导出物与工程源文件，不自动上传。</p>
     <p id="export-info" class="dialog-hint"></p>
     <div class="dialog-actions">
       <button id="export-cancel" type="button">取消</button>

@@ -12,7 +12,7 @@
 - `check:release`：打包目标（NSIS/deb/AppImage/APK）、许可/图标、`release.yml` 触发/权限/产物路径与 Android secrets、三段发布说明校验。
 - `check:ui-doc`：`src/web/tokens.css` 的 `:root` 令牌与 `docs/UI-SYSTEM.md` 令牌清单一致，文档中出现的令牌都存在。
 - `check:ui-raw`：组件/屏幕 CSS 不得直接写颜色/圆角字面量，只能引用 token（允许 `0`/`50%`）。
-- `test:persistence`：自动保存协调器（节流、串行、代际守卫、快照、冲突副本、同步入队）、`.aseprite` 导入持久化与副本/文件夹导入持久化、无 DOM 导出策略、备份 ZIP 解析与文件夹导入过滤/帧解码单测（`scripts/save-coordinator.test.mjs`、`scripts/persistence.test.mjs`、`scripts/export-policy.test.mjs`、`scripts/backup.test.mjs`、`scripts/folder-import.test.mjs`、`scripts/project-copies.test.mjs`）。
+- `test:persistence`：自动保存协调器（节流、串行、代际守卫、快照、冲突副本、同步入队）、`.aseprite` 导入持久化与副本/文件夹导入持久化、无 DOM 导出策略与交付档案（预设、包名、README/LICENSE/manifest 字段与回退）、备份 ZIP 解析与文件夹导入过滤/帧解码单测（`scripts/save-coordinator.test.mjs`、`scripts/persistence.test.mjs`、`scripts/export-policy.test.mjs`、`scripts/delivery.test.mjs`、`scripts/backup.test.mjs`、`scripts/folder-import.test.mjs`、`scripts/project-copies.test.mjs`）。
 - `test:release`：发布产物稳定别名规范化与重复防护单测（带版本名重命名为稳定别名、只允许稳定别名进入 `SHA256SUMS`、重复/未映射产物校验失败；`scripts/release-artifacts.test.mjs`）。
 - `test:sync`：同步核心、provider 与矩阵测试（三态决策/冲突 key/守卫、v2 多后端状态与旧单后端迁移、条件写冲突、后端切换保留基线与认领、旧 name-key 兼容；内存 provider/fake Gitee HTTP/fake GitHub Contents API/fake WebDAV 条件请求，以及首同步/双设备收敛与冲突/断网重试/删除守卫/切换后端去重矩阵；WebDAV provider 的 MKCOL、ETag 条件写、HEAD/GET、PROPFIND、DELETE 与凭据边界，WebDAV 仅桌面/Android 壳可用、网页/PWA 不可用的平台开关，以及原生传输 adapter 的请求白名单、URL/凭据校验、base64 编解码与 fake WebDAV 端到端）；`npm run check:desktop`/`cargo test -p pixel-desktop` 覆盖 Rust 传输命令的方法/URL/请求头/大小上限校验，以及本地 mock HTTP 的条件 PUT 往返与响应头/base64 映射。
 - `test:themes`：主题规则单元测试（固定/可删除解析、元数据校验与展示、对比度门槛）。
@@ -22,7 +22,7 @@
 
 `npm run check:desktop`（完整桌面门禁）：在静态检查之外运行 `cargo clippy -p pixel-desktop --all-targets -- -D warnings` 与 `cargo test -p pixel-desktop --lib`；需要 Windows WebView2 或 Linux webkit2gtk/GTK 开发库。
 
-`npm run test:e2e`：先 `build:web`（wasm-pack → `src/web/pkg`），再由入口 `scripts/e2e.mjs` 用 Playwright 浏览器加载 `src/web` 按领域顺序运行端到端验收。共享静态服务/浏览器/路由 mock/夹具/页面 helper 与检查运行器在 `scripts/e2e/harness.mjs`，场景按领域拆在 `scripts/e2e/*.mjs`（编辑与导出、选择与工具、首页工程与同步、时间轴动画、图层、交互守卫、工具与设置、主题与背景、画布视图工具、元数据性能与移动端/离线）。当前包含 127 项检查（以脚本输出为准）。
+`npm run test:e2e`：先 `build:web`（wasm-pack → `src/web/pkg`），再由入口 `scripts/e2e.mjs` 用 Playwright 浏览器加载 `src/web` 按领域顺序运行端到端验收。共享静态服务/浏览器/路由 mock/夹具/页面 helper 与检查运行器在 `scripts/e2e/harness.mjs`，场景按领域拆在 `scripts/e2e/*.mjs`（编辑与导出、选择与工具、首页工程与同步、时间轴动画、图层、交互守卫、工具与设置、主题与背景、画布视图工具、元数据性能与移动端/离线）。当前包含 128 项检查（以脚本输出为准）。
 
 `npm run check:full` = `check` + `test:e2e`。门禁红即停；未执行的门禁不得写成通过。
 
@@ -32,13 +32,14 @@
 |---|---|---|
 | 单元测试 | 文档模型、命令、撤销、选区、格式版本/上限、渲染、工具、同步（决策表/v2 状态迁移/冲突与守卫/fake provider；见 [SYNC.md](SYNC.md)）；`layer.merge_down`/`layer.flatten` 覆盖 wire id/版本钉住、直接 `Editor::dispatch` 合成与单步 undo/redo、失败不改哈希/revision，`pixel-wasm` 覆盖 Session 全语义与回滚 | `src/crates/*`、`scripts/*.test.mjs` |
 | 回放测试 | 命令序列→文档哈希一致、撤销/重做一致性 | `pixel-core/tests/replay.rs` |
-| 图像/Golden | 合成、混合模式、缩放、PNG/动画导出、缩略图与局部脏区一致性 | `pixel-render`/`pixel-io`/`pixel-wasm` 测试 |
+| 图像/Golden | 合成、混合模式、缩放、PNG/动画导出、精灵表（通用/Aseprite Hash/Array、padding/extrude、帧名模板与非法输入）、缩略图与局部脏区一致性 | `pixel-render`/`pixel-io`/`pixel-wasm` 测试 |
 | 格式往返/畸形 | `.pxproj`/PNG 往返、未知字段/资源、截断/炸弹/路径穿越/超限拒绝 | `pixel-io`、`pixel-wasm`、e2e |
 | 端到端 | 打开→画→保存→重开→导出→导入、双标签冲突、离线、主题/背景、导出、时间轴/图层/选区/画布/性能 | `scripts/e2e.mjs` + `scripts/e2e/harness.mjs` + `scripts/e2e/*.mjs` |
-| 无 DOM 用例 | 保存协调器（节流、串行、代际守卫、快照、冲突副本、同步入队）、导出策略（文件名、帧/tag 范围、精灵表尺寸、追踪校验）、`.aseprite` 导入持久化与副本导入 | `scripts/save-coordinator.test.mjs`、`scripts/export-policy.test.mjs`、`scripts/persistence.test.mjs`、`scripts/project-copies.test.mjs` |
+| 无 DOM 用例 | 保存协调器（节流、串行、代际守卫、快照、冲突副本、同步入队）、导出策略（文件名、帧/tag 范围、精灵表尺寸/内边距/预设默认与模板校验、追踪校验、四预设打包默认）、交付档案纯函数（包名、README/LICENSE/清单与缺失作者/许可回退）、`.aseprite` 导入持久化与副本导入 | `scripts/save-coordinator.test.mjs`、`scripts/export-policy.test.mjs`、`scripts/delivery.test.mjs`、`scripts/persistence.test.mjs`、`scripts/project-copies.test.mjs` |
 | 性能 | 1024²×64 处理延迟/帧率/字节/内存 | e2e 性能步骤、`cargo test --release --test performance` |
 | 发布产物 | NSIS/deb/AppImage/APK/DMG 打包、安装/卸载/启动、包元数据、签名与 SHA256SUMS、三段发布说明 | `npm run build:desktop`、`build:android`、macOS workflow（`workflow_dispatch` 产 arm64 DMG artifact）、`release:collect`、`release:notes`、`release:verify`、`check:release` |
 
+- 精灵表引擎加载实测：Godot 4.7.2 用临时 GDScript 工程加载导出的 Aseprite JSON Hash + PNG，构造 `Texture2D`/`AtlasTexture`/`SpriteFrames` 并播放采样、核对内边距/外扩像素（实测脚本与截图不入库）；Godot 4.7.2 自带导入器不会自动把该 JSON 转为 `SpriteFrames`（只自动导入 PNG），未做 Godot 编辑器界面/插件导入验收；Unity 仅校验 Array JSON 字段与结构，未在 Unity 编辑器实测。
 - `.pxproj` v10 标准样本库：`src/crates/pixel-io/tests/fixtures/pxproj/`（5 个有效样本覆盖最小工程、嵌套组/六混合模式/图层属性、多帧/标签方向/空帧、链接 Cel/负 offset/超画布 Cel、作者/背景/32 色调色板元数据/未知字段与 ZIP 资源；11 个畸形样本覆盖旧/新 schema、重复 JSON 键、缺失条目、路径穿越、非规范 Cel 路径、重复 layer id、截断容器）；`manifest.json` 记录 SHA-256/字节/期望结构/像素探针/错误断言，README 说明覆盖，生成/校验脚本 `node scripts/make-pxproj-fixtures.mjs [--verify]`，回归测试 `tests/pxproj_fixtures.rs`（结构/像素/语义往返/确定性重存/typed 错误）。
 - `.aseprite` 只读导入夹具与验收：`src/crates/pixel-io/tests/fixtures/aseprite/`（自生成有效/畸形样本 + manifest）与 `real/`（11 个公开许可真实样本 + 许可文本 + 来源/SHA-256/结构 manifest，进公开 CI 兼容性回归）；`tests/aseprite_acceptance.rs` 逐样本核对结构/loss/像素探针/重复导入 hash 与 `.pxproj` 往返（28 自生成 + 11 公开真实）；设置 `PIXWEFT_ASEPRITE_PRIVATE_DIR` 可额外验收本地 30 个私有参考样本（不入公库、CI 不依赖）。验证命令 `node scripts/make-aseprite-fixtures.mjs --verify-real` / `--verify` 与 `cargo test -p pixel-io --test aseprite_acceptance`。**未与 Aseprite 应用做跨软件逐像素导出对照**；官方 Aseprite EULA 样本只在本地参考，不入公库。
 - macOS 发布：`.github/workflows/macos-build.yml` 的 `workflow_dispatch` 在 `macos-15` 构建 `Pixweft_*_aarch64.dmg` artifact，校验 `.app` 为 arm64 且 ad-hoc `codesign` 通过、日志无 Apple 账号/证书/公证；`release.yml` 的 tag 流水线复用同一 job 并纳入 `SHA256SUMS`/Release。`check:release` 静态校验 `tauri.macos.conf.json`、workflow、无 Apple secrets 与下一版本发布说明的 macOS 提示。实体 Apple Silicon 首次启动/Gatekeeper 仍随每次发布人工验收（当前未做实体机验收）。

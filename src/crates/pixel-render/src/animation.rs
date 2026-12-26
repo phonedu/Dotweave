@@ -39,12 +39,30 @@ pub struct SpriteSheetOutput {
     pub json: String,
 }
 
-/// Sprite-sheet layout. `columns` is clamped to `1..=frames.len`.
+/// Sprite-sheet JSON dialect. `Generic` keeps the original Pixweft manifest;
+/// the Aseprite variants follow the json-hash / json-array sprite-sheet format.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SpriteSheetFormat {
+    Generic,
+    AsepriteHash,
+    AsepriteArray,
+}
+
+/// Sprite-sheet layout. `columns` is clamped to `1..=frames.len`.
+/// `padding` adds transparent pixels around each frame; `extrude` repeats the
+/// frame's edge pixels outward into that padding to avoid texture bleeding and
+/// must not exceed `padding`.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SpriteSheetOptions {
     pub columns: u32,
     pub spacing: u32,
     pub margin: u32,
+    pub padding: u32,
+    pub extrude: u32,
+    pub format: SpriteSheetFormat,
+    pub name: String,
+    pub image: String,
+    pub template: String,
 }
 
 impl Default for SpriteSheetOptions {
@@ -53,6 +71,12 @@ impl Default for SpriteSheetOptions {
             columns: 1,
             spacing: 0,
             margin: 0,
+            padding: 0,
+            extrude: 0,
+            format: SpriteSheetFormat::Generic,
+            name: "sprite".to_string(),
+            image: String::new(),
+            template: String::new(),
         }
     }
 }
@@ -180,11 +204,30 @@ fn checked_sheet_dim(value: u64, label: &str) -> Result<u32> {
     u32::try_from(value).map_err(|_| Error::InvalidArgument(format!("{label} is too large")))
 }
 
+fn sheet_frame_name(template: &str, base: &str, index: u32) -> String {
+    template
+        .replace("{name}", base)
+        .replace("{index1}", &(index + 1).to_string())
+        .replace("{index}", &index.to_string())
+}
+
+fn aseprite_direction(direction: &str) -> &str {
+    match direction {
+        "ping_pong" | "pingpong" => "pingpong",
+        "ping_pong_reverse" | "pingpong_reverse" => "pingpong_reverse",
+        other => other,
+    }
+}
+
 /// Build a sprite sheet PNG and its JSON manifest.
 ///
-/// Frames are laid out left-to-right, top-to-bottom. The JSON contains one
-/// entry per frame (`index`, `x`, `y`, `w`, `h`, `duration`) and optional tag
-/// ranges (`name`, `from`, `to`, `direction`, `color`).
+/// Frames are laid out left-to-right, top-to-bottom. `Generic` keeps the
+/// original Pixweft manifest shape (`index`, `x`, `y`, `w`, `h`, `duration`,
+/// `name`). `AsepriteHash` / `AsepriteArray` emit Aseprite-compatible JSON:
+/// `frame`, `rotated`, `trimmed`, `spriteSourceSize`, `sourceSize`, `duration`
+/// and `meta` with `image`, `size`, `scale`, `frameTags` and empty `layers` /
+/// `slices`. `padding` wraps every frame in transparent pixels and `extrude`
+/// repeats the frame's edge pixels outward into that padding.
 pub fn encode_sprite_sheet(
     width: u32,
     height: u32,
@@ -193,46 +236,99 @@ pub fn encode_sprite_sheet(
     tags: &[SpriteTag],
 ) -> Result<SpriteSheetOutput> {
     validate_frames(width, height, frames)?;
+    if options.extrude > options.padding {
+        return Err(Error::InvalidArgument(
+            "sprite sheet extrude must not exceed padding".to_string(),
+        ));
+    }
+    let name = if options.name.trim().is_empty() {
+        "sprite"
+    } else {
+        options.name.trim()
+    };
+    let image = if options.image.trim().is_empty() {
+        format!("{name}.png")
+    } else {
+        options.image.trim().to_string()
+    };
+    let template = if options.template.trim().is_empty() {
+        "{name}_{index}"
+    } else {
+        options.template.trim()
+    };
+    if frames.len() > 1 && !template.contains("{index}") && !template.contains("{index1}") {
+        return Err(Error::InvalidArgument(
+            "sprite sheet frame template must contain {index} or {index1}".to_string(),
+        ));
+    }
+
     let count = frames.len() as u32;
     let columns = options.columns.clamp(1, count);
     let rows = count.div_ceil(columns);
+    let padding = u64::from(options.padding);
+    let cell_width = u64::from(width) + padding * 2;
+    let cell_height = u64::from(height) + padding * 2;
     let sheet_width = u64::from(options.margin)
         .checked_mul(2)
-        .and_then(|v| v.checked_add(u64::from(columns) * u64::from(width)))
+        .and_then(|v| v.checked_add(u64::from(columns) * cell_width))
         .and_then(|v| {
             v.checked_add(u64::from(columns.saturating_sub(1)) * u64::from(options.spacing))
         })
         .ok_or_else(|| Error::InvalidArgument("sprite sheet width overflow".to_string()))?;
     let sheet_height = u64::from(options.margin)
         .checked_mul(2)
-        .and_then(|v| v.checked_add(u64::from(rows) * u64::from(height)))
+        .and_then(|v| v.checked_add(u64::from(rows) * cell_height))
         .and_then(|v| v.checked_add(u64::from(rows.saturating_sub(1)) * u64::from(options.spacing)))
         .ok_or_else(|| Error::InvalidArgument("sprite sheet height overflow".to_string()))?;
     let sheet_width = checked_sheet_dim(sheet_width, "sprite sheet width")?;
     let sheet_height = checked_sheet_dim(sheet_height, "sprite sheet height")?;
-    let stride = sheet_width as usize * 4;
-    let mut sheet = vec![0u8; stride * sheet_height as usize];
+    let stride = (sheet_width as usize)
+        .checked_mul(4)
+        .ok_or_else(|| Error::InvalidArgument("sprite sheet stride overflow".to_string()))?;
+    let bytes = stride
+        .checked_mul(sheet_height as usize)
+        .ok_or_else(|| Error::InvalidArgument("sprite sheet is too large".to_string()))?;
     let frame_width = width as usize;
+    let mut sheet = vec![0u8; bytes];
 
-    let mut frame_meta = Vec::with_capacity(frames.len());
+    let mut generic_frames = Vec::with_capacity(frames.len());
+    let mut aseprite_entries = Vec::with_capacity(frames.len());
+    let mut frame_names = Vec::with_capacity(frames.len());
     for (index, frame) in frames.iter().enumerate() {
-        let index = index as u32;
-        let col = index % columns;
-        let row = index / columns;
-        let x = options.margin + col * (width + options.spacing);
-        let y = options.margin + row * (height + options.spacing);
-        for line in 0..height as usize {
-            let src = line * frame_width * 4;
-            let dst = (y as usize + line) * stride + x as usize * 4;
-            sheet[dst..dst + frame_width * 4]
-                .copy_from_slice(&frame.rgba[src..src + frame_width * 4]);
+        let index_u32 = index as u32;
+        let col = index_u32 % columns;
+        let row = index_u32 / columns;
+        let x = options.margin + col * (cell_width as u32 + options.spacing) + options.padding;
+        let y = options.margin + row * (cell_height as u32 + options.spacing) + options.padding;
+        let extrude = options.extrude as i32;
+        for dy in -extrude..(height as i32 + extrude) {
+            let sy = dy.clamp(0, height as i32 - 1) as usize;
+            for dx in -extrude..(width as i32 + extrude) {
+                let sx = dx.clamp(0, width as i32 - 1) as usize;
+                let dst_x = (x as i32 + dx) as usize;
+                let dst_y = (y as i32 + dy) as usize;
+                let src = (sy * frame_width + sx) * 4;
+                let dst = dst_y * stride + dst_x * 4;
+                sheet[dst..dst + 4].copy_from_slice(&frame.rgba[src..src + 4]);
+            }
         }
-        frame_meta.push(json!({
-            "index": index,
+        let frame_name = sheet_frame_name(template, name, index_u32);
+        frame_names.push(frame_name.clone());
+        generic_frames.push(json!({
+            "index": index_u32,
+            "name": frame_name,
             "x": x,
             "y": y,
             "w": width,
             "h": height,
+            "duration": frame.delay_ms,
+        }));
+        aseprite_entries.push(json!({
+            "frame": { "x": x, "y": y, "w": width, "h": height },
+            "rotated": false,
+            "trimmed": false,
+            "spriteSourceSize": { "x": 0, "y": 0, "w": width, "h": height },
+            "sourceSize": { "w": width, "h": height },
             "duration": frame.delay_ms,
         }));
     }
@@ -241,26 +337,81 @@ pub fn encode_sprite_sheet(
         .iter()
         .filter(|tag| tag.from < count && tag.to < count)
         .map(|tag| {
+            let direction = match options.format {
+                SpriteSheetFormat::Generic => tag.direction.clone(),
+                SpriteSheetFormat::AsepriteHash | SpriteSheetFormat::AsepriteArray => {
+                    aseprite_direction(&tag.direction).to_string()
+                }
+            };
             json!({
                 "name": tag.name,
                 "from": tag.from,
                 "to": tag.to,
-                "direction": tag.direction,
+                "direction": direction,
                 "color": color_hex(tag.color),
             })
         })
         .collect();
     let png = encode_png(sheet_width, sheet_height, &sheet)?;
-    let manifest = json!({
-        "format": "pixweft-spritesheet",
-        "size": { "w": sheet_width, "h": sheet_height },
-        "frameSize": { "w": width, "h": height },
-        "columns": columns,
-        "spacing": options.spacing,
-        "margin": options.margin,
-        "frames": frame_meta,
-        "tags": tag_meta,
-    });
+    let manifest = match options.format {
+        SpriteSheetFormat::Generic => json!({
+            "format": "pixweft-spritesheet",
+            "size": { "w": sheet_width, "h": sheet_height },
+            "frameSize": { "w": width, "h": height },
+            "columns": columns,
+            "spacing": options.spacing,
+            "margin": options.margin,
+            "padding": options.padding,
+            "extrude": options.extrude,
+            "frames": generic_frames,
+            "tags": tag_meta,
+        }),
+        SpriteSheetFormat::AsepriteHash => {
+            let mut map = serde_json::Map::new();
+            for (frame_name, entry) in frame_names.iter().zip(aseprite_entries.iter()) {
+                map.insert(frame_name.clone(), entry.clone());
+            }
+            json!({
+                "frames": Value::Object(map),
+                "meta": {
+                    "app": "https://github.com/phonedu/Pixweft",
+                    "version": env!("CARGO_PKG_VERSION"),
+                    "image": image,
+                    "format": "RGBA8888",
+                    "size": { "w": sheet_width, "h": sheet_height },
+                    "scale": "1",
+                    "frameTags": tag_meta,
+                    "layers": [],
+                    "slices": [],
+                }
+            })
+        }
+        SpriteSheetFormat::AsepriteArray => {
+            let entries: Vec<Value> = frame_names
+                .iter()
+                .zip(aseprite_entries.iter())
+                .map(|(frame_name, entry)| {
+                    let mut object = entry.as_object().cloned().unwrap_or_default();
+                    object.insert("filename".to_string(), Value::String(frame_name.clone()));
+                    Value::Object(object)
+                })
+                .collect();
+            json!({
+                "frames": entries,
+                "meta": {
+                    "app": "https://github.com/phonedu/Pixweft",
+                    "version": env!("CARGO_PKG_VERSION"),
+                    "image": image,
+                    "format": "RGBA8888",
+                    "size": { "w": sheet_width, "h": sheet_height },
+                    "scale": "1",
+                    "frameTags": tag_meta,
+                    "layers": [],
+                    "slices": [],
+                }
+            })
+        }
+    };
     Ok(SpriteSheetOutput {
         png: png.bytes,
         json: manifest.to_string(),
@@ -376,6 +527,7 @@ mod tests {
                 columns: 2,
                 spacing: 1,
                 margin: 1,
+                ..SpriteSheetOptions::default()
             },
             &tags,
         )
@@ -392,7 +544,213 @@ mod tests {
         assert_eq!(at(4, 1), [0, 255, 0, 255]);
         let json: Value = serde_json::from_str(&out.json).unwrap();
         assert_eq!(json["frames"][2]["duration"], 300);
+        assert_eq!(json["frames"][0]["name"], "sprite_0");
+        assert_eq!(json["padding"], 0);
+        assert_eq!(json["extrude"], 0);
         assert_eq!(json["tags"][0]["name"], "walk");
         assert_eq!(json["size"]["w"], 7);
+    }
+
+    #[test]
+    fn sprite_sheet_padding_and_extrude_geometry() {
+        let frames = [AnimationFrame {
+            rgba: vec![
+                255, 0, 0, 255, 0, 0, 255, 255, 0, 255, 0, 255, 255, 255, 0, 255,
+            ],
+            delay_ms: 80,
+        }];
+        let out = encode_sprite_sheet(
+            2,
+            2,
+            &frames,
+            SpriteSheetOptions {
+                columns: 1,
+                spacing: 0,
+                margin: 0,
+                padding: 2,
+                extrude: 1,
+                ..SpriteSheetOptions::default()
+            },
+            &[],
+        )
+        .unwrap();
+        let (w, h, rgba) = crate::decode_rgba8(&out.png).unwrap();
+        assert_eq!((w, h), (6, 6));
+        let at = |x: usize, y: usize| {
+            let i = (y * w as usize + x) * 4;
+            [rgba[i], rgba[i + 1], rgba[i + 2], rgba[i + 3]]
+        };
+        // The outer padding ring stays transparent; only the 1px inner ring extrudes.
+        assert_eq!(at(0, 0), [0, 0, 0, 0]);
+        assert_eq!(at(1, 1), [255, 0, 0, 255]);
+        assert_eq!(at(3, 1), [0, 0, 255, 255]);
+        assert_eq!(at(3, 4), [255, 255, 0, 255]);
+        assert_eq!(at(4, 2), [0, 0, 255, 255]);
+        assert_eq!(at(5, 2), [0, 0, 0, 0]);
+        let json: Value = serde_json::from_str(&out.json).unwrap();
+        assert_eq!(json["size"]["w"], 6);
+        assert_eq!(json["size"]["h"], 6);
+        assert_eq!(json["padding"], 2);
+        assert_eq!(json["extrude"], 1);
+        assert_eq!(json["frames"][0]["x"], 2);
+        assert_eq!(json["frames"][0]["y"], 2);
+        assert_eq!(json["frames"][0]["w"], 2);
+        assert_eq!(json["frames"][0]["h"], 2);
+    }
+
+    #[test]
+    fn sprite_sheet_rejects_invalid_extrude_template_and_size() {
+        let frames = [
+            frame(Color::rgba(255, 0, 0, 255), 100),
+            frame(Color::rgba(0, 255, 0, 255), 100),
+        ];
+        let extrude_error = encode_sprite_sheet(
+            2,
+            1,
+            &frames,
+            SpriteSheetOptions {
+                padding: 1,
+                extrude: 2,
+                ..SpriteSheetOptions::default()
+            },
+            &[],
+        )
+        .unwrap_err();
+        assert!(matches!(extrude_error, Error::InvalidArgument(_)));
+        let template_error = encode_sprite_sheet(
+            2,
+            1,
+            &frames,
+            SpriteSheetOptions {
+                template: "{name}".to_string(),
+                ..SpriteSheetOptions::default()
+            },
+            &[],
+        )
+        .unwrap_err();
+        assert!(matches!(template_error, Error::InvalidArgument(_)));
+        let single = encode_sprite_sheet(
+            2,
+            1,
+            &frames[..1],
+            SpriteSheetOptions {
+                template: "{name}".to_string(),
+                ..SpriteSheetOptions::default()
+            },
+            &[],
+        )
+        .unwrap();
+        let json: Value = serde_json::from_str(&single.json).unwrap();
+        assert_eq!(json["frames"][0]["name"], "sprite");
+        let size_error = encode_sprite_sheet(
+            2,
+            1,
+            &frames[..1],
+            SpriteSheetOptions {
+                margin: u32::MAX,
+                ..SpriteSheetOptions::default()
+            },
+            &[],
+        )
+        .unwrap_err();
+        assert!(matches!(size_error, Error::InvalidArgument(_)));
+    }
+
+    #[test]
+    fn sprite_sheet_aseprite_hash_and_array_presets() {
+        let frames = [
+            frame(Color::rgba(255, 0, 0, 255), 100),
+            frame(Color::rgba(0, 255, 0, 255), 200),
+        ];
+        let tags = [SpriteTag {
+            name: "walk".to_string(),
+            from: 0,
+            to: 1,
+            direction: "ping_pong".to_string(),
+            color: Color::rgba(255, 200, 0, 255),
+        }];
+        let hash = encode_sprite_sheet(
+            2,
+            1,
+            &frames,
+            SpriteSheetOptions {
+                columns: 2,
+                padding: 1,
+                name: "hero".to_string(),
+                image: "hero.png".to_string(),
+                template: "{name}_{index1}".to_string(),
+                format: SpriteSheetFormat::AsepriteHash,
+                ..SpriteSheetOptions::default()
+            },
+            &tags,
+        )
+        .unwrap();
+        let hash_json: Value = serde_json::from_str(&hash.json).unwrap();
+        assert!(hash_json["frames"].is_object());
+        let first = &hash_json["frames"]["hero_1"];
+        assert_eq!(first["frame"], json!({"x": 1, "y": 1, "w": 2, "h": 1}));
+        assert_eq!(first["rotated"], false);
+        assert_eq!(first["trimmed"], false);
+        assert_eq!(
+            first["spriteSourceSize"],
+            json!({"x": 0, "y": 0, "w": 2, "h": 1})
+        );
+        assert_eq!(first["sourceSize"], json!({"w": 2, "h": 1}));
+        assert_eq!(first["duration"], 100);
+        assert_eq!(hash_json["frames"]["hero_2"]["duration"], 200);
+        assert_eq!(hash_json["meta"]["image"], "hero.png");
+        assert_eq!(hash_json["meta"]["size"], json!({"w": 8, "h": 3}));
+        assert_eq!(hash_json["meta"]["format"], "RGBA8888");
+        assert_eq!(hash_json["meta"]["scale"], "1");
+        assert_eq!(hash_json["meta"]["frameTags"][0]["direction"], "pingpong");
+        assert_eq!(hash_json["meta"]["frameTags"][0]["color"], "#ffc800ff");
+        assert_eq!(hash_json["meta"]["layers"], json!([]));
+        assert_eq!(hash_json["meta"]["slices"], json!([]));
+
+        let array = encode_sprite_sheet(
+            2,
+            1,
+            &frames,
+            SpriteSheetOptions {
+                columns: 2,
+                padding: 1,
+                name: "hero".to_string(),
+                image: "hero.png".to_string(),
+                template: "{name}_{index1}".to_string(),
+                format: SpriteSheetFormat::AsepriteArray,
+                ..SpriteSheetOptions::default()
+            },
+            &tags,
+        )
+        .unwrap();
+        let array_json: Value = serde_json::from_str(&array.json).unwrap();
+        assert!(array_json["frames"].is_array());
+        assert_eq!(array_json["frames"][0]["filename"], "hero_1");
+        assert_eq!(array_json["frames"][1]["filename"], "hero_2");
+        assert_eq!(
+            array_json["frames"][0]["frame"],
+            json!({"x": 1, "y": 1, "w": 2, "h": 1})
+        );
+        assert_eq!(array_json["meta"]["frameTags"][0]["direction"], "pingpong");
+        assert_eq!(array_json["meta"]["image"], "hero.png");
+
+        let generic = encode_sprite_sheet(
+            2,
+            1,
+            &frames,
+            SpriteSheetOptions {
+                columns: 2,
+                padding: 1,
+                name: "hero".to_string(),
+                template: "{name}_{index1}".to_string(),
+                ..SpriteSheetOptions::default()
+            },
+            &tags,
+        )
+        .unwrap();
+        let generic_json: Value = serde_json::from_str(&generic.json).unwrap();
+        assert_eq!(generic_json["format"], "pixweft-spritesheet");
+        assert_eq!(generic_json["tags"][0]["direction"], "ping_pong");
+        assert_eq!(generic_json["frames"][0]["name"], "hero_1");
     }
 }

@@ -6,6 +6,8 @@
 
 ### 新增
 
+- 导出新增发布/交付/追踪/归档四预设（归档默认打包交付档案）与「打包为交付档案 ZIP」选项：交付包包含可继续编辑的 `.pxproj`、本次导出物（PNG/GIF/APNG/精灵表 PNG+JSON）、自动生成的 `README.md`、`LICENSE.txt` 与 `manifest.json`（记录工程/作者/导出参数、文件字节数与小写 SHA-256）；交付包不自动上传（不支持重压缩 ZIP/加密/分包，属于交付物而非备份）。
+- 精灵表导出新增通用（Pixweft）/ Godot（Aseprite JSON Hash）/ Unity（Aseprite JSON Array）三种预设，支持帧命名模板（`{name}`/`{index}`/`{index1}`）、每帧内边距 `padding`、边缘像素外扩 `extrude`（须不大于内边距）、标签方向映射与导出对话框偏好记忆；附 Godot/Unity 最近邻过滤说明，不生成引擎资源文件或插件。Godot 4.7.2 需自写脚本或安装支持的导入插件读取 JSON（自带导入器只自动导入 PNG），Unity 编辑器导入未实测。
 - 新增 WebDAV 同步后端（仅桌面/Android 壳设置项；网页/PWA 只提供 Gitee/GitHub）：填写服务器地址、用户名与密码/应用密码；使用 `PROPFIND` 列目录、逐级 `MKCOL` 建目录、`HEAD`/`GET` 读取、`PUT` 基于 ETag 的 `If-None-Match: *`/`If-Match` 条件写与 `DELETE` 条件删除，目录、同步核心与远端布局沿用 `projects/<projectId>.pxproj`；凭据只放 HTTP Basic 请求头且设置页不回显。兼容不返回 ETag 的 `PUT`/`HEAD`（回退 `PROPFIND` 列表）与不带引号的 ETag token。需要服务端允许 CORS 并信任其 HTTPS 证书（自签证书不会被绕过）；不返回 CORS 头的服务端（如坚果云）需等待原生传输代理。
 
 ### 修复
@@ -19,7 +21,7 @@
 
 ### 变更
 
-- 当前开发版 BUILD `20261226.05`，Service Worker 缓存版本 `pixweft-v131`。
+- 当前开发版 BUILD `20261226.08`，Service Worker 缓存版本 `pixweft-v134`。
 
 ## 0.1.12 — 2026-12-24
 
