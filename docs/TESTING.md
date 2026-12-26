@@ -14,7 +14,7 @@
 - `check:ui-raw`：组件/屏幕 CSS 不得直接写颜色/圆角字面量，只能引用 token（允许 `0`/`50%`）。
 - `test:persistence`：自动保存协调器（节流、串行、代际守卫、快照、冲突副本、同步入队）、`.aseprite` 导入持久化与副本/文件夹导入持久化、无 DOM 导出策略、备份 ZIP 解析与文件夹导入过滤/帧解码单测（`scripts/save-coordinator.test.mjs`、`scripts/persistence.test.mjs`、`scripts/export-policy.test.mjs`、`scripts/backup.test.mjs`、`scripts/folder-import.test.mjs`、`scripts/project-copies.test.mjs`）。
 - `test:release`：发布产物稳定别名规范化与重复防护单测（带版本名重命名为稳定别名、只允许稳定别名进入 `SHA256SUMS`、重复/未映射产物校验失败；`scripts/release-artifacts.test.mjs`）。
-- `test:sync`：同步核心、provider 与矩阵测试（三态决策/冲突 key/守卫、v2 多后端状态与旧单后端迁移、条件写冲突、后端切换保留基线与认领、旧 name-key 兼容；内存 provider/fake Gitee HTTP/fake GitHub Contents API/fake WebDAV 条件请求，以及首同步/双设备收敛与冲突/断网重试/删除守卫/切换后端去重矩阵；WebDAV provider 的 MKCOL、ETag 条件写、HEAD/GET、PROPFIND、DELETE 与凭据边界，WebDAV 仅桌面/Android 壳可用、网页/PWA 不可用的平台开关，以及原生传输 adapter 的请求白名单、URL/凭据校验、base64 编解码与 fake WebDAV 端到端）；`npm run check:desktop`/`cargo test -p pixel-desktop` 覆盖 Rust 传输命令的方法/URL/请求头/大小上限校验。
+- `test:sync`：同步核心、provider 与矩阵测试（三态决策/冲突 key/守卫、v2 多后端状态与旧单后端迁移、条件写冲突、后端切换保留基线与认领、旧 name-key 兼容；内存 provider/fake Gitee HTTP/fake GitHub Contents API/fake WebDAV 条件请求，以及首同步/双设备收敛与冲突/断网重试/删除守卫/切换后端去重矩阵；WebDAV provider 的 MKCOL、ETag 条件写、HEAD/GET、PROPFIND、DELETE 与凭据边界，WebDAV 仅桌面/Android 壳可用、网页/PWA 不可用的平台开关，以及原生传输 adapter 的请求白名单、URL/凭据校验、base64 编解码与 fake WebDAV 端到端）；`npm run check:desktop`/`cargo test -p pixel-desktop` 覆盖 Rust 传输命令的方法/URL/请求头/大小上限校验，以及本地 mock HTTP 的条件 PUT 往返与响应头/base64 映射。
 - `test:themes`：主题规则单元测试（固定/可删除解析、元数据校验与展示、对比度门槛）。
 - `test:theme-repo`：主题仓库客户端单元测试（id/url 白名单、索引解析、版本比较、拉取超时/大小/HTTP 错误、主题校验与对比度、预览 PNG 校验）。
 - `check:commands`：web/wasm/cli 壳层不得绕过命令总线直接调用低层变更 API。

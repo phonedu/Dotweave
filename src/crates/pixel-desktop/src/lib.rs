@@ -797,6 +797,74 @@ mod tests {
     }
 
     #[test]
+    fn sync_transport_performs_conditional_put_and_maps_response() {
+        use std::io::{Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        let server = std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut raw = Vec::new();
+            let mut buf = [0u8; 1024];
+            loop {
+                let n = stream.read(&mut buf).unwrap();
+                raw.extend_from_slice(&buf[..n]);
+                if raw.windows(4).any(|w| w == b"\r\n\r\n") && n == 0 {
+                    break;
+                }
+                if raw.windows(4).any(|w| w == b"\r\n\r\n") {
+                    let text = String::from_utf8_lossy(&raw).to_string();
+                    if let Some(pos) = text.find("\r\n\r\n") {
+                        let head = &text[..pos];
+                        let length = head
+                            .lines()
+                            .find_map(|line| {
+                                line.to_ascii_lowercase()
+                                    .strip_prefix("content-length:")
+                                    .and_then(|v| v.trim().parse::<usize>().ok())
+                            })
+                            .unwrap_or(0);
+                        if raw.len() >= pos + 4 + length {
+                            break;
+                        }
+                    }
+                }
+            }
+            let text = String::from_utf8_lossy(&raw).to_string();
+            assert!(text.starts_with("PUT /dav/projects/p-1.pxproj HTTP/1.1"));
+            assert!(text.to_ascii_lowercase().contains("if-none-match: *"));
+            let response = "HTTP/1.1 201 Created\r\nETag: \"dav-1\"\r\nContent-Length: 7\r\nConnection: close\r\n\r\ncreated";
+            stream.write_all(response.as_bytes()).unwrap();
+        });
+        let encoded = base64::engine::general_purpose::STANDARD.encode(b"hello");
+        let mut headers = std::collections::BTreeMap::new();
+        headers.insert("If-None-Match".to_string(), "*".to_string());
+        headers.insert(
+            "Content-Type".to_string(),
+            "application/octet-stream".to_string(),
+        );
+        let response = tauri::async_runtime::block_on(sync_http_request(SyncHttpRequest {
+            method: "PUT".to_string(),
+            url: format!("http://{addr}/dav/projects/p-1.pxproj"),
+            headers,
+            body_base64: encoded,
+            timeout_ms: Some(5_000),
+        }))
+        .unwrap();
+        server.join().unwrap();
+        assert_eq!(response.status, 201);
+        assert_eq!(
+            response.headers.get("etag").map(String::as_str),
+            Some("\"dav-1\"")
+        );
+        assert_eq!(
+            base64::engine::general_purpose::STANDARD
+                .decode(&response.body_base64)
+                .unwrap(),
+            b"created"
+        );
+    }
+
+    #[test]
     fn missing_extension_gets_the_suggested_one_without_silent_overwrite() {
         let dir = std::env::temp_dir();
         let unique = format!("pixel-desktop-test-{}", std::process::id());
