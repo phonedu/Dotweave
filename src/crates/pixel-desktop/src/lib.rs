@@ -589,6 +589,31 @@ fn decode_sync_body(body_base64: &str) -> Result<Vec<u8>, String> {
     Ok(bytes)
 }
 
+#[cfg(target_os = "android")]
+fn sync_http_client() -> Result<reqwest::Client, String> {
+    let provider = std::sync::Arc::new(rustls::crypto::aws_lc_rs::default_provider());
+    let mut roots = rustls::RootCertStore::empty();
+    roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
+    let tls = rustls::ClientConfig::builder_with_provider(provider)
+        .with_safe_default_protocol_versions()
+        .map_err(|_| "无法初始化同步网络客户端".to_string())?
+        .with_root_certificates(roots)
+        .with_no_client_auth();
+    reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .use_preconfigured_tls(tls)
+        .build()
+        .map_err(|_| "无法初始化同步网络客户端".to_string())
+}
+
+#[cfg(not(target_os = "android"))]
+fn sync_http_client() -> Result<reqwest::Client, String> {
+    reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .build()
+        .map_err(|_| "无法初始化同步网络客户端".to_string())
+}
+
 /// Run one WebDAV request from the Rust side so desktop/Android shells are not
 /// subject to WebView CORS. TLS verification stays on and redirects are not
 /// followed automatically (so credentials never travel to another origin).
@@ -606,10 +631,7 @@ async fn sync_http_request(request: SyncHttpRequest) -> Result<SyncHttpResponse,
         .timeout_ms
         .unwrap_or(DEFAULT_SYNC_TIMEOUT_MS)
         .clamp(1_000, MAX_SYNC_TIMEOUT_MS);
-    let client = reqwest::Client::builder()
-        .redirect(reqwest::redirect::Policy::none())
-        .build()
-        .map_err(|_| "无法初始化同步网络客户端".to_string())?;
+    let client = sync_http_client()?;
     let mut builder = client
         .request(method.clone(), url)
         .timeout(std::time::Duration::from_millis(timeout_ms));

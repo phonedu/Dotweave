@@ -4,7 +4,7 @@
 
 ## 当前范围
 
-- 同步功能面向桌面/Android 壳；同步后端按运行环境提供：桌面/Android 壳提供 **Gitee Contents API**、**GitHub Contents API** 与 **WebDAV**（设置页选项；WebDAV 请求走壳层 Rust 原生命令 `sync_http_request`，绕过 WebView CORS，保持 TLS 校验、不跟随重定向；真实坚果云端到端待壳内/真机验收）；官网 `/app/` 测试入口不作为同步服务承诺（现有浏览器代码仍保留 Gitee/GitHub 测试入口，不新增功能、不提供 WebDAV）。不可用的后端由 `backends.js` 的 `availableProviders(isShell)` / `isProviderAvailable(provider, isShell)` 判定。一次同步可以覆盖**整个本机工程库**（`projects/<projectId>.pxproj`，单文件上限 2 MiB）。
+- 同步功能面向桌面/Android 壳；同步后端按运行环境提供：桌面/Android 壳提供 **Gitee Contents API**、**GitHub Contents API** 与 **WebDAV**（设置页选项；WebDAV 请求走壳层 Rust 原生命令 `sync_http_request`，绕过 WebView CORS，保持 TLS 校验、不跟随重定向；真实坚果云已在桌面壳与 Android 真机壳内完成端到端验证）；官网 `/app/` 测试入口不作为同步服务承诺（现有浏览器代码仍保留 Gitee/GitHub 测试入口，不新增功能、不提供 WebDAV）。不可用的后端由 `backends.js` 的 `availableProviders(isShell)` / `isProviderAvailable(provider, isShell)` 判定。一次同步可以覆盖**整个本机工程库**（`projects/<projectId>.pxproj`，单文件上限 2 MiB）。
 - 「同步全部工程」处理工程库里全部记录；「立即同步当前工程」只处理当前标签，用于刚改完就想对齐的场景。
 - 同步核心已按 v2 多后端状态设计：每个后端独立保存基线和上次结果，切换后端不丢旧基线；新增后端（如 S3）复用同一核心与 provider 契约。
 - 同步是**整文件、非实时、不自动合并**：冲突保留副本；删除不自动传播；首同步不静默覆盖；只在应用打开时运行。
@@ -54,7 +54,7 @@
 - **列目录/读取**：`PROPFIND Depth: 1` 只接受 `.pxproj` 且返回有效 ETag 的普通文件；读取先 `HEAD` 检查存在与大小上限，再 `GET` 读取字节并取 ETag；401/403 映射为认证失败，404 映射为不存在，超 2 MiB 在请求前/响应后失败关闭，非法 key 拒绝。
 - **鉴权**：HTTP Basic（用户名 + 密码/应用密码）；`Authorization` 只放请求头，不写入 URL、状态、错误文本或日志；设置页不回显已存用户名/密码。
 - **浏览器/PWA 边界**：网页/PWA 设置页不提供 WebDAV 选项（选项禁用并隐藏，保存入口也会拒绝），改用 Gitee/GitHub 等支持浏览器跨域的后端；`isProviderAvailable('webdav', false)` 为假。跨源 WebDAV 本身必须由服务端响应 CORS 预检，并允许 `PROPFIND`、`MKCOL`、`PUT`、`DELETE`、`GET`、`HEAD` 方法与 `Authorization`/`Depth`/`If-Match`/`If-None-Match` 请求头；服务端不允许 CORS 时浏览器会直接拦截，本模块不绕过。坚果云实测未返回任何 CORS 响应头，因此网页端/PWA 当前不能直连坚果云，应改用 GitHub/Gitee 等支持跨域的后端；桌面/Android 壳保留 WebDAV 设置选项，并在壳层改用 Rust 原生命令发送请求（`src/web/sync/transport.js` → `sync_http_request`），不再受浏览器 CORS 限制。
-- **自签 TLS 边界**：浏览器/WebView 会拒绝不受信任或自签的 HTTPS 证书，本模块不关闭 TLS 校验；桌面/Android 壳的原生传输同样保持 rustls 证书校验、不跟随重定向，需使用受系统信任的证书或可信反向代理。桌面/Android 壳 CSP 为 WebDAV 允许 `http:`/`https:` 连接源。
+- **自签 TLS 边界**：浏览器/WebView 会拒绝不受信任或自签的 HTTPS 证书，本模块不关闭 TLS 校验；桌面/Android 壳的原生传输同样保持 rustls 证书与主机名校验、不跟随重定向。桌面壳沿用系统信任库，需使用受系统信任的证书或可信反向代理；Android 壳的原生传输使用内置 Mozilla webpki 根证书（`webpki-roots`）校验，不读取系统额外安装的 CA，自签证书同样不会被绕过。桌面/Android 壳 CSP 为 WebDAV 允许 `http:`/`https:` 连接源。
 
 ## 工程库同步（全部本地工程）
 
@@ -73,10 +73,10 @@
 - 同一工程连续保存只推最新字节；推送按顺序执行（一次一个），避免并发写基线，因此单个慢速推送（有请求超时上限）会推迟排在它后面的工程。
 - 队列只在本机应用打开时有效；壳层不做后台自动保存，后台标签的改动在**切换离开**该标签并保存成功之后才入队上传。关闭有未保存改动的后台标签前先保存该标签：走同一保存队列、同一冲突检测，用该标签自己的会话生成字节与缩略图，保存失败则取消关闭并提示；后台保存不会清掉活动文档的退出草稿、不会把「上次打开」指向后台工程，也不改变活动文档的未保存状态；保存成功后同样按工程排队推送。
 
-## 真实仓库与真机验收（2026-12-25）
+## 真实仓库与真机验收
 
 - **环境**：PC 端用同一份 Web 壳当设备 A，设备 B 是 Android arm64 真机；远端是真实 GitHub 私有仓库（Contents API）。验收覆盖：首同步只出预览、确认后才写远端；`.keep` 占位先建 `projects/` 目录；云端独有工程只新建本机记录；两端同改同一工程时检出条件写冲突并生成确定命名的冲突副本，随后收敛到同一远端修订；本机删除不传播；1.6 MB 工程经 `git/blobs` 回读且 SHA-256 一致；陈旧 sha 条件写报冲突、正确 sha 写入成功；超过 2 MiB 本地失败关闭。
-- **Gitee**仍只有 fake server 模拟测试；**WebDAV** 已用真实坚果云（`https://dav.jianguoyun.com/dav/`）通过原生 Node `fetch` 完成协议层探测：逐级 MKCOL、`PROPFIND` 列目录、`PUT If-None-Match: *` 新建、`PUT If-Match` 条件更新、过期 ETag 返回 412、`DELETE If-Match` 清理均通过；该服务端不返回 CORS 头且 ETag 为无引号 token，网页/PWA 已不提供 WebDAV 设置项；桌面/Android 壳已接原生传输命令并有 adapter/fake WebDAV 契约测试（`sync-webdav.test.mjs`），浏览器/PWA 端到端与真实坚果云桌面/Android 壳内端到端仍未验收（见 [LIMITS.md](LIMITS.md)）。
+- **Gitee**仍只有 fake server 模拟测试；**WebDAV** 已用真实坚果云（`https://dav.jianguoyun.com/dav/`）通过原生 Node `fetch` 完成协议层探测：逐级 MKCOL、`PROPFIND` 列目录、`PUT If-None-Match: *` 新建、`PUT If-Match` 条件更新、过期 ETag 返回 412、`DELETE If-Match` 清理均通过；该服务端不返回 CORS 头且 ETag 为无引号 token，网页/PWA 已不提供 WebDAV 设置项；桌面壳与 Android 真机壳内均已完成真实坚果云端到端验证（首同步预览确认后上传并导入云端独有工程、编辑后自动推送、刷新云端列表、退出重开凭据保留、再次同步不重复上传且状态收敛）；Android 原生传输使用内置 Mozilla webpki 根证书校验（修复未初始化平台 verifier 导致请求不返回的问题）。浏览器/PWA 端到端仍未验收（见 [LIMITS.md](LIMITS.md)）。
 - 验收暴露并已修复两处：同步落库后首页工程列表不刷新；单工程自动推送丢掉条件写时界面无提示。
 
 ## 决策与守卫
@@ -101,7 +101,7 @@
 
 ## 测试
 
-- `npm run test:sync`（当前 98 项）运行 `scripts/sync-provider.test.mjs`、`scripts/sync-core.test.mjs`、`scripts/sync-matrix.test.mjs`、`scripts/sync-library.test.mjs`、`scripts/sync-github.test.mjs`、`scripts/sync-security.test.mjs` 与 `scripts/sync-webdav.test.mjs`，覆盖：
+- `npm run test:sync`（当前 100 项）运行 `scripts/sync-provider.test.mjs`、`scripts/sync-core.test.mjs`、`scripts/sync-matrix.test.mjs`、`scripts/sync-library.test.mjs`、`scripts/sync-github.test.mjs`、`scripts/sync-security.test.mjs` 与 `scripts/sync-webdav.test.mjs`，覆盖：
   - Gitee provider 请求/条件写/错误映射/大小上限/路径安全；自动推送按工程排队（先后保存的两个工程都被推送，不互相顶掉）；
   - `core.js` 三态决策表、首次接触、冲突 hash key、冲突副本不认领、远端缺失/本地删除/脏文档守卫、后端规划；
   - `scripts/sync-library.test.mjs`：全库首同步只给预览不写远端、确认后上传全部本机工程、云端独有工程走导入不改本机、远端改动拉回、双方都改生成冲突副本且本机不被覆盖、本机删除不删远端、远端缺失不自动重建、脏工程跳过（含后台标签有未保存改动的工程）、按工程标脏、后台标签打开的工程不拉取覆盖且基线不变、关闭后再同步可拉回、干净的后台工程仍可上传、`markOpenProjects`、工程库状态计数；
