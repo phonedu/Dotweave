@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { createWebDavProvider } from '../src/web/sync/webdav.js';
-import { backendIdFor, normalizeBackendConfig } from '../src/web/sync/backends.js';
+import { availableProviders, backendIdFor, isProviderAvailable, normalizeBackendConfig } from '../src/web/sync/backends.js';
 import { SYNC_ERROR, isSyncError } from '../src/web/sync/provider.js';
 import {
   SYNC_V2_STATE_KEY,
@@ -50,6 +50,15 @@ function webdavDevice() {
   }, storage);
   return storage;
 }
+
+test('WebDAV is offered only in the desktop/Android shell, not Web/PWA', () => {
+  assert.deepEqual(availableProviders(false), ['gitee', 'github']);
+  assert.deepEqual(availableProviders(true), ['gitee', 'github', 'webdav']);
+  assert.equal(isProviderAvailable('webdav', false), false);
+  assert.equal(isProviderAvailable('webdav', true), true);
+  assert.equal(isProviderAvailable('github', false), true);
+  assert.equal(isProviderAvailable('gitee', false), true);
+});
 
 test('the backend id and config normalize WebDAV URLs and reject unsafe ones', () => {
   const config = normalizeBackendConfig('webdav', { repo: 'https://dav.example.com/files/alice/' });

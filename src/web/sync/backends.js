@@ -16,6 +16,18 @@ import { normalizeWebDavUrl } from './webdav.js';
 
 const REPO_RE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 
+export const SYNC_PROVIDERS = Object.freeze(['gitee', 'github', 'webdav']);
+
+// Web/PWA cannot use WebDAV servers that omit CORS headers (such as Nutstore);
+// keep WebDAV as a desktop/Android shell option and steer browsers to Git hosts.
+export function availableProviders(isShell = false) {
+  return isShell ? [...SYNC_PROVIDERS] : SYNC_PROVIDERS.filter((provider) => provider !== 'webdav');
+}
+
+export function isProviderAvailable(provider, isShell = false) {
+  return availableProviders(isShell).includes(provider);
+}
+
 function normalizeRemoteDir(value, fallback = SYNC_REMOTE_DIR) {
   const dir = String(value ?? fallback).trim().replace(/^\/+|\/+$/g, '');
   if (!dir) return fallback;

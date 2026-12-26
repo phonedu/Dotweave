@@ -6,7 +6,7 @@
 
 ### 新增
 
-- 新增 WebDAV 同步后端：设置里选择 WebDAV 并填写服务器地址、用户名与密码/应用密码；使用 `PROPFIND` 列目录、逐级 `MKCOL` 建目录、`HEAD`/`GET` 读取、`PUT` 基于 ETag 的 `If-None-Match: *`/`If-Match` 条件写与 `DELETE` 条件删除，目录、同步核心与远端布局沿用 `projects/<projectId>.pxproj`；凭据只放 HTTP Basic 请求头且设置页不回显。兼容不返回 ETag 的 `PUT`/`HEAD`（回退 `PROPFIND` 列表）与不带引号的 ETag token。浏览器/PWA 需要服务端允许 CORS，且不会绕过自签 TLS 证书。
+- 新增 WebDAV 同步后端（仅桌面/Android 壳设置项；网页/PWA 只提供 Gitee/GitHub）：填写服务器地址、用户名与密码/应用密码；使用 `PROPFIND` 列目录、逐级 `MKCOL` 建目录、`HEAD`/`GET` 读取、`PUT` 基于 ETag 的 `If-None-Match: *`/`If-Match` 条件写与 `DELETE` 条件删除，目录、同步核心与远端布局沿用 `projects/<projectId>.pxproj`；凭据只放 HTTP Basic 请求头且设置页不回显。兼容不返回 ETag 的 `PUT`/`HEAD`（回退 `PROPFIND` 列表）与不带引号的 ETag token。需要服务端允许 CORS 并信任其 HTTPS 证书（自签证书不会被绕过）；不返回 CORS 头的服务端（如坚果云）需等待原生传输代理。
 
 ### 修复
 
@@ -19,7 +19,7 @@
 
 ### 变更
 
-- 当前开发版 BUILD `20261226.04`，Service Worker 缓存版本 `pixweft-v130`。
+- 当前开发版 BUILD `20261226.05`，Service Worker 缓存版本 `pixweft-v131`。
 
 ## 0.1.12 — 2026-12-24
 

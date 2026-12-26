@@ -1152,7 +1152,7 @@
             <p class="settings-section">同步 · 私有仓库</p>
             <button class="settings-help-btn" type="button" aria-expanded="false" aria-controls="settings-help-popover" data-help-source="settings-help-text-6" aria-label="同步 · 私有仓库 说明"><span class="settings-help-mark" aria-hidden="true">?</span>说明</button>
           </div>
-          <div class="settings-help-source" id="settings-help-text-6" hidden>凭据只保存在本机；同步只读写远端目录的 projects/ 子目录。可选 Gitee/GitHub 私有仓库（GitHub 需要带 repo 权限的访问令牌）或 WebDAV（地址 + 用户名 + 密码/应用密码）。WebDAV 在浏览器/PWA 中需要服务端允许跨域（CORS）并信任其 HTTPS 证书，自签证书不会被绕过。「同步全部工程」覆盖整个本机工程库；首次同步先给预览，删除不会传播到云端。</div>
+          <div class="settings-help-source" id="settings-help-text-6" hidden>凭据只保存在本机；同步只读写远端目录的 projects/ 子目录。网页/PWA 可选 Gitee/GitHub 私有仓库（GitHub 需要带 repo 权限的访问令牌）；WebDAV 仅在桌面/Android 壳可选（地址 + 用户名 + 密码/应用密码），且需要服务端允许跨域（CORS）并信任其 HTTPS 证书，自签证书不会被绕过；不返回 CORS 头的服务端（如坚果云）需等待原生传输代理。「同步全部工程」覆盖整个本机工程库；首次同步先给预览，删除不会传播到云端。</div>
           <div class="settings-group">
             <label class="settings-row field"><span>同步后端</span>
               <select id="sync-provider">

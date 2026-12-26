@@ -205,6 +205,7 @@ import {
   clearCredentials,
 } from './sync/index.js';
 import { markDirtyProjects, markOpenProjects } from './sync/library.js';
+import { isProviderAvailable } from './sync/backends.js';
 import {
   wireInput, copySelection, cutSelection, pasteClipboard, deleteSelection, zoomIn, zoomOut,
   resetPointerState,
@@ -229,6 +230,23 @@ import {
   conflictsList,
   labelForKeys,
 } from './commands.js';
+
+function syncProviderSupported(provider) {
+  return isProviderAvailable(provider, isDesktop());
+}
+
+function configureSyncProviderOptions() {
+  const select = $('#sync-provider');
+  if (!select) return;
+  const desktop = isDesktop();
+  for (const option of select.options) {
+    if (option.value === 'webdav') {
+      option.disabled = !desktop;
+      option.hidden = !desktop;
+    }
+  }
+  if (!desktop && select.value === 'webdav') select.value = 'gitee';
+}
 
 function syncFormProviderUi(provider, info = null) {
   const kind = provider || 'gitee';
@@ -264,6 +282,10 @@ function syncFormProviderUi(provider, info = null) {
 
 function syncStatusText(status = getStatus()) {
   const conf = configStatus();
+  const cred = credentialInfo();
+  if (cred && !syncProviderSupported(cred.provider)) {
+    return '当前网页/PWA 不支持 WebDAV 同步，请在设置中改用 GitHub 或 Gitee';
+  }
   if (!conf.configured) return '未配置：填写同步配置，保存后启用';
   if (status.phase === 'syncing') return status.message || '正在同步…';
   if (status.phase === 'error') return `同步失败：${status.message || '未知错误'}`;
@@ -2548,10 +2570,13 @@ function saveAuthorForm() {
 
 function openSettings(category = 'appearance', options = {}) {
   if (themeDraft) void cancelThemeEditor({ navigate: false, notify: true });
+  configureSyncProviderOptions();
   const cred = credentialInfo();
-  $('#sync-provider').value = cred?.provider || 'gitee';
-  $('#sync-repo').value = cred?.repo || '';
-  syncFormProviderUi(cred?.provider || 'gitee', cred);
+  const provider = cred && syncProviderSupported(cred.provider) ? cred.provider : 'gitee';
+  const info = cred && cred.provider === provider ? cred : null;
+  $('#sync-provider').value = provider;
+  $('#sync-repo').value = info?.repo || '';
+  syncFormProviderUi(provider, info);
   updateSyncSettings();
   updateCloudHint();
   void refreshLibraryStatus();
@@ -4318,6 +4343,9 @@ function wire() {
   $('#sync-save').addEventListener('click', () => {
     try {
       const provider = $('#sync-provider').value;
+      if (!syncProviderSupported(provider)) {
+        throw new Error('当前网页/PWA 不支持 WebDAV，请改用 GitHub 或 Gitee');
+      }
       const webdav = provider === 'webdav';
       saveCredentials({
         provider,

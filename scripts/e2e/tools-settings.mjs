@@ -1766,13 +1766,26 @@ export async function run(ctx) {
         await closeSettings(page);
       }
     });
-    await runStep("the sync settings expose WebDAV fields and never echo saved credentials", async () => {
+    await runStep("the sync settings expose WebDAV fields only in the shell and never echo saved credentials", async () => {
       await page.evaluate(() => {
         localStorage.removeItem("pixeltool:sync:v2:state");
         localStorage.removeItem("pixeltool:sync:v2:secrets");
       });
       try {
         await page.evaluate(() => window.__openSettings("sync"));
+        const browserGate = await page.evaluate(() => {
+          const option = document.querySelector('#sync-provider option[value="webdav"]');
+          return { disabled: Boolean(option?.disabled), hidden: Boolean(option?.hidden) };
+        });
+        assert(browserGate.disabled && browserGate.hidden,
+          "Web/PWA settings still offer the WebDAV provider");
+        await closeSettings(page);
+        // Simulate the Tauri shell capability so the desktop/Android-only
+        // WebDAV path stays covered without changing the browser default.
+        await page.evaluate(() => {
+          window.__TAURI__ = { core: { invoke: async () => ({}) } };
+          window.__openSettings("sync");
+        });
         await page.locator("#sync-provider").selectOption("webdav");
         assert(await page.locator("#sync-username-row").isVisible(), "WebDAV username field is hidden");
         assert(await page.locator("#sync-password-row").isVisible(), "WebDAV password field is hidden");
@@ -1827,6 +1840,7 @@ export async function run(ctx) {
           "saving blank WebDAV fields dropped the stored credentials");
       } finally {
         await page.evaluate(() => {
+          delete window.__TAURI__;
           localStorage.removeItem("pixeltool:sync:v2:state");
           localStorage.removeItem("pixeltool:sync:v2:secrets");
         });

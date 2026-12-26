@@ -8,7 +8,7 @@
 
 ## 威胁模型与边界
 
-Pixweft 是**本地优先**应用：无账号、无后端、无遥测；工程默认只存在当前浏览器或桌面/Android 壳 WebView 的 IndexedDB，三者数据目录互不共享。跨设备/跨壳通过手动导出 `.pxproj` 或用户主动配置自己的私有仓库（Gitee、GitHub 或 WebDAV 目录）完成。
+Pixweft 是**本地优先**应用：无账号、无后端、无遥测；工程默认只存在当前浏览器或桌面/Android 壳 WebView 的 IndexedDB，三者数据目录互不共享。跨设备/跨壳通过手动导出 `.pxproj` 或用户主动配置自己的私有仓库（网页/PWA 与桌面/Android 壳的 Gitee/GitHub，桌面/Android 壳另可选 WebDAV 目录）完成。
 
 ### 数据在哪里
 
@@ -21,7 +21,7 @@ Pixweft 是**本地优先**应用：无账号、无后端、无遥测；工程�
 | 偏好/作者档案/追踪台账 | localStorage | 只存本机；作者签名图只用于导出 |
 | 同步凭据 | localStorage `pixeltool:sync:v2:secrets`（每后端一项，只允许 `token`/`username`/`password`/`accessKey`/`secretKey`/`passphrase` 等扁平字符串字段） | 只存当前壳/浏览器，**无加密**；与状态/基线分开存放，只对目标仓库/WebDAV 服务器授权，可随时撤销或按后端清除；设置页不回显已存 token 或 WebDAV 用户名/密码（留空保存沿用已存值），凭证只放请求鉴权头、不写入 URL/日志/错误/状态/基线 |
 | 同步状态/基线 | localStorage `pixeltool:sync:v2:state` | 每后端的仓库配置、基线与上次结果；不含任何秘密 |
-| 同步远端 | 用户的私有仓库（Gitee/GitHub）或 WebDAV 目录 `projects/<projectId>.pxproj` | 默认关闭；单工程 ≤2 MiB；WebDAV 受 CORS 与 TLS 证书校验边界约束 |
+| 同步远端 | 用户的私有仓库（Gitee/GitHub）或桌面/Android 壳配置的 WebDAV 目录 `projects/<projectId>.pxproj` | 默认关闭；单工程 ≤2 MiB；WebDAV 受 CORS 与 TLS 证书校验边界约束 |
 | 导出文件 | 浏览器下载目录；桌面为用户在原生保存对话框选定的路径；Android 为用户在系统文件选择器选定的文档 | 桌面经 `desktop_save_file` + 原子写盘；打开仅经原生对话框读普通文件（≤288 MiB）；Android 通过 content URI 读写用户选定文档 |
 | Android 签名密钥 | 维护者仓库外离线 keystore + CI secrets | keystore 与口令不入库；APK 自签 v2 签名，仅 arm64 侧载 |
 | 离线壳/桌面 IPC | 浏览器 Cache Storage；桌面/Android 内嵌资源 | 桌面/Android 不注册 Service Worker；只暴露 `desktop_open_file` / `desktop_open_folder` / `desktop_save_file` 三个命令，无 `fs` 插件/任意路径能力，目录只来自原生目录选择器/SAF 目录树（递归 `.pxproj` 上限 512 个/单 288 MiB/总 512 MiB，不跟随符号链接），Rust 侧清洗文件名并拒绝静默覆盖候选；Android content URI 只来自系统选择器 |

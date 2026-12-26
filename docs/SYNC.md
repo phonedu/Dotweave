@@ -4,7 +4,7 @@
 
 ## 当前范围
 
-- 当前界面暴露 **Gitee Contents API**、**GitHub Contents API** 与 **WebDAV** 三个后端（设置页选择）；一次同步可以覆盖**整个本机工程库**（`projects/<projectId>.pxproj`，单文件上限 2 MiB）。
+- 同步后端按运行环境提供：网页/PWA 只提供 **Gitee Contents API** 与 **GitHub Contents API**；桌面/Android 壳额外提供 **WebDAV**（设置页选项；无 CORS 的服务端仍需等原生传输代理），不可用的后端由 `backends.js` 的 `availableProviders(isShell)` / `isProviderAvailable(provider, isShell)` 判定。一次同步可以覆盖**整个本机工程库**（`projects/<projectId>.pxproj`，单文件上限 2 MiB）。
 - 「同步全部工程」处理工程库里全部记录；「立即同步当前工程」只处理当前标签，用于刚改完就想对齐的场景。
 - 同步核心已按 v2 多后端状态设计：每个后端独立保存基线和上次结果，切换后端不丢旧基线；新增后端（如 S3）复用同一核心与 provider 契约。
 - 同步是**整文件、非实时、不自动合并**：冲突保留副本；删除不自动传播；首同步不静默覆盖；只在应用打开时运行。
@@ -53,7 +53,7 @@
 - **协议**：地址必须是 `http(s)://` 且不含账号密码、查询参数或锚点（账号密码放独立凭据栏）。远端目录默认 `projects`，首次写入按层级 `MKCOL` 创建；创建用 `If-None-Match: *`，更新/删除用 `If-Match: <ETag>`，服务端返回 412 时映射为条件写冲突由同步核心按既有冲突流程处理；ETag 原样保留（标准带引号或部分服务端的裸 token 均可，不擅自改写），`PUT`/`HEAD` 未返回 ETag 时回退 `PROPFIND` 列表取最新 ETag，仍取不到时失败关闭，避免无保护覆盖。
 - **列目录/读取**：`PROPFIND Depth: 1` 只接受 `.pxproj` 且返回有效 ETag 的普通文件；读取先 `HEAD` 检查存在与大小上限，再 `GET` 读取字节并取 ETag；401/403 映射为认证失败，404 映射为不存在，超 2 MiB 在请求前/响应后失败关闭，非法 key 拒绝。
 - **鉴权**：HTTP Basic（用户名 + 密码/应用密码）；`Authorization` 只放请求头，不写入 URL、状态、错误文本或日志；设置页不回显已存用户名/密码。
-- **浏览器/PWA 边界**：跨源 WebDAV 必须由服务端响应 CORS 预检，并允许 `PROPFIND`、`MKCOL`、`PUT`、`DELETE`、`GET`、`HEAD` 方法与 `Authorization`/`Depth`/`If-Match`/`If-None-Match` 请求头；服务端不允许 CORS 时浏览器会直接拦截，本模块不绕过。坚果云实测未返回任何 CORS 响应头，因此网页端/PWA 当前不能直连坚果云，应改用 GitHub/Gitee 等支持跨域的后端；桌面/Android 也需等待原生传输代理接入后才能访问这类无 CORS 的 WebDAV 服务。
+- **浏览器/PWA 边界**：网页/PWA 设置页不提供 WebDAV 选项（选项禁用并隐藏，保存入口也会拒绝），改用 Gitee/GitHub 等支持浏览器跨域的后端；`isProviderAvailable('webdav', false)` 为假。跨源 WebDAV 本身必须由服务端响应 CORS 预检，并允许 `PROPFIND`、`MKCOL`、`PUT`、`DELETE`、`GET`、`HEAD` 方法与 `Authorization`/`Depth`/`If-Match`/`If-None-Match` 请求头；服务端不允许 CORS 时浏览器会直接拦截，本模块不绕过。坚果云实测未返回任何 CORS 响应头，因此网页端/PWA 当前不能直连坚果云，应改用 GitHub/Gitee 等支持跨域的后端；桌面/Android 壳保留 WebDAV 设置选项，但也需等待原生传输代理接入后才能访问这类无 CORS 的 WebDAV 服务。
 - **自签 TLS 边界**：浏览器/WebView 会拒绝不受信任或自签的 HTTPS 证书，本模块不关闭 TLS 校验；需使用受系统/浏览器信任的证书或可信反向代理。桌面/Android 壳 CSP 为 WebDAV 允许 `http:`/`https:` 连接源，原生 Rust 传输代理尚未接入（留待 S3/原生传输评估）。
 
 ## 工程库同步（全部本地工程）
@@ -76,7 +76,7 @@
 ## 真实仓库与真机验收（2026-12-25）
 
 - **环境**：PC 端用同一份 Web 壳当设备 A，设备 B 是 Android arm64 真机；远端是真实 GitHub 私有仓库（Contents API）。验收覆盖：首同步只出预览、确认后才写远端；`.keep` 占位先建 `projects/` 目录；云端独有工程只新建本机记录；两端同改同一工程时检出条件写冲突并生成确定命名的冲突副本，随后收敛到同一远端修订；本机删除不传播；1.6 MB 工程经 `git/blobs` 回读且 SHA-256 一致；陈旧 sha 条件写报冲突、正确 sha 写入成功；超过 2 MiB 本地失败关闭。
-- **Gitee**仍只有 fake server 模拟测试；**WebDAV** 已用真实坚果云（`https://dav.jianguoyun.com/dav/`）通过原生 Node `fetch` 完成协议层探测：逐级 MKCOL、`PROPFIND` 列目录、`PUT If-None-Match: *` 新建、`PUT If-Match` 条件更新、过期 ETag 返回 412、`DELETE If-Match` 清理均通过；该服务端不返回 CORS 头且 ETag 为无引号 token，浏览器/PWA 端到端与桌面/Android 原生代理端到端仍未验收（见 [LIMITS.md](LIMITS.md)）。
+- **Gitee**仍只有 fake server 模拟测试；**WebDAV** 已用真实坚果云（`https://dav.jianguoyun.com/dav/`）通过原生 Node `fetch` 完成协议层探测：逐级 MKCOL、`PROPFIND` 列目录、`PUT If-None-Match: *` 新建、`PUT If-Match` 条件更新、过期 ETag 返回 412、`DELETE If-Match` 清理均通过；该服务端不返回 CORS 头且 ETag 为无引号 token，网页/PWA 已不提供 WebDAV 设置项，浏览器/PWA 端到端与桌面/Android 原生代理端到端仍未验收（见 [LIMITS.md](LIMITS.md)）。
 - 验收暴露并已修复两处：同步落库后首页工程列表不刷新；单工程自动推送丢掉条件写时界面无提示。
 
 ## 决策与守卫
@@ -101,7 +101,7 @@
 
 ## 测试
 
-- `npm run test:sync`（当前 95 项）运行 `scripts/sync-provider.test.mjs`、`scripts/sync-core.test.mjs`、`scripts/sync-matrix.test.mjs`、`scripts/sync-library.test.mjs`、`scripts/sync-github.test.mjs`、`scripts/sync-security.test.mjs` 与 `scripts/sync-webdav.test.mjs`，覆盖：
+- `npm run test:sync`（当前 98 项）运行 `scripts/sync-provider.test.mjs`、`scripts/sync-core.test.mjs`、`scripts/sync-matrix.test.mjs`、`scripts/sync-library.test.mjs`、`scripts/sync-github.test.mjs`、`scripts/sync-security.test.mjs` 与 `scripts/sync-webdav.test.mjs`，覆盖：
   - Gitee provider 请求/条件写/错误映射/大小上限/路径安全；自动推送按工程排队（先后保存的两个工程都被推送，不互相顶掉）；
   - `core.js` 三态决策表、首次接触、冲突 hash key、冲突副本不认领、远端缺失/本地删除/脏文档守卫、后端规划；
   - `scripts/sync-library.test.mjs`：全库首同步只给预览不写远端、确认后上传全部本机工程、云端独有工程走导入不改本机、远端改动拉回、双方都改生成冲突副本且本机不被覆盖、本机删除不删远端、远端缺失不自动重建、脏工程跳过（含后台标签有未保存改动的工程）、按工程标脏、后台标签打开的工程不拉取覆盖且基线不变、关闭后再同步可拉回、干净的后台工程仍可上传、`markOpenProjects`、工程库状态计数；
@@ -110,9 +110,9 @@
   - `scripts/sync-github.test.mjs`：GitHub provider 契约、首写建目录、blob sha 条件写与陈旧 sha 冲突、目录列举与 base64 解码、>1 MiB 走 blob API、超限与 401 映射、非法 key 拒绝、令牌只出现在鉴权头、Gitee/GitHub 切换后各自基线独立、GitHub 全库上传；
   - v2 状态读写、旧单后端迁移（含畸形旧凭据与写入失败保留旧键）、后端切换保留基线、换 token 保留后端、移除后端回退；
   - 切换后端同内容认领不重复上传、条件写冲突后的重读/基线推进、并发切换后端时基线写回原后端、`deferred`、云导入/拉取的 `backendId` 透传；
-  - `scripts/sync-webdav.test.mjs`：WebDAV 地址/后端 ID 规范化与非法地址拒绝；fake WebDAV 上 MKCOL 逐级建目录、`If-None-Match: *` 新建与重复创建冲突、`If-Match` 更新/陈旧 ETag 412、HEAD+GET 读取与 ETag、PROPFIND 只列 `.pxproj`、DELETE 条件删除、401/403 认证映射、超限与非法 key、Basic 凭据只放请求头、WebDAV 凭据按后端隔离/不回显/留空沿用、库同步上传与无变化跳过；
+  - `scripts/sync-webdav.test.mjs`：WebDAV 仅在桌面/Android 壳可用而网页/PWA 不可用；WebDAV 地址/后端 ID 规范化与非法地址拒绝；fake WebDAV 上 MKCOL 逐级建目录、`If-None-Match: *` 新建与重复创建冲突、`If-Match` 更新/陈旧 ETag 412、HEAD+GET 读取与 ETag、PROPFIND 只列 `.pxproj`、DELETE 条件删除、401/403 认证映射、超限与非法 key、Basic 凭据只放请求头、WebDAV 凭据按后端隔离/不回显/留空沿用、库同步上传与无变化跳过；
   - 测试矩阵（`scripts/sync-test-support.mjs` 提供内存 storage/provider、fake Gitee HTTP 与 fake WebDAV 条件服务器）：provider 能力契约（条件写/缺失/超限/断网/返回副本）、WebDAV `MKCOL`/`PUT`/`If-Match`/`If-None-Match`/ETag/`PROPFIND`、首同步只创建一次与预览、双设备拉取后编辑收敛、双设备冲突副本确定 key、陈旧 sha 条件写不推进基线、删除守卫不发远端删除、断网失败基线不变可重试、切换后端同内容认领并保留两边基线。
 - `scripts/sync-security.test.mjs`：secrets 按后端隔离且不混入 state、按后端清除只删该后端凭据并保留基线与其它后端、留空 token 仅对同一后端沿用/新仓库留空拒绝、`credentialInfo` 不含 token、畸形 secrets 容错与字段白名单、`redactSecrets`/`redactErrorMessage` 脱敏；
-  - e2e：设置页保存 token 后输入框清空、重开设置不回显已存 token（只显示「已保存」占位），留空保存沿用已存 token，换新仓库留空被拒绝；WebDAV 表单显示用户名/密码栏、保存后不回显、重开设置保留地址且秘密输入框为空；
-  - 测试全部使用内存 storage 与 fake `fetch`/fake provider，不触碰真实工程或真实令牌；`scripts/e2e.mjs` 覆盖 Gitee 设置与云列表导入、GitHub 后端切换、WebDAV 设置表单、全库首同步预览确认、同步后刷新首页工程列表，以及「推送没上云时给出提示」。
+  - e2e：设置页保存 token 后输入框清空、重开设置不回显已存 token（只显示「已保存」占位），留空保存沿用已存 token，换新仓库留空被拒绝；网页/PWA 下 WebDAV 选项被禁用隐藏，模拟桌面壳能力后 WebDAV 表单显示用户名/密码栏、保存后不回显、重开设置保留地址且秘密输入框为空；
+  - 测试全部使用内存 storage 与 fake `fetch`/fake provider，不触碰真实工程或真实令牌；`scripts/e2e.mjs` 覆盖 Gitee 设置与云列表导入、GitHub 后端切换、WebDAV 设置表单（仅模拟桌面壳）、全库首同步预览确认、同步后刷新首页工程列表，以及「推送没上云时给出提示」。
 - 新增 provider 时应先补 provider 契约测试，再复用 `sync-test-support.mjs` 的内存/fake HTTP/WebDAV 基座与矩阵测试；涉及数据安全/协议变更时交付前做只读检查。
