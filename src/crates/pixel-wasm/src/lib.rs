@@ -3233,124 +3233,23 @@ impl Session {
         self.merge_down_impl(index).map_err(err)
     }
 
-    /// Roll back a failed merge, surfacing a rollback failure instead of
-    /// leaving a half-merged document plus an active transaction silently.
-    fn rollback_message(&mut self, cause: String) -> String {
-        match self.editor.transaction_rollback() {
-            Ok(_) => cause,
-            Err(error) => format!("{cause}; rollback failed: {error}"),
-        }
-    }
-
     /// Native-testable body of [`Session::merge_down`] (no `JsError` on the
     /// error path, which would call into wasm-bindgen under `cargo test`).
     fn merge_down_impl(&mut self, index: u32) -> Result<(), String> {
         if index == 0 {
             return Err("the bottom layer has nothing to merge into".to_string());
         }
-        let (lower_id, upper_id, lower_opacity, lower_blend, canvas) = {
-            let doc = self.editor.document();
-            let layers = doc.layers();
-            let upper = layers
-                .get(index as usize)
-                .ok_or_else(|| format!("layer index {index} out of range"))?;
-            let lower = &layers[index as usize - 1];
-            if upper.is_group() || lower.is_group() {
-                return Err("merge down does not accept layer groups".to_string());
-            }
-            if upper.group() != lower.group() {
-                return Err("merge down requires the same parent".to_string());
-            }
-            if !upper.visible() || !lower.visible() {
-                return Err("show both layers before merging".to_string());
-            }
-            if upper.locked() || lower.locked() {
-                return Err("unlock both layers before merging".to_string());
-            }
-            let linked = doc.cels().iter().any(|cel| {
-                (cel.layer() == lower.id() || cel.layer() == upper.id())
-                    && cel.link_group().is_some()
-            });
-            if linked {
-                return Err("unlink the cels of both layers before merging".to_string());
-            }
-            (
-                lower.id().clone(),
-                upper.id().clone(),
-                lower.opacity(),
-                lower.blend(),
-                doc.canvas(),
-            )
-        };
-
-        let rect = pixel_core::IRect::new(0, 0, canvas.width, canvas.height);
-        let frames: Vec<String> = self
+        let id = self
             .editor
             .document()
-            .frames()
-            .iter()
-            .map(|frame| frame.id().clone())
-            .collect();
+            .layers()
+            .get(index as usize)
+            .map(|layer| layer.id().clone())
+            .ok_or_else(|| format!("layer index {index} out of range"))?;
         self.editor
-            .transaction_begin(Some("merge down".to_string()))
-            .map_err(|error| error.to_string())?;
-        // Compose one frame at a time so a multi-frame merge never holds every
-        // composed image in memory at once; a failure rolls the transaction back.
-        for frame in frames {
-            let composed = {
-                let doc = self.editor.document();
-                if doc.cel(&lower_id, &frame).is_none() && doc.cel(&upper_id, &frame).is_none() {
-                    None
-                } else {
-                    Some(
-                        pixel_ops::compose_layers(doc, &frame, rect, &[&lower_id, &upper_id])
-                            .map(|image| image.data().to_vec())
-                            .map_err(|error| error.to_string()),
-                    )
-                }
-            };
-            let pixels = match composed {
-                None => continue,
-                Some(Ok(pixels)) => pixels,
-                Some(Err(message)) => return Err(self.rollback_message(message)),
-            };
-            if let Err(error) = self.editor.dispatch(Edit::CelSetImage {
-                layer: lower_id.clone(),
-                frame,
-                offset: pixel_core::IVec2::ZERO,
-                width: canvas.width,
-                height: canvas.height,
-                pixels,
-            }) {
-                return Err(self.rollback_message(error.to_string()));
-            }
-        }
-        if lower_opacity != 255 {
-            if let Err(error) = self.editor.dispatch(Edit::LayerUpdate {
-                id: lower_id.clone(),
-                name: None,
-                visible: None,
-                locked: None,
-                opacity: Some(255),
-            }) {
-                return Err(self.rollback_message(error.to_string()));
-            }
-        }
-        if lower_blend != pixel_core::BlendMode::Normal {
-            if let Err(error) = self.editor.dispatch(Edit::LayerSetBlend {
-                id: lower_id.clone(),
-                blend: pixel_core::BlendMode::Normal,
-            }) {
-                return Err(self.rollback_message(error.to_string()));
-            }
-        }
-        if let Err(error) = self.editor.dispatch(Edit::LayerRemove { id: upper_id }) {
-            return Err(self.rollback_message(error.to_string()));
-        }
-        self.editor
-            .transaction_commit()
-            .map_err(|error| error.to_string())?;
-        Ok(())
+            .dispatch(Edit::LayerMergeDown { id })
+            .map(|_| ())
+            .map_err(|error| error.to_string())
     }
 
     /// Flatten every visible layer (groups included, via the group-buffer
@@ -3361,107 +3260,10 @@ impl Session {
     }
 
     fn flatten_impl(&mut self) -> Result<(), String> {
-        let source = self.editor.document().clone();
-        if source.layers().len() < 2 {
-            return Err("flatten needs at least two layers".to_string());
-        }
-        if !source.layers().iter().any(|layer| {
-            source
-                .layer_effective(layer.id())
-                .is_some_and(|(visible, _)| visible)
-        }) {
-            return Err("show at least one layer before flattening".to_string());
-        }
-        let canvas = source.canvas();
-        let rect = pixel_core::IRect::new(0, 0, canvas.width, canvas.height);
-        // Adding a layer at the cap would be rejected; free one slot by
-        // removing a childless layer (a leaf or an empty group) from the live
-        // document, never a populated group subtree.
-        let pre_remove = if source.layers().len() >= pixel_core::MAX_LAYERS {
-            let leaf = source.layers().iter().find(|layer| {
-                !source
-                    .layers()
-                    .iter()
-                    .any(|child| child.group() == Some(layer.id()))
-            });
-            Some(
-                leaf.map(|layer| layer.id().clone())
-                    .ok_or_else(|| "could not free a layer slot for flatten".to_string())?,
-            )
-        } else {
-            None
-        };
-        let frames: Vec<String> = source
-            .frames()
-            .iter()
-            .map(|frame| frame.id().clone())
-            .collect();
-
         self.editor
-            .transaction_begin(Some("flatten".to_string()))
-            .map_err(|error| error.to_string())?;
-        if let Some(id) = pre_remove {
-            if let Err(error) = self.editor.dispatch(Edit::LayerRemove { id }) {
-                return Err(self.rollback_message(error.to_string()));
-            }
-        }
-        let new_id = match self.editor.dispatch(Edit::LayerAdd {
-            id: None,
-            name: Some("拼合图层".to_string()),
-            index: Some(0),
-        }) {
-            Ok(effect) => match effect.layer_ids.first() {
-                Some(id) => id.clone(),
-                None => {
-                    return Err(
-                        self.rollback_message("flatten layer add returned no id".to_string())
-                    )
-                }
-            },
-            Err(error) => return Err(self.rollback_message(error.to_string())),
-        };
-        for frame in frames {
-            let image = match pixel_ops::compose_frame(&source, &frame, rect, false) {
-                Ok(image) => image,
-                Err(error) => return Err(self.rollback_message(error.to_string())),
-            };
-            if image
-                .data()
-                .as_chunks::<4>()
-                .0
-                .iter()
-                .all(|pixel| pixel[3] == 0)
-            {
-                continue;
-            }
-            if let Err(error) = self.editor.dispatch(Edit::CelSetImage {
-                layer: new_id.clone(),
-                frame,
-                offset: pixel_core::IVec2::ZERO,
-                width: canvas.width,
-                height: canvas.height,
-                pixels: image.data().to_vec(),
-            }) {
-                return Err(self.rollback_message(error.to_string()));
-            }
-        }
-        let roots: Vec<String> = self
-            .editor
-            .document()
-            .layers()
-            .iter()
-            .filter(|layer| layer.group().is_none() && layer.id() != &new_id)
-            .map(|layer| layer.id().clone())
-            .collect();
-        for id in roots {
-            if let Err(error) = self.editor.dispatch(Edit::LayerRemove { id }) {
-                return Err(self.rollback_message(error.to_string()));
-            }
-        }
-        self.editor
-            .transaction_commit()
-            .map_err(|error| error.to_string())?;
-        Ok(())
+            .dispatch(Edit::LayerFlatten {})
+            .map(|_| ())
+            .map_err(|error| error.to_string())
     }
 
     /// Move the layer at `from` to position `to` (same semantics as

@@ -108,6 +108,8 @@ fn command_ids_are_stable() {
         "layer.reorder_after",
         "layer.set_group",
         "layer.ungroup",
+        "layer.merge_down",
+        "layer.flatten",
         "frame.add",
         "frame.remove",
         "frame.reorder",
@@ -218,6 +220,8 @@ fn every_variant_round_trips_and_applies_identically() {
         with_group(doc);
         doc.set_layer_group("L1", Some("G1")).unwrap();
     });
+    check(Edit::LayerMergeDown { id: "L2".into() }, |_| {});
+    check(Edit::LayerFlatten {}, |_| {});
     check(
         Edit::FrameAdd {
             id: None,
@@ -821,6 +825,8 @@ fn command_versions_are_pinned_per_id() {
         ("layer.reorder_after", 1),
         ("layer.set_group", 1),
         ("layer.ungroup", 1),
+        ("layer.merge_down", 1),
+        ("layer.flatten", 1),
         ("frame.add", 2),
         ("frame.remove", 1),
         ("frame.reorder", 1),

@@ -4962,3 +4962,144 @@ fn canvas_undo_does_not_roll_back_the_background() {
     assert_eq!(editor.document().canvas(), Size2::new(4, 4));
     assert_eq!(editor.document().background_color(), red);
 }
+
+// ---- layer.merge_down / layer.flatten (single wire commands) ----------
+
+#[test]
+fn layer_merge_down_dispatch_bakes_pixels_and_undoes_in_one_step() {
+    let mut editor = Editor::new(make_two_layer_doc());
+    let red = Color::rgb(255, 0, 0);
+    let green = Color::rgb(0, 255, 0);
+    editor
+        .dispatch(Edit::CelPaintPixels {
+            layer: "L1".into(),
+            frame: "F0".into(),
+            points: vec![(1, 1)],
+            color: red,
+        })
+        .unwrap();
+    editor
+        .dispatch(Edit::CelPaintPixels {
+            layer: "L2".into(),
+            frame: "F0".into(),
+            points: vec![(2, 2)],
+            color: green,
+        })
+        .unwrap();
+    let before_merge = editor.document().hash();
+
+    editor
+        .dispatch(Edit::LayerMergeDown { id: "L2".into() })
+        .unwrap();
+    assert_eq!(
+        editor.document().layer_order(),
+        vec!["L1".to_string()],
+        "upper layer should be removed"
+    );
+    let image = editor.document().cel_image("L1", "F0").expect("merged cel");
+    assert_eq!(image.get_pixel(1, 1).unwrap(), red);
+    assert_eq!(image.get_pixel(2, 2).unwrap(), green);
+    let merged_hash = editor.document().hash();
+
+    editor.undo().unwrap();
+    assert_eq!(editor.document().hash(), before_merge);
+    assert_eq!(
+        editor.document().layer_order(),
+        vec!["L1".to_string(), "L2".to_string()]
+    );
+
+    editor.redo().unwrap();
+    assert_eq!(editor.document().hash(), merged_hash);
+}
+
+#[test]
+fn layer_merge_down_failure_leaves_document_untouched() {
+    let mut editor = Editor::new(make_two_layer_doc());
+    editor
+        .dispatch(Edit::LayerUpdate {
+            id: "L2".into(),
+            name: None,
+            visible: None,
+            locked: Some(true),
+            opacity: None,
+        })
+        .unwrap();
+    let before_hash = editor.document().hash();
+    let before_revision = editor.document().revision();
+
+    let error = editor
+        .dispatch(Edit::LayerMergeDown { id: "L2".into() })
+        .unwrap_err();
+    assert!(
+        error
+            .to_string()
+            .contains("unlock both layers before merging"),
+        "unexpected error: {error}"
+    );
+    assert_eq!(editor.document().hash(), before_hash);
+    assert_eq!(editor.document().revision(), before_revision);
+    assert_eq!(
+        editor.document().layer_order(),
+        vec!["L1".to_string(), "L2".to_string()]
+    );
+}
+
+#[test]
+fn layer_flatten_dispatch_composes_and_undoes_to_original_hash() {
+    let mut editor = Editor::new(make_two_layer_doc());
+    let red = Color::rgb(255, 0, 0);
+    let green = Color::rgb(0, 255, 0);
+    editor
+        .dispatch(Edit::CelPaintPixels {
+            layer: "L1".into(),
+            frame: "F0".into(),
+            points: vec![(1, 1)],
+            color: red,
+        })
+        .unwrap();
+    editor
+        .dispatch(Edit::CelPaintPixels {
+            layer: "L2".into(),
+            frame: "F0".into(),
+            points: vec![(2, 2)],
+            color: green,
+        })
+        .unwrap();
+    let before_flatten = editor.document().hash();
+
+    editor.dispatch(Edit::LayerFlatten {}).unwrap();
+    assert_eq!(editor.document().layers().len(), 1);
+    let merged_id = editor.document().layers()[0].id().clone();
+    let image = editor
+        .document()
+        .cel_image(&merged_id, "F0")
+        .expect("flattened cel");
+    assert_eq!(image.get_pixel(1, 1).unwrap(), red);
+    assert_eq!(image.get_pixel(2, 2).unwrap(), green);
+    let flattened_hash = editor.document().hash();
+
+    editor.undo().unwrap();
+    assert_eq!(editor.document().hash(), before_flatten);
+    assert_eq!(
+        editor.document().layer_order(),
+        vec!["L1".to_string(), "L2".to_string()]
+    );
+
+    editor.redo().unwrap();
+    assert_eq!(editor.document().hash(), flattened_hash);
+}
+
+#[test]
+fn layer_flatten_failure_leaves_document_untouched() {
+    let mut editor = Editor::new(make_doc(4, 4));
+    let before_hash = editor.document().hash();
+    let error = editor.dispatch(Edit::LayerFlatten {}).unwrap_err();
+    assert!(
+        error
+            .to_string()
+            .contains("flatten needs at least two layers"),
+        "unexpected error: {error}"
+    );
+    assert_eq!(editor.document().hash(), before_hash);
+    assert_eq!(editor.document().layers().len(), 1);
+}

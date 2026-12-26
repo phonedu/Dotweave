@@ -17,7 +17,6 @@ wasm-opt = false
 
 [dependencies]
 pixel-core = { path = "../pixel-core" }
-pixel-ops = { path = "../pixel-ops" }
 pixel-render = { path = "../pixel-render" }
 pixel-io = { path = "../pixel-io" }
 pixel-tools = { path = "../pixel-tools" }

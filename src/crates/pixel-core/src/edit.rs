@@ -85,6 +85,18 @@ pub enum Edit {
     /// preserved. Rejected for non-groups and for the only layer.
     #[serde(rename = "layer.ungroup")]
     LayerUngroup { id: LayerId },
+    /// Merge `id` into the sibling directly below it. Both layers must be
+    /// visible, unlocked, non-group leaves under the same parent, with no
+    /// linked cels. Every frame is composed over the canvas with both layers'
+    /// opacity/blend and written back to the lower layer as Normal/255; the
+    /// upper layer is then removed. One command = one undo step.
+    #[serde(rename = "layer.merge_down")]
+    LayerMergeDown { id: LayerId },
+    /// Compose all visible layers (groups included, via group-buffer rules)
+    /// into one new bottom layer and remove the originals, including hidden
+    /// layers. Needs at least two layers and one effectively visible layer.
+    #[serde(rename = "layer.flatten")]
+    LayerFlatten {},
 
     /// Add a frame after `after` (or append when `None`). `duplicate` copies
     /// the reference frame's cels; otherwise the frame is empty. `id: Some`
@@ -375,6 +387,8 @@ impl Edit {
             Edit::LayerReorderAfter { .. } => "layer.reorder_after",
             Edit::LayerSetGroup { .. } => "layer.set_group",
             Edit::LayerUngroup { .. } => "layer.ungroup",
+            Edit::LayerMergeDown { .. } => "layer.merge_down",
+            Edit::LayerFlatten { .. } => "layer.flatten",
             Edit::FrameAdd { .. } => "frame.add",
             Edit::FrameRemove { .. } => "frame.remove",
             Edit::FrameReorder { .. } => "frame.reorder",
@@ -426,6 +440,8 @@ impl Edit {
         "layer.reorder_after",
         "layer.set_group",
         "layer.ungroup",
+        "layer.merge_down",
+        "layer.flatten",
         "frame.add",
         "frame.remove",
         "frame.reorder",
@@ -479,6 +495,8 @@ impl Edit {
         ("layer.reorder_after", 1),
         ("layer.set_group", 1),
         ("layer.ungroup", 1),
+        ("layer.merge_down", 1),
+        ("layer.flatten", 1),
         ("frame.add", 2),
         ("frame.remove", 1),
         ("frame.reorder", 1),

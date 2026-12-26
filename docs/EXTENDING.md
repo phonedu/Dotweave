@@ -8,7 +8,7 @@
 
 1. 在 `Edit` 加变体，确定 `domain.action` id 与参数结构（serde）。
 2. 在 `Edit::IDS`、`COMMAND_VERSIONS` 登记 id 与版本；已有 id 的语义变化必须升版本，旧版本请求按兼容路径处理或返回 `unsupported_version`。
-3. 实现校验、正向 apply 与反向 revert；失败/无变化不得改文档、不得产生空撤销步。
+3. 实现校验、正向 apply 与反向 revert；失败/无变化不得改文档、不得产生空撤销步。复合命令可返回 `Inverse::DocumentReplaced` 做整文档快照撤销，并在任一步失败时 `restore_snapshot` 回滚；需要合成像素时复用 `pixel_core::composite`（`compose_layers`/`compose_frame`），不要复制混合算法或调用 `pixel-ops` 造成循环依赖。
 4. 用 `Editor::dispatch` 执行，支持事务/回滚；事务内失败整体回滚。
 5. 在 `pixel-core/tests/command_bus.rs` / `wire.rs` 加单测：成功、失败原子、undo/redo、哈希回放、wire id/version。
 6. 若需要脚本/CLI/未来智能体调用，确保 `pixel-wasm` 的 `dispatch_json` 能到达（默认走 `Editor::dispatch`），更新类型/版本黄金清单。

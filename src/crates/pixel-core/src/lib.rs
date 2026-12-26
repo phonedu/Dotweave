@@ -15,6 +15,7 @@ pub mod blend;
 pub mod brush;
 pub mod color;
 pub mod command;
+pub mod composite;
 pub mod document;
 pub mod edit;
 pub mod editor;

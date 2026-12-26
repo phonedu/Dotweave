@@ -11,7 +11,7 @@ Pixweft = **Rust 核心（WASM） + 原生 ES module Web 壳**。正式产品由
   注册表 · 校验 · 事务 · 撤销 · revision/冲突 · 预览
 领域层（pixel-core）
   Document · Layer · Frame · Cel · Tag · Palette · SelectionMask · Image · History
-渲染层（pixel-ops / pixel-tools / pixel-render）
+渲染层（pixel-core::composite / pixel-tools / pixel-render）
   CPU 参考合成 · 区域合成 · 混合/组缓冲 · 工具算法 · 导出编码
 IO/存储层（pixel-io + Web storage/sync）
   .pxproj(ZIP) · PNG/GIF/APNG/精灵表 · 文件路径原子写盘/Android SAF 流式写 · IndexedDB/私有仓库同步
@@ -23,8 +23,8 @@ IO/存储层（pixel-io + Web storage/sync）
 
 | crate | 职责 |
 |---|---|
-| `pixel-core` | 文档/图层/帧/Cel/标签/调色板/SelectionMask/Image；`Edit` 命令与 `Editor`/History；文档哈希与不变量 |
-| `pixel-ops` | 区域/像素合成（混合模式、组缓冲、预算） |
+| `pixel-core` | 文档/图层/帧/Cel/标签/调色板/SelectionMask/Image；`Edit` 命令与 `Editor`/History；文档哈希与不变量；`composite` 纯合成原语（混合模式、组缓冲、预算） |
+| `pixel-ops` | 兼容层：仅 re-export `pixel-core::composite`，保留既有渲染/导出调用路径 |
 | `pixel-tools` | 画笔扩张、选区 mask、填充/Lasso 等算法 |
 | `pixel-render` | CPU 合成、区域合成、洋葱预览、PNG/GIF/APNG/精灵表编码 |
 | `pixel-io` | `.pxproj` manifest/容器/版本校验/上限、PNG 解码、作者元数据、可见署名与追踪 ID |
@@ -84,9 +84,9 @@ Cel: id, layer, frame, offset(x,y), image, linkGroup(Option)
 ## 命令总线与撤销
 
 - UI/CLI 只通过 `Editor::dispatch`（wasm `dispatch_json`）修改文档；壳层直接改像素/图层会被 `check:commands` 拦截。
-- 命令是 `Edit` 枚举，序列化 id 为 `domain.action`（如 `cel.paint_pixels`、`cel.stroke`、`layer.add`、`layer.ungroup`、`frame.reorder_after`、`tag.add`、`canvas.crop_to_selection`），带逐命令版本表 `COMMAND_VERSIONS` 与 `Edit::IDS` 清单。
+- 命令是 `Edit` 枚举，序列化 id 为 `domain.action`（如 `cel.paint_pixels`、`cel.stroke`、`layer.add`、`layer.ungroup`、`layer.merge_down`、`layer.flatten`、`frame.reorder_after`、`tag.add`、`canvas.crop_to_selection`），带逐命令版本表 `COMMAND_VERSIONS` 与 `Edit::IDS` 清单。
 - 信封：`{"version":<命令版本>,"id":"cel.paint_pixels","params":{…}}`，可选 `expected_revision`。未知信封/参数键忽略；缺参/错类型/未知命令/版本不符返回结构化错误 `{ok:false,error:{code,message}}`（`invalid / unknown_command / unsupported_version / conflict / not_found`）。
-- 事务：单命令或 `begin/commit/rollback_transaction`；一个事务=一步撤销；批量操作（链接、时长、粘贴、形状、合并等）在同一事务内。
+- 事务：单命令或 `begin/commit/rollback_transaction`；一个事务=一步撤销；批量操作（链接、时长、粘贴、形状等）在同一事务内；向下合并与整平图层本身是单条命令（`layer.merge_down` / `layer.flatten`），一次 `dispatch` 即一步撤销，合成复用 `pixel-core::composite`，失败时恢复整文档快照不留半合并状态。
 - 预览：笔/形状/移动预览是会话状态，不写文档/历史；`Session::render` 只合成受影响区域。
 - 撤销/重做：默认 100 事务 / 64 MB；失败原子（在副本上执行，成功才换回）；链接 Cel 使用共享图像 copy-on-write；历史不持久化。
 - 选区进命令：`cel.stroke`/`cel.move_selection`/`cel.paste_pixels`/`cel.paint_pixels_masked` 可携带 `SelectionMask`（画布坐标）；core 负责裁剪。

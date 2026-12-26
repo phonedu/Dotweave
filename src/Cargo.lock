@@ -2549,7 +2549,6 @@ version = "0.1.0"
 dependencies = [
  "pixel-core",
  "pixel-io",
- "pixel-ops",
  "pixel-render",
  "pixel-tools",
  "serde",

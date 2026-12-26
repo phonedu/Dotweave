@@ -162,6 +162,8 @@ impl Edit {
             Edit::LayerReorderAfter { id, after } => apply_layer_reorder_after(doc, id, after),
             Edit::LayerSetGroup { id, group } => apply_layer_set_group(doc, id, group),
             Edit::LayerUngroup { id } => apply_layer_ungroup(doc, id),
+            Edit::LayerMergeDown { id } => apply_layer_merge_down(doc, id),
+            Edit::LayerFlatten {} => apply_layer_flatten(doc),
             Edit::FrameAdd {
                 id,
                 after,
@@ -1034,6 +1036,231 @@ fn apply_layer_ungroup(
             order,
         },
     ))
+}
+
+fn apply_layer_merge_down(
+    doc: &mut Document,
+    id: &LayerId,
+) -> Result<(CommandEffect, Inverse), Error> {
+    let before = doc.clone();
+    let index = doc
+        .layer_index(id)
+        .ok_or_else(|| Error::NotFound(format!("layer {id} does not exist")))?;
+    if index == 0 {
+        return Err(Error::InvalidArgument(
+            "the bottom layer has nothing to merge into".to_string(),
+        ));
+    }
+    let upper_id = doc.layers()[index].id().clone();
+    let lower_id = doc.layers()[index - 1].id().clone();
+    let upper = doc.layers()[index].clone();
+    let lower = doc.layers()[index - 1].clone();
+    if upper.is_group() || lower.is_group() {
+        return Err(Error::InvalidArgument(
+            "merge down does not accept layer groups".to_string(),
+        ));
+    }
+    if upper.group() != lower.group() {
+        return Err(Error::InvalidArgument(
+            "merge down requires the same parent".to_string(),
+        ));
+    }
+    if !upper.visible() || !lower.visible() {
+        return Err(Error::InvalidArgument(
+            "show both layers before merging".to_string(),
+        ));
+    }
+    if upper.locked() || lower.locked() {
+        return Err(Error::LayerLocked(
+            "unlock both layers before merging".to_string(),
+        ));
+    }
+    // Linked cels are shared across layers/frames; baking pixels into the
+    // lower layer would silently break the link for unrelated frames.
+    let linked = before.cels().iter().any(|cel| {
+        (cel.layer() == &lower_id || cel.layer() == &upper_id) && cel.link_group().is_some()
+    });
+    if linked {
+        return Err(Error::InvalidArgument(
+            "unlink the cels of both layers before merging".to_string(),
+        ));
+    }
+
+    let canvas = before.canvas();
+    let rect = IRect::new(0, 0, canvas.width, canvas.height);
+    let mut frame_ids = Vec::new();
+    let result = (|| -> Result<(), Error> {
+        for frame in before.frames() {
+            let frame_id = frame.id();
+            if before.cel(&lower_id, frame_id).is_none()
+                && before.cel(&upper_id, frame_id).is_none()
+            {
+                continue;
+            }
+            let image = crate::composite::compose_layers(
+                &before,
+                frame_id,
+                rect,
+                &[lower_id.as_str(), upper_id.as_str()],
+            )?;
+            Edit::CelSetImage {
+                layer: lower_id.clone(),
+                frame: frame_id.clone(),
+                offset: IVec2::ZERO,
+                width: canvas.width,
+                height: canvas.height,
+                pixels: image.data().to_vec(),
+            }
+            .apply(doc)?;
+            frame_ids.push(frame_id.clone());
+        }
+        if lower.opacity() != 255 {
+            Edit::LayerUpdate {
+                id: lower_id.clone(),
+                name: None,
+                visible: None,
+                locked: None,
+                opacity: Some(255),
+            }
+            .apply(doc)?;
+        }
+        if lower.blend() != crate::blend::BlendMode::Normal {
+            Edit::LayerSetBlend {
+                id: lower_id.clone(),
+                blend: crate::blend::BlendMode::Normal,
+            }
+            .apply(doc)?;
+        }
+        Edit::LayerRemove {
+            id: upper_id.clone(),
+        }
+        .apply(doc)?;
+        Ok(())
+    })();
+    if let Err(error) = result {
+        doc.restore_snapshot(before);
+        return Err(error);
+    }
+    let effect = CommandEffect {
+        changed: Some(rect),
+        layer_ids: vec![lower_id, upper_id],
+        frame_ids,
+    };
+    Ok((
+        effect,
+        Inverse::DocumentReplaced {
+            before: Box::new(before),
+        },
+    ))
+}
+
+fn apply_layer_flatten(doc: &mut Document) -> Result<(CommandEffect, Inverse), Error> {
+    // The immutable snapshot is both the compose source (so group-buffer rules
+    // see the original hierarchy) and the undo/rollback record.
+    let before = doc.clone();
+    if before.layers().len() < 2 {
+        return Err(Error::InvalidArgument(
+            "flatten needs at least two layers".to_string(),
+        ));
+    }
+    if !before.layers().iter().any(|layer| {
+        before
+            .layer_effective(layer.id())
+            .is_some_and(|(visible, _)| visible)
+    }) {
+        return Err(Error::InvalidArgument(
+            "show at least one layer before flattening".to_string(),
+        ));
+    }
+    let canvas = before.canvas();
+    let rect = IRect::new(0, 0, canvas.width, canvas.height);
+    // At the layer cap, free one slot by removing a childless layer (a leaf or
+    // an empty group), never a populated group subtree.
+    let pre_remove = if before.layers().len() >= MAX_LAYERS {
+        let leaf = before.layers().iter().find(|layer| {
+            !before
+                .layers()
+                .iter()
+                .any(|child| child.group() == Some(layer.id()))
+        });
+        Some(leaf.map(|layer| layer.id().clone()).ok_or_else(|| {
+            Error::InvalidArgument("could not free a layer slot for flatten".to_string())
+        })?)
+    } else {
+        None
+    };
+
+    // Frames are composed one at a time so a multi-frame flatten does not hold
+    // every composed image in memory at once.
+    let result = (|| -> Result<(Vec<LayerId>, Vec<FrameId>), Error> {
+        let mut layer_ids: Vec<LayerId> = before.layers().iter().map(|l| l.id().clone()).collect();
+        if let Some(id) = pre_remove {
+            Edit::LayerRemove { id }.apply(doc)?;
+        }
+        let added = Edit::LayerAdd {
+            id: None,
+            name: Some("拼合图层".to_string()),
+            index: Some(0),
+        }
+        .apply(doc)?
+        .0;
+        let new_id = added
+            .layer_ids
+            .first()
+            .cloned()
+            .ok_or_else(|| Error::Internal("flatten layer add returned no id".to_string()))?;
+        layer_ids.push(new_id.clone());
+        let mut frame_ids = Vec::new();
+        for frame in before.frames() {
+            let frame_id = frame.id();
+            let image = crate::composite::compose_frame(&before, frame_id, rect, false)?;
+            if image
+                .data()
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .all(|pixel| pixel[3] == 0)
+            {
+                continue;
+            }
+            Edit::CelSetImage {
+                layer: new_id.clone(),
+                frame: frame_id.clone(),
+                offset: IVec2::ZERO,
+                width: canvas.width,
+                height: canvas.height,
+                pixels: image.data().to_vec(),
+            }
+            .apply(doc)?;
+            frame_ids.push(frame_id.clone());
+        }
+        let roots: Vec<LayerId> = doc
+            .layers()
+            .iter()
+            .filter(|layer| layer.group().is_none() && layer.id() != &new_id)
+            .map(|layer| layer.id().clone())
+            .collect();
+        for id in roots {
+            Edit::LayerRemove { id }.apply(doc)?;
+        }
+        Ok((layer_ids, frame_ids))
+    })();
+    match result {
+        Ok((layer_ids, frame_ids)) => Ok((
+            CommandEffect {
+                changed: Some(rect),
+                layer_ids,
+                frame_ids,
+            },
+            Inverse::DocumentReplaced {
+                before: Box::new(before),
+            },
+        )),
+        Err(error) => {
+            doc.restore_snapshot(before);
+            Err(error)
+        }
+    }
 }
 
 fn apply_frame_add(
