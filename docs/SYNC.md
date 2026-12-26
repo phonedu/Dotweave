@@ -4,7 +4,7 @@
 
 ## 当前范围
 
-- 同步后端按运行环境提供：网页/PWA 只提供 **Gitee Contents API** 与 **GitHub Contents API**；桌面/Android 壳额外提供 **WebDAV**（设置页选项；无 CORS 的服务端仍需等原生传输代理），不可用的后端由 `backends.js` 的 `availableProviders(isShell)` / `isProviderAvailable(provider, isShell)` 判定。一次同步可以覆盖**整个本机工程库**（`projects/<projectId>.pxproj`，单文件上限 2 MiB）。
+- 同步功能面向桌面/Android 壳；同步后端按运行环境提供：桌面/Android 壳提供 **Gitee Contents API**、**GitHub Contents API** 与 **WebDAV**（设置页选项；无 CORS 的服务端仍需等原生传输代理，后续接入桌面/Android 壳原生传输代理）；官网 `/app/` 测试入口不作为同步服务承诺（现有浏览器代码仍保留 Gitee/GitHub 测试入口，不新增功能、不提供 WebDAV）。不可用的后端由 `backends.js` 的 `availableProviders(isShell)` / `isProviderAvailable(provider, isShell)` 判定。一次同步可以覆盖**整个本机工程库**（`projects/<projectId>.pxproj`，单文件上限 2 MiB）。
 - 「同步全部工程」处理工程库里全部记录；「立即同步当前工程」只处理当前标签，用于刚改完就想对齐的场景。
 - 同步核心已按 v2 多后端状态设计：每个后端独立保存基线和上次结果，切换后端不丢旧基线；新增后端（如 S3）复用同一核心与 provider 契约。
 - 同步是**整文件、非实时、不自动合并**：冲突保留副本；删除不自动传播；首同步不静默覆盖；只在应用打开时运行。

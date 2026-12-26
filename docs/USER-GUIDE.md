@@ -1,14 +1,14 @@
 # 上手指南
 
-## 三种使用形态
+## 使用形态
 
 | 形态 | 打开方式 | 本机数据 | 离线 |
 |---|---|---|---|
-| Web/PWA | 浏览器访问 HTTPS 站点或电脑本地服务，可安装到桌面/主屏 | 当前站点 origin 的 IndexedDB/localStorage | Service Worker（需 HTTPS/localhost） |
-| 桌面壳 | Windows NSIS 安装包 / Linux deb 或 AppImage | 桌面 WebView 独立数据目录 | 资源随安装包内置 |
-| Android 壳 | arm64 自签 APK 侧载 | Android WebView 应用私有数据 | 资源随安装包内置 |
+| 桌面壳（正式） | Windows NSIS 安装包 / Linux deb 或 AppImage / macOS Apple Silicon DMG | 桌面 WebView 独立数据目录 | 资源随安装包内置 |
+| Android 壳（正式） | arm64 自签 APK 侧载 | Android WebView 应用私有数据 | 资源随安装包内置 |
+| 官网测试入口（非正式） | 浏览器访问官网 `/app/`；仅用于简化测试 | 当前站点 origin 的 IndexedDB/localStorage | 不承诺 Service Worker/PWA 安装或离线 |
 
-三种形态的本机工程库、主题/偏好与同步凭据互不共享；从一种形态换到另一种，用「导出工程」得到 `.pxproj` 再导入。
+正式产品只做桌面与 Android 软件，不提供 iOS/iPadOS 应用，也不再提供 PWA 正式服务。桌面壳、Android 壳与官网测试入口的本机工程库、主题/偏好与同步凭据互不共享；从一种形态换到另一种，用「导出工程」得到 `.pxproj` 再导入。
 
 ## 第一次打开
 
@@ -109,7 +109,7 @@
 
 ## 离线与同步
 
-- 浏览器/PWA：Service Worker 缓存应用壳，断网可打开、绘制、保存到本机、导出工程/图片（需 HTTPS 或 localhost）。
 - 桌面壳/Android 壳：前端资源随安装包内置，无需网络或 Service Worker 即可离线使用；同步只在联网且配置后运行。
-- 可选私有仓库 / WebDAV 工程库同步：设置 → 同步，网页/PWA 先选 Gitee 或 GitHub，桌面/Android 壳还可选 WebDAV，再填对应配置（Gitee/GitHub：`owner/repo` 与私人令牌，GitHub 需 `repo` 权限令牌；WebDAV：服务器地址、用户名与密码/应用密码）；「同步全部工程」覆盖整个本机工程库（上传本机改动、拉回云端改动、把远端独有工程导入为本机新记录），首次同步先给预览再写入；删除不传播，冲突留副本不静默覆盖；单工程上限 2 MiB。保存后的自动推送如果没上云（云端已被别的设备改过），界面会明确提示，本次改动仍在本机，到设置里「同步全部工程」处理冲突副本；同步完成后首页工程列表立即刷新。WebDAV 仅在桌面/Android 壳可选，需要服务端允许跨域（CORS）并信任 HTTPS 证书（自签证书不会被绕过；坚果云等不返回 CORS 头的服务端需等待原生传输代理，网页/PWA 请用 GitHub/Gitee）。凭据按浏览器/壳各自保存且不回显，换壳需重填。详见 [DATA-AND-SYNC.md](DATA-AND-SYNC.md)。
+- 官网 `/app/` 测试入口：现有 Service Worker 仅保留测试用途，不再承诺离线安装或 PWA 能力。
+- 可选私有仓库 / WebDAV 工程库同步：设置 → 同步，桌面/Android 壳可选 Gitee、GitHub 或 WebDAV，再填对应配置（Gitee/GitHub：`owner/repo` 与私人令牌，GitHub 需 `repo` 权限令牌；WebDAV：服务器地址、用户名与密码/应用密码）；官网测试入口不作为同步服务承诺（现有浏览器代码仅保留 Gitee/GitHub 测试入口，不提供 WebDAV）。「同步全部工程」覆盖整个本机工程库（上传本机改动、拉回云端改动、把远端独有工程导入为本机新记录），首次同步先给预览再写入；删除不传播，冲突留副本不静默覆盖；单工程上限 2 MiB。保存后的自动推送如果没上云（云端已被别的设备改过），界面会明确提示，本次改动仍在本机，到设置里「同步全部工程」处理冲突副本；同步完成后首页工程列表立即刷新。WebDAV 仅在桌面/Android 壳可选，需要服务端允许跨域（CORS）并信任 HTTPS 证书（自签证书不会被绕过；坚果云等不返回 CORS 头的服务端需等待桌面/Android 原生传输代理，官网测试入口请用 GitHub/Gitee）。凭据按浏览器/壳各自保存且不回显，换壳需重填。详见 [DATA-AND-SYNC.md](DATA-AND-SYNC.md)。
 - 从「设置 → 导入与存储」导入文件或文件夹后仍停在设置页，导入的工程已在后台打开，不跳进编辑页。

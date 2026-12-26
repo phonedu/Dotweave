@@ -1,6 +1,6 @@
 # 数据安全与导入导出边界
 
-本页是 Pixweft 的数据安全总说明：数据存在哪里、导入/导出/备份/同步如何工作、删除什么安全、什么操作会丢数据。格式细节见 [FORMAT.md](FORMAT.md)，同步协议见 [SYNC.md](SYNC.md)，恢复操作见 [RECOVERY.md](RECOVERY.md)。
+本页是 Pixweft 的数据安全总说明：数据存在哪里、导入/导出/备份/同步如何工作、删除什么安全、什么操作会丢数据。正式产品为桌面与 Android 软件；官网 `/app/` 仅为简化在线测试入口（非正式产品形态，不承诺 PWA 安装、离线、同步或长期数据）。格式细节见 [FORMAT.md](FORMAT.md)，同步协议见 [SYNC.md](SYNC.md)，恢复操作见 [RECOVERY.md](RECOVERY.md)。
 
 ## 五条核心规则
 

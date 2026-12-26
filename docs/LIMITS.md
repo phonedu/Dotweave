@@ -4,17 +4,18 @@
 
 ## 平台与交付
 
-- 交付形态：静态托管 **Web/PWA** + Windows x64 未签名 NSIS 安装包 + Linux x64 deb/AppImage（未签名）+ Android arm64 自签 APK + **macOS 11+ Apple Silicon ad-hoc DMG（未公证，仅 arm64）**；无应用商店包、自动安装更新、文件关联、托盘或多窗口；无 Intel/x86_64 或 universal macOS 包；iOS 仅 PWA。
-- 官网 `https://phonedu.github.io/Pixweft/` 与在线编辑器 `https://phonedu.github.io/Pixweft/app/` 部署在 GitHub Pages 默认域名，暂未绑定自定义域名；在线版随 `main` 构建，可能领先于稳定版安装包。在线工程存在当前浏览器 origin 的 IndexedDB：清除站点数据、使用隐私模式或更换浏览器/域名会丢本机工程，换域名前请先导出 `.pxproj` 备份。
+- 交付形态：正式产品为 **Windows x64 未签名 NSIS 安装包 + Linux x64 deb/AppImage（未签名）+ Android arm64 自签 APK + macOS 11+ Apple Silicon ad-hoc DMG（未公证，仅 arm64）**；官网只保留简化在线测试入口（`/app/`，非正式产品形态、不提供 PWA 正式服务）；无应用商店包、自动安装更新、文件关联、托盘或多窗口；无 Intel/x86_64 或 universal macOS 包；不提供 iOS/iPadOS 应用。
+- 官网 `https://phonedu.github.io/Pixweft/` 与在线测试入口 `https://phonedu.github.io/Pixweft/app/` 部署在 GitHub Pages 默认域名，暂未绑定自定义域名；在线测试入口随 `main` 构建，可能领先于稳定版安装包或随时变更。测试入口的工程存在当前浏览器 origin 的 IndexedDB：清除站点数据、使用隐私模式或更换浏览器/域名会丢，且不承诺 PWA 安装、离线、同步或长期数据；正式使用请安装对应平台软件。
+- 不再提供 PWA 正式服务：后续不为网页/PWA 新增功能，iPad/iPhone 不再有受支持平台；Web 壳代码保留给 Tauri 桌面/Android 壳复用，Service Worker/manifest 暂留测试用途、不再对外宣传，彻底清理另立任务（未排期）。
 - Windows SmartScreen 可能警告、Windows 11 Smart App Control 可能拦截未签名安装包；Linux 需 `libwebkit2gtk-4.1-0`/GTK3，AppImage 需 `chmod +x`。
 - macOS 包为 ad-hoc 签名、未做 Apple Developer ID 与公证，首次启动可能被 Gatekeeper 拦截（macOS 15+「系统设置 → 隐私与安全性 → 仍要打开」、旧版右键打开，必要时 `xattr -dr com.apple.quarantine /Applications/Pixweft.app`，每用户通常一次）；不提供 Intel/universal 包与自动更新。
 - macOS DMG 由 GitHub Actions `macos-15`（arm64）构建并校验 arm64/ad-hoc 签名；尚未在实体 Apple Silicon 上人工验收首次启动、Gatekeeper 放行与绘制性能。
-- 桌面壳/Android 壳与浏览器 PWA 使用各自 origin/数据目录：本地工程库、主题/偏好和同步凭据互不共享，首次使用需用 `.pxproj` 迁移。
+- 桌面壳、Android 壳与官网测试入口使用各自 origin/数据目录：本地工程库、主题/偏好和同步凭据互不共享，首次使用需用 `.pxproj` 迁移。
 - Android APK 仅 arm64（aarch64），自签 keystore 签名（APK Signature Scheme v2，minSdk 24/Android 7.0+）：必须用同一 keystore 才能覆盖升级，不上架、无自动更新；卸载或清除应用数据会丢本机工程。
-- 浏览器/PWA 离线安装需要 HTTPS 或 localhost；局域网 `http://` 可用于开发但不支持离线壳。桌面/Android 壳资源随安装包内置，不使用 Service Worker。
-- Android/iPad 的下载目录与文件选择器由系统决定；Android 导出工程为 `.pxproj.zip` 兜底；桌面壳自动补扩展名时若候选已存在会拒绝覆盖。
+- 桌面壳与 Android 壳资源随安装包内置，不使用 Service Worker；官网测试入口仍可加载现有 Service Worker 作测试用途，但不再承诺离线安装/PWA 能力。
+- Android 与桌面系统的下载目录与文件选择器由系统决定；Android 导出工程为 `.pxproj.zip` 兜底；桌面壳自动补扩展名时若候选已存在会拒绝覆盖。
 - Android APK 保存到系统文件选择器（SAF content URI）是流式截断写入，不是 POSIX 原子替换：写入失败或中断可能留下部分/损坏的导出文件；本机自动保存不受影响，重要工程请保留上一份导出备份。
-- iPad 性能未单独实测；实体 Linux 桌面未单独验收；Linux 桌面壳仅在 WSL Ubuntu Xfce 做过启动/窗口检查，WSLg 软件合成不作为帧率依据。已实测平台为 Windows Chromium、中端 Android 真机与 WSL Ubuntu Chrome/Xfce。
+- 实体 Linux 桌面未单独验收；Linux 桌面壳仅在 WSL Ubuntu Xfce 做过启动/窗口检查，WSLg 软件合成不作为帧率依据。已实测平台为 Windows、中端 Android 真机与 WSL Ubuntu Chrome/Xfce；iPad/iOS 不再计划。
 
 ## 文档与资源上限
 
@@ -47,7 +48,7 @@
 - 恢复快照最近 3 槽、>8 MiB 不存；自动保存约 1s 窗口，硬杀/断电可能丢最后一次手势。
 - 最多同时打开 6 个文档标签，每标签常驻 Session/撤销栈；后台标签不自动保存/同步：切换离开或关闭标签时才保存（关闭有未保存改动的后台标签前先保存，保存失败取消关闭）；库同步对还在后台标签打开的工程不覆盖本机记录、不推进基线（关闭该标签后再同步可拉取），后台标签工程不自动刷新为云端版本。
 - 历史撤销默认 100 步 / 64 MB；超限丢弃最旧。部分大范围操作（全画布、多帧整平/画布变换）的逆操作可能占较多历史内存。
-- 同步后端为 Gitee、GitHub Contents API 与 WebDAV（WebDAV 设置项仅在桌面/Android 壳提供，网页/PWA 只提供 Gitee/GitHub）；无 S3/局域网后端。GitHub 侧已在真实私有仓库 + PC/手机双端验收（2026-12-25，含真机复验同步导入后首页列表原地刷新与推送冲突「未上云」提示）；Gitee 目前只有本地 fake server 模拟测试。WebDAV 已用真实坚果云完成原生协议层探测（列出/新建/条件更新/412 冲突/条件删除均通过；兼容无引号 ETag 与 PUT/HEAD 无 ETag），但坚果云不返回 CORS 头，网页/PWA 已不提供 WebDAV、桌面/Android 也需先接入原生传输代理才能端到端使用；自签证书不会被绕过。单工程 ≤2 MiB、仅应用打开时运行、后台不自动同步；凭据存 localStorage 无加密；冲突不自动合并；单工程自动推送若输掉条件写，本次改动不会上云并会提示，需到设置「同步全部工程」处理冲突副本。
+- 正式同步功能在桌面/Android 壳：Gitee、GitHub Contents API 与 WebDAV（桌面/Android 壳可选；官网测试入口不作为同步服务承诺，现有浏览器同步配置仅保留测试且不新增功能）；无 S3/局域网后端。GitHub 侧已在真实私有仓库 + PC/手机双端验收（2026-12-25，含真机复验同步导入后首页列表原地刷新与推送冲突「未上云」提示）；Gitee 目前只有本地 fake server 模拟测试。WebDAV 已用真实坚果云完成原生协议层探测（列出/新建/条件更新/412 冲突/条件删除均通过；兼容无引号 ETag 与 PUT/HEAD 无 ETag），但坚果云不返回 CORS 头，桌面/Android 壳需先接入原生传输代理才能端到端使用；自签证书不会被绕过。单工程 ≤2 MiB、仅应用打开时运行、后台不自动同步；凭据存 localStorage 无加密；冲突不自动合并；单工程自动推送若输掉条件写，本次改动不会上云并会提示，需到设置「同步全部工程」处理冲突副本。
 - `.pxproj` 公开格式冻结在 v10（0.1.0 基线）：读取只接受 v10，旧开发版 v1–v9 明确拒绝；未来升版必须提供迁移与旧工程打开测试。当前版本内导出→导入无损且字节确定。
 
 ## 导出与溯源

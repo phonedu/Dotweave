@@ -1,6 +1,6 @@
 # 架构一览
 
-Pixweft = **Rust 核心（WASM） + 原生 ES module Web 壳**，同一 Web 壳交付为 Web/PWA、Tauri v2 桌面壳（Windows/Linux）与 Android APK。核心与 UI 分离：UI 只发命令、读快照/事件；所有编辑经命令总线进入唯一文档模型。
+Pixweft = **Rust 核心（WASM） + 原生 ES module Web 壳**。正式产品由同一 Web 壳交付为 Tauri v2 桌面壳（Windows/Linux/macOS）与 Android APK；官网 `/app/` 仅保留简化在线测试入口（不再提供 PWA 正式服务）。核心与 UI 分离：UI 只发命令、读快照/事件；所有编辑经命令总线进入唯一文档模型。
 
 **设计理念：文档编辑「一切皆命令」。** GUI、快捷键、命令面板与未来的脚本/CLI/AI 应共用同一套命令面，而不是为每个入口单独写修改路径；当前文档编辑命令总线已落地，壳层动作与外部消费者尚未全部收编，这一理念目前是部分实现。
 
