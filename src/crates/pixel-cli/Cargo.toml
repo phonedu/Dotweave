@@ -11,6 +11,7 @@ path = "src/main.rs"
 [dependencies]
 pixel-core = { path = "../pixel-core" }
 pixel-io = { path = "../pixel-io" }
+pixel-qa = { path = "../pixel-qa" }
 pixel-render = { path = "../pixel-render" }
 serde = { workspace = true }
 serde_json = { workspace = true }
