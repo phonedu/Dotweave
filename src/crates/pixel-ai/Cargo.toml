@@ -1,0 +1,17 @@
+[package]
+name = "pixel-ai"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+pixel-core = { path = "../pixel-core" }
+pixel-io = { path = "../pixel-io" }
+pixel-qa = { path = "../pixel-qa" }
+pixel-render = { path = "../pixel-render" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+clap = { workspace = true }
+base64 = "0.22"
+getrandom = "0.3"

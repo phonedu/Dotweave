@@ -1,0 +1,10 @@
+[package]
+name = "pixel-qa"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+pixel-core = { path = "../pixel-core" }
+pixel-render = { path = "../pixel-render" }
+serde = { workspace = true }

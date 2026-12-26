@@ -14,6 +14,7 @@
 - `check:ui-raw`：组件/屏幕 CSS 不得直接写颜色/圆角字面量，只能引用 token（允许 `0`/`50%`）。
 - `test:persistence`：自动保存协调器（节流、串行、代际守卫、快照、冲突副本、同步入队）、`.aseprite` 导入持久化与副本/文件夹导入持久化、无 DOM 导出策略与交付档案（预设、包名、README/LICENSE/manifest 字段与回退）、备份 ZIP 解析与文件夹导入过滤/帧解码单测（`scripts/save-coordinator.test.mjs`、`scripts/persistence.test.mjs`、`scripts/export-policy.test.mjs`、`scripts/delivery.test.mjs`、`scripts/backup.test.mjs`、`scripts/folder-import.test.mjs`、`scripts/project-copies.test.mjs`）。
 - `test:release`：发布产物稳定别名规范化与重复防护单测（带版本名重命名为稳定别名、只允许稳定别名进入 `SHA256SUMS`、重复/未映射产物校验失败；`scripts/release-artifacts.test.mjs`）。
+- `test:ai`：先构建 `pixel-ai`，再由 `scripts/pixel-ai-eval.mjs` 启动真实二进制通过 `POST /mcp` 跑 30 条离线评测（协议、25 个工具、diff/QA、事务原子性、撤销/重做哈希、首连/覆盖/批量确认）；通过率阈值 80%，当前 30/30。`cargo test -p pixel-ai` 另含 8 项真实二进制协议/安全/全流程集成测试。
 - `test:sync`：同步核心、provider 与矩阵测试（三态决策/冲突 key/守卫、v2 多后端状态与旧单后端迁移、条件写冲突、后端切换保留基线与认领、旧 name-key 兼容；内存 provider/fake Gitee HTTP/fake GitHub Contents API/fake WebDAV 条件请求，以及首同步/双设备收敛与冲突/断网重试/删除守卫/切换后端去重矩阵；WebDAV provider 的 MKCOL、ETag 条件写、HEAD/GET、PROPFIND、DELETE 与凭据边界，WebDAV 仅桌面/Android 壳可用、网页/PWA 不可用的平台开关，以及原生传输 adapter 的请求白名单、URL/凭据校验、base64 编解码与 fake WebDAV 端到端）；`npm run check:desktop`/`cargo test -p pixel-desktop` 覆盖 Rust 传输命令的方法/URL/请求头/大小上限校验，以及本地 mock HTTP 的条件 PUT 往返与响应头/base64 映射。
 - `test:themes`：主题规则单元测试（固定/可删除解析、元数据校验与展示、对比度门槛）。
 - `test:theme-repo`：主题仓库客户端单元测试（id/url 白名单、索引解析、版本比较、拉取超时/大小/HTTP 错误、主题校验与对比度、预览 PNG 校验）。
@@ -36,6 +37,7 @@
 | 格式往返/畸形 | `.pxproj`/PNG 往返、未知字段/资源、截断/炸弹/路径穿越/超限拒绝 | `pixel-io`、`pixel-wasm`、e2e |
 | CLI 批处理与 QA | `qa` 结构检查与逐帧透明统计、`batch` 单次导出 PNG 帧与精灵表（三预设/内边距/外扩/模板）、单个 JSON、输出 SHA-256、源文件不变、覆盖预检不落盘、错误码 `0/2/3/4/5/6` | `src/crates/pixel-cli/tests/cli.rs` |
 | 命令 Schema | Draft 2020-12 覆盖 47 条命令与逐命令版本/必需参数/枚举/范围；合法/非法样例校验；`--command` 单命令过滤与 `$defs` 裁剪；未知命令退出 `3`；wasm 同源导出 | `pixel-core` schema 单测、`pixel-cli` 真实二进制 E2E、`cargo check -p pixel-wasm --target wasm32-unknown-unknown` |
+| 本地 MCP | 回环启动与 25 工具列表；真实 `initialize`/`tools/list`/`tools/call`/`ping`/通知/错误路径；新建→画→读回→diff→撤销→导出全流程；事务原子性与 apply→undo 哈希一致；QA 与 CLI 同语义；token/Host/Origin/首连确认/请求体上限/覆盖与 9 命令批量二次确认；30 条离线评测 | `src/crates/pixel-ai/tests/mcp.rs`、`scripts/pixel-ai-eval.mjs` |
 | 端到端 | 打开→画→保存→重开→导出→导入、双标签冲突、离线、主题/背景、导出、时间轴/图层/选区/画布/性能 | `scripts/e2e.mjs` + `scripts/e2e/harness.mjs` + `scripts/e2e/*.mjs` |
 | 无 DOM 用例 | 保存协调器（节流、串行、代际守卫、快照、冲突副本、同步入队）、导出策略（文件名、帧/tag 范围、精灵表尺寸/内边距/预设默认与模板校验、追踪校验、四预设打包默认）、交付档案纯函数（包名、README/LICENSE/清单与缺失作者/许可回退）、`.aseprite` 导入持久化与副本导入 | `scripts/save-coordinator.test.mjs`、`scripts/export-policy.test.mjs`、`scripts/delivery.test.mjs`、`scripts/persistence.test.mjs`、`scripts/project-copies.test.mjs` |
 | 性能 | 1024²×64 处理延迟/帧率/字节/内存 | e2e 性能步骤、`cargo test --release --test performance` |

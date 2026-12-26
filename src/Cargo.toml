@@ -7,6 +7,8 @@ members = [
   "crates/pixel-io",
   "crates/pixel-tools",
   "crates/pixel-wasm",
+  "crates/pixel-qa",
+  "crates/pixel-ai",
   "crates/pixel-cli",
   "crates/pixel-desktop",
 ]

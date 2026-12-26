@@ -2462,12 +2462,29 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f120c8d5021b34abd2f2ffd7ee96687cbcd6c54a3e68d86b6169f4a5cd480ffe"
 
 [[package]]
+name = "pixel-ai"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "clap",
+ "getrandom 0.3.4",
+ "pixel-core",
+ "pixel-io",
+ "pixel-qa",
+ "pixel-render",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+]
+
+[[package]]
 name = "pixel-cli"
 version = "0.1.0"
 dependencies = [
  "clap",
  "pixel-core",
  "pixel-io",
+ "pixel-qa",
  "pixel-render",
  "serde",
  "serde_json",
@@ -2522,6 +2539,15 @@ name = "pixel-ops"
 version = "0.1.0"
 dependencies = [
  "pixel-core",
+]
+
+[[package]]
+name = "pixel-qa"
+version = "0.1.0"
+dependencies = [
+ "pixel-core",
+ "pixel-render",
+ "serde",
 ]
 
 [[package]]

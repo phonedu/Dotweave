@@ -26,8 +26,9 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use clap::{Parser, Subcommand, ValueEnum};
-use pixel_core::{ColorMode, Document};
+use pixel_core::Document;
 use pixel_io::open;
+use pixel_qa::QaReport;
 use pixel_render::{
     composite_background, encode_png, encode_sprite_sheet, render_frame, supports_scale,
     AnimationFrame, SpriteSheetFormat, SpriteSheetOptions, SpriteTag,
@@ -233,43 +234,6 @@ fn parse_batch_scale(raw: &str) -> Result<u32, String> {
 // ---- JSON output models ---------------------------------------------------
 
 #[derive(serde::Serialize)]
-struct CanvasJson {
-    width: u32,
-    height: u32,
-}
-
-#[derive(serde::Serialize)]
-struct LayerJson {
-    id: String,
-    name: String,
-    visible: bool,
-    locked: bool,
-    opacity: u8,
-}
-
-#[derive(serde::Serialize)]
-#[serde(rename_all = "camelCase")]
-struct FrameJson {
-    id: String,
-    duration_ms: u32,
-}
-
-#[derive(serde::Serialize)]
-#[serde(rename_all = "camelCase")]
-struct InspectOutput {
-    path: String,
-    name: String,
-    canvas: CanvasJson,
-    color_mode: String,
-    layer_count: usize,
-    frame_count: usize,
-    cel_count: usize,
-    palette_color_count: usize,
-    layers: Vec<LayerJson>,
-    frames: Vec<FrameJson>,
-}
-
-#[derive(serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 struct ExportOutput {
     path: String,
@@ -284,40 +248,6 @@ struct ExportOutput {
 struct VersionOutput {
     name: &'static str,
     version: &'static str,
-}
-
-#[derive(serde::Serialize)]
-struct QaCheck {
-    id: &'static str,
-    ok: bool,
-    detail: String,
-}
-
-#[derive(serde::Serialize)]
-#[serde(rename_all = "camelCase")]
-struct FrameQa {
-    index: usize,
-    id: String,
-    duration_ms: u32,
-    width: u32,
-    height: u32,
-    non_transparent_pixels: usize,
-    opaque_pixels: usize,
-    semi_transparent_pixels: usize,
-    empty: bool,
-}
-
-#[derive(serde::Serialize)]
-#[serde(rename_all = "camelCase")]
-struct QaReport {
-    ok: bool,
-    path: String,
-    document_hash: String,
-    document: InspectOutput,
-    checks: Vec<QaCheck>,
-    frame_stats: Vec<FrameQa>,
-    warnings: Vec<String>,
-    errors: Vec<String>,
 }
 
 #[derive(serde::Serialize)]
@@ -376,12 +306,6 @@ struct BatchArgs {
 
 // ---- commands -------------------------------------------------------------
 
-fn color_mode_str(mode: ColorMode) -> &'static str {
-    match mode {
-        ColorMode::Rgba8 => "rgba8",
-    }
-}
-
 fn to_json<T: serde::Serialize>(value: &T, what: &str) -> Result<String, CliError> {
     serde_json::to_string(value)
         .map_err(|e| CliError::Internal(format!("serialize {what} output: {e}")))
@@ -391,48 +315,10 @@ fn open_document(file: &Path) -> Result<Document, CliError> {
     open(file).map_err(|e| CliError::Input(format!("cannot open {}: {e}", file.display())))
 }
 
-fn inspect_document(file: &Path, doc: &Document) -> InspectOutput {
-    let layers = doc
-        .layers()
-        .iter()
-        .map(|l| LayerJson {
-            id: l.id().clone(),
-            name: l.name().to_string(),
-            visible: l.visible(),
-            locked: l.locked(),
-            opacity: l.opacity(),
-        })
-        .collect();
-
-    let frames = doc
-        .frames()
-        .iter()
-        .map(|f| FrameJson {
-            id: f.id().clone(),
-            duration_ms: f.duration_ms(),
-        })
-        .collect();
-
-    InspectOutput {
-        path: file.to_string_lossy().into_owned(),
-        name: doc.name().to_string(),
-        canvas: CanvasJson {
-            width: doc.canvas().width,
-            height: doc.canvas().height,
-        },
-        color_mode: color_mode_str(doc.color_mode()).to_string(),
-        layer_count: doc.layers().len(),
-        frame_count: doc.frames().len(),
-        cel_count: doc.cels().len(),
-        palette_color_count: doc.palette().len(),
-        layers,
-        frames,
-    }
-}
-
 fn run_inspect(file: &Path) -> Result<String, CliError> {
     let doc = open_document(file)?;
-    to_json(&inspect_document(file, &doc), "inspect")
+    let summary = pixel_qa::inspect_document(&file.to_string_lossy(), &doc);
+    to_json(&summary, "inspect")
 }
 
 fn run_export(
@@ -516,302 +402,9 @@ fn run_verify_watermark(file: &Path) -> Result<String, CliError> {
 
 // ---- QA -------------------------------------------------------------------
 
-fn push_check(
-    checks: &mut Vec<QaCheck>,
-    errors: &mut Vec<String>,
-    id: &'static str,
-    problems: Vec<String>,
-    ok_detail: String,
-) {
-    if problems.is_empty() {
-        checks.push(QaCheck {
-            id,
-            ok: true,
-            detail: ok_detail,
-        });
-    } else {
-        for problem in &problems {
-            errors.push(format!("{id}: {problem}"));
-        }
-        checks.push(QaCheck {
-            id,
-            ok: false,
-            detail: problems.join("; "),
-        });
-    }
-}
-
-fn qa_layers(doc: &Document) -> Vec<String> {
-    let mut problems = Vec::new();
-    let mut seen = HashSet::new();
-    for layer in doc.layers() {
-        if !seen.insert(layer.id().as_str()) {
-            problems.push(format!("duplicate layer id {:?}", layer.id()));
-        }
-    }
-    for layer in doc.layers() {
-        if let Some(parent) = layer.group() {
-            if parent == layer.id() {
-                problems.push(format!("layer {:?} is its own group parent", layer.id()));
-                continue;
-            }
-            let Some(parent_layer) = doc.layers().iter().find(|l| l.id() == parent) else {
-                problems.push(format!(
-                    "layer {:?} references missing group {:?}",
-                    layer.id(),
-                    parent
-                ));
-                continue;
-            };
-            if !parent_layer.is_group() {
-                problems.push(format!(
-                    "layer {:?} references non-group parent {:?}",
-                    layer.id(),
-                    parent
-                ));
-            }
-            // Walk the parent chain to catch cycles even if a group flag is
-            // accidentally missing somewhere in the loop.
-            let mut cursor = parent_layer.group();
-            let mut guard = 0usize;
-            while let Some(next) = cursor {
-                guard += 1;
-                if guard > doc.layers().len() + 1 {
-                    problems.push(format!("layer {:?} group chain cycles", layer.id()));
-                    break;
-                }
-                if next == layer.id() {
-                    problems.push(format!("layer {:?} group chain cycles", layer.id()));
-                    break;
-                }
-                cursor = doc
-                    .layers()
-                    .iter()
-                    .find(|l| l.id() == next)
-                    .and_then(|l| l.group());
-            }
-        }
-    }
-    problems
-}
-
-fn qa_frames(doc: &Document) -> Vec<String> {
-    let mut problems = Vec::new();
-    let mut seen = HashSet::new();
-    for frame in doc.frames() {
-        if !seen.insert(frame.id().as_str()) {
-            problems.push(format!("duplicate frame id {:?}", frame.id()));
-        }
-        if frame.duration_ms() == 0 {
-            problems.push(format!("frame {:?} has zero duration", frame.id()));
-        }
-    }
-    problems
-}
-
-fn qa_cels(doc: &Document) -> Vec<String> {
-    let mut problems = Vec::new();
-    let layers: HashSet<&str> = doc.layers().iter().map(|l| l.id().as_str()).collect();
-    let frames: HashSet<&str> = doc.frames().iter().map(|f| f.id().as_str()).collect();
-    let mut seen = HashSet::new();
-    let canvas = doc.canvas();
-    for cel in doc.cels() {
-        if !seen.insert((cel.layer().as_str(), cel.frame().as_str())) {
-            problems.push(format!(
-                "duplicate cel for layer {:?} frame {:?}",
-                cel.layer(),
-                cel.frame()
-            ));
-        }
-        if !layers.contains(cel.layer().as_str()) {
-            problems.push(format!("cel references missing layer {:?}", cel.layer()));
-        }
-        if !frames.contains(cel.frame().as_str()) {
-            problems.push(format!("cel references missing frame {:?}", cel.frame()));
-        }
-        let image = cel.image();
-        if image.width() != canvas.width || image.height() != canvas.height {
-            problems.push(format!(
-                "cel {:?}/{:?} image is {}x{}, expected {}x{}",
-                cel.layer(),
-                cel.frame(),
-                image.width(),
-                image.height(),
-                canvas.width,
-                canvas.height
-            ));
-        }
-    }
-    problems
-}
-
-fn qa_tags(doc: &Document) -> Vec<String> {
-    let mut problems = Vec::new();
-    let mut seen = HashSet::new();
-    for tag in doc.tags() {
-        if !seen.insert(tag.id()) {
-            problems.push(format!("duplicate tag id {:?}", tag.id()));
-        }
-        let from = doc.frames().iter().position(|f| f.id() == tag.from());
-        let to = doc.frames().iter().position(|f| f.id() == tag.to());
-        match (from, to) {
-            (Some(from_index), Some(to_index)) => {
-                if from_index > to_index {
-                    problems.push(format!(
-                        "tag {:?} starts at frame {from_index} after its end {to_index}",
-                        tag.name()
-                    ));
-                }
-            }
-            _ => problems.push(format!("tag {:?} references a missing frame", tag.name())),
-        }
-    }
-    problems
-}
-
-fn frame_stats(
-    doc: &Document,
-    index: usize,
-    frame_id: &str,
-    duration_ms: u32,
-) -> Result<FrameQa, CliError> {
-    let canvas = doc.canvas();
-    let rgba = render_frame(doc, index, false, 1)
-        .map_err(|e| CliError::Render(format!("render frame {index}: {e}")))?;
-    let mut non_transparent = 0usize;
-    let mut opaque = 0usize;
-    let mut semi = 0usize;
-    for pixel in rgba.as_chunks::<4>().0 {
-        match pixel[3] {
-            0 => {}
-            255 => {
-                non_transparent += 1;
-                opaque += 1;
-            }
-            _ => {
-                non_transparent += 1;
-                semi += 1;
-            }
-        }
-    }
-    Ok(FrameQa {
-        index,
-        id: frame_id.to_string(),
-        duration_ms,
-        width: canvas.width,
-        height: canvas.height,
-        non_transparent_pixels: non_transparent,
-        opaque_pixels: opaque,
-        semi_transparent_pixels: semi,
-        empty: non_transparent == 0,
-    })
-}
-
-fn build_qa(file: &Path, doc: &Document) -> Result<QaReport, CliError> {
-    let document = inspect_document(file, doc);
-    let mut checks = Vec::new();
-    let mut errors = Vec::new();
-    let mut warnings = Vec::new();
-
-    let canvas = doc.canvas();
-    let canvas_problems = if canvas.width == 0 || canvas.height == 0 {
-        vec!["canvas has a zero dimension".to_string()]
-    } else {
-        Vec::new()
-    };
-    push_check(
-        &mut checks,
-        &mut errors,
-        "canvas",
-        canvas_problems,
-        format!("{}x{}", canvas.width, canvas.height),
-    );
-
-    let layer_problems = qa_layers(doc);
-    push_check(
-        &mut checks,
-        &mut errors,
-        "layers",
-        layer_problems,
-        format!("{} layers", doc.layers().len()),
-    );
-
-    let frame_problems = qa_frames(doc);
-    let frames_empty = doc.frames().is_empty();
-    let mut frame_problems = frame_problems;
-    if frames_empty {
-        frame_problems.push("project has no frames".to_string());
-    }
-    push_check(
-        &mut checks,
-        &mut errors,
-        "frames",
-        frame_problems,
-        format!("{} frames", doc.frames().len()),
-    );
-
-    let cel_problems = qa_cels(doc);
-    push_check(
-        &mut checks,
-        &mut errors,
-        "cels",
-        cel_problems,
-        format!("{} cels", doc.cels().len()),
-    );
-
-    let tag_problems = qa_tags(doc);
-    push_check(
-        &mut checks,
-        &mut errors,
-        "tags",
-        tag_problems,
-        format!("{} tags", doc.tags().len()),
-    );
-
-    let mut stats = Vec::new();
-    let mut render_problems = Vec::new();
-    for (index, frame) in doc.frames().iter().enumerate() {
-        match frame_stats(doc, index, frame.id(), frame.duration_ms()) {
-            Ok(entry) => {
-                if entry.empty {
-                    warnings.push(format!("frame {index} ({}) is fully transparent", entry.id));
-                }
-                stats.push(entry);
-            }
-            Err(e) => render_problems.push(e.to_string()),
-        }
-    }
-    if doc.frames().is_empty() {
-        render_problems.push("no frames to render".to_string());
-    }
-    push_check(
-        &mut checks,
-        &mut errors,
-        "render",
-        render_problems,
-        format!("{} frames rendered", stats.len()),
-    );
-
-    if !doc.layers().iter().any(|l| l.visible()) {
-        warnings.push("all layers are hidden; exported frames will be transparent".to_string());
-    }
-
-    let ok = errors.is_empty() && checks.iter().all(|check| check.ok);
-    Ok(QaReport {
-        ok,
-        path: file.to_string_lossy().into_owned(),
-        document_hash: doc.hash(),
-        document,
-        checks,
-        frame_stats: stats,
-        warnings,
-        errors,
-    })
-}
-
 fn run_qa(file: &Path) -> Result<(String, u8), CliError> {
     let doc = open_document(file)?;
-    let report = build_qa(file, &doc)?;
+    let report = pixel_qa::build_qa(&file.to_string_lossy(), &doc);
     let code = if report.ok { exit::OK } else { exit::QA };
     Ok((to_json(&report, "qa")?, code))
 }
@@ -950,7 +543,7 @@ fn sheet_dimensions(
 
 fn run_batch(args: &BatchArgs) -> Result<(String, u8), CliError> {
     let doc = open_document(&args.file)?;
-    let qa = build_qa(&args.file, &doc)?;
+    let qa = pixel_qa::build_qa(&args.file.to_string_lossy(), &doc);
     if !qa.ok {
         let output = BatchOutput {
             ok: false,
@@ -1276,11 +869,6 @@ mod tests {
         assert_eq!(parse_batch_scale("8").unwrap(), 8);
         assert!(parse_batch_scale("3").is_err());
         assert!(parse_batch_scale("0").is_err());
-    }
-
-    #[test]
-    fn color_mode_serializes_to_rgba8() {
-        assert_eq!(color_mode_str(ColorMode::Rgba8), "rgba8");
     }
 
     #[test]

@@ -28,11 +28,13 @@ IO/存储层（pixel-io + Web storage/sync）
 | `pixel-tools` | 画笔扩张、选区 mask、填充/Lasso 等算法 |
 | `pixel-render` | CPU 合成、区域合成、洋葱预览、PNG/GIF/APNG/精灵表编码 |
 | `pixel-io` | `.pxproj` manifest/容器/版本校验/上限、PNG 解码、作者元数据、可见署名与追踪 ID |
+| `pixel-qa` | 只读工程摘要与 QA 报告（`inspect_document`/`build_qa`）；`pixel-cli` 与 `pixel-ai` 共用同一报告语义与字段 |
+| `pixel-ai` | 仅回环的本地 MCP 服务（JSON-RPC 2.0 / Streamable HTTP `POST /mcp`）：25 个工具、内存事务/撤销、快照 diff、token/Host/Origin/首连/二次确认、离线评测 |
 | `pixel-desktop` | Tauri v2 桌面/Android 壳：加载 `src/web`、原生文件对话框与原子保存、Android SAF content URI JNI 桥、CSP/capability 最小化；独立 `check:desktop` |
 | `pixel-wasm` | `Session` 门面：渲染、编辑、导出、查询 API（浏览器与桌面/Android WebView 共用）；`command_schema_json` / `command_schema_for_json` 同源 schema 导出 |
 | `pixel-cli` | CLI 工具/测试入口（与 core 同源）：`inspect`、`export`、`qa`、`batch`、`schema`、`verify-watermark`、`version` |
 
-`pixel-cli` 的 `qa` 与 `batch` 只读打开工程，复用 `pixel-core`/`pixel-render` 的合成与 `encode_sprite_sheet`，不经过编辑命令总线也不修改 `.pxproj`；`schema` 只读 `pixel-core::schema` 生成器；`stdout` 单 JSON、退出码 `0/2/3/4/5/6/70`（未知 `schema --command` 为 `3`），详细参数与 JSON 字段见 [CLI.md](CLI.md)。
+`pixel-cli` 的 `qa` 与 `batch` 只读打开工程，复用 `pixel-qa` 的报告、`pixel-core`/`pixel-render` 的合成与 `encode_sprite_sheet`，不经过编辑命令总线也不修改 `.pxproj`；`schema` 只读 `pixel-core::schema` 生成器；`stdout` 单 JSON、退出码 `0/2/3/4/5/6/70`（未知 `schema --command` 为 `3`），详细参数与 JSON 字段见 [CLI.md](CLI.md)。`pixel-ai` 只监听 `127.0.0.1`，工具只操作内存文档、不接受文件路径；QA 复用 `pixel-qa`，命令直通工具从 `pixel-core::schema` 派生输入 schema，详见 [MCP.md](MCP.md)。
 
 ## Web 壳模块（`src/web`）
 

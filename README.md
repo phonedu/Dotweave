@@ -117,6 +117,7 @@
 | 数据、备份、跨设备与恢复 | [数据与同步](docs/DATA-AND-SYNC.md) · [恢复与排障](docs/RECOVERY.md) · [已知限制](docs/LIMITS.md) |
 | 架构、文件格式与界面系统 | [架构](docs/ARCHITECTURE.md) · [文件格式](docs/FORMAT.md) · [UI 系统](docs/UI-SYSTEM.md) |
 | 无头 CLI、命令 Schema 与 QA 批处理 | [CLI 契约](docs/CLI.md)（源码构建，不随安装包分发） |
+| 本地 MCP 与工具调用 | [MCP 契约](docs/MCP.md)（`pixel-ai` 源码构建、仅回环、不随安装包分发） |
 | 主题仓库 | [Pixweft-themes](https://github.com/phonedu/Pixweft-themes)（打开设置外观页默认拉取安装；也可下载 `theme.json` 手动导入） |
 | 开发、扩展、测试与发布 | [贡献指南](CONTRIBUTING.md) · [扩展指南](docs/EXTENDING.md) · [测试与性能](docs/TESTING.md) · [发布](docs/RELEASING.md) |
 | 全部文档索引 | [docs/README.md](docs/README.md) |
@@ -139,6 +140,7 @@ npm run serve:web        # 本地 HTTPS 服务；--http 走 8123（无 Service W
 
 ```bash
 npm run check            # 静态/文档/隐私/公开面/UI/命令总线/同步/Rust 全部门禁
+npm run test:ai          # 本地 MCP 30 条离线评测（先构建 pixel-ai）
 npm run test:e2e         # 先 build:web，再跑无头浏览器验收
 npm run check:full       # check + test:e2e
 npm run check:desktop    # 桌面壳静态检查 + clippy + 单测
@@ -161,6 +163,8 @@ npm run build:android    # Android arm64 自签 APK（需签名环境与 Android
 │  │  ├─ pixel-desktop     # Tauri v2 桌面/Android 壳（原生对话框与 SAF）
 │  │  ├─ pixel-tools       # 画笔/填充/选区工具算法
 │  │  ├─ pixel-wasm        # 浏览器/壳 Session 门面
+│  │  ├─ pixel-qa          # CLI/MCP 共享只读 QA 报告
+│  │  ├─ pixel-ai          # 本地回环 MCP 服务
 │  │  └─ pixel-cli         # CLI 测试/工具入口
 │  └─ web/                 # 原生 ES module Web 壳（三端共用）
 ├─ scripts/                # 门禁、浏览器验收、本地服务与发布脚本
