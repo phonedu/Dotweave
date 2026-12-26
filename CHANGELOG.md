@@ -7,6 +7,7 @@
 ### 新增
 
 - 无头 CLI（`pixel-cli`，源码构建，未随安装包分发）新增 `qa <file>` 与 `batch <file> --out-dir <dir>`：`qa` 输出单个 QA JSON（结构检查、逐帧透明/不透明统计、警告/错误、`ok`），`batch` 一次完成 QA、所选帧 PNG 与精灵表 PNG+JSON 导出并输出包含 SHA-256 的单个 JSON；复用现有渲染与精灵表预设/模板/内边距/外扩语义，只读打开工程不修改 `.pxproj`，新增 QA 失败退出码 `6`（`qa`/`batch` 失败时仍向 stdout 输出 JSON）。细节见 `docs/CLI.md`。
+- 命令契约导出：`pixel-core` 从 `Edit` 与 `COMMAND_VERSIONS` 生成 Draft 2020-12 JSON Schema（完整信封与 47 条命令的 id、接受版本、参数字段/必需项/枚举/范围）；新增 `pixel-cli schema [--command <id>]` 输出单个 JSON，未知命令退出 `3`；WASM 导出 `command_schema_json()` / `command_schema_for_json(id)` 复用同一生成函数。细节见 `docs/CLI.md`。
 
 ## 0.1.13 — 2026-12-26
 

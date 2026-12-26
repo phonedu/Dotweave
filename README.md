@@ -116,7 +116,7 @@
 | 上手使用、功能概念与 FAQ | [上手指南](docs/USER-GUIDE.md) · [功能与概念](docs/FEATURES.md) · [FAQ](docs/FAQ.md) |
 | 数据、备份、跨设备与恢复 | [数据与同步](docs/DATA-AND-SYNC.md) · [恢复与排障](docs/RECOVERY.md) · [已知限制](docs/LIMITS.md) |
 | 架构、文件格式与界面系统 | [架构](docs/ARCHITECTURE.md) · [文件格式](docs/FORMAT.md) · [UI 系统](docs/UI-SYSTEM.md) |
-| 无头 CLI 与 QA 批处理 | [CLI 契约](docs/CLI.md)（源码构建，不随安装包分发） |
+| 无头 CLI、命令 Schema 与 QA 批处理 | [CLI 契约](docs/CLI.md)（源码构建，不随安装包分发） |
 | 主题仓库 | [Pixweft-themes](https://github.com/phonedu/Pixweft-themes)（打开设置外观页默认拉取安装；也可下载 `theme.json` 手动导入） |
 | 开发、扩展、测试与发布 | [贡献指南](CONTRIBUTING.md) · [扩展指南](docs/EXTENDING.md) · [测试与性能](docs/TESTING.md) · [发布](docs/RELEASING.md) |
 | 全部文档索引 | [docs/README.md](docs/README.md) |

@@ -11,6 +11,7 @@
 //! `cel.clear_rect` v2, whose `rect` has always been in cel-image coordinates;
 //! its mask uses the same image space so the two stay aligned.
 
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::error::Error;
@@ -25,7 +26,7 @@ use crate::image::MAX_CEL_PIXELS;
 /// `index % 8` of byte `index / 8`, least-significant bit first. The hex string
 /// is that byte array (`ceil(pixels / 8) * 2` characters); padding bits in the
 /// last byte are ignored.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct SelectionMask {
     bounds: IRect,
     #[serde(default, skip_serializing_if = "Option::is_none")]

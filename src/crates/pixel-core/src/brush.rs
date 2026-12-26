@@ -4,6 +4,7 @@
 //! expands the submitted center points itself so scripts/replays get the same
 //! result without reimplementing the geometry.
 
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::error::Error;
@@ -12,7 +13,7 @@ use crate::error::Error;
 pub const MAX_BRUSH_SIZE: u32 = 64;
 
 /// Brush footprint.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum BrushShape {
     /// Axis-aligned square (the historical brush).
@@ -22,14 +23,16 @@ pub enum BrushShape {
 }
 
 /// Brush parameters carried by `cel.stroke`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct BrushSpec {
     /// Brush side in canvas pixels, `1..=64`.
+    #[schemars(range(min = 1, max = 64))]
     pub size: u32,
     /// Footprint shape.
     pub shape: BrushShape,
     /// Stroke opacity `0..=255`. Paint multiplies the command colour alpha by
     /// this; erase uses it as strength (see `erase`).
+    #[schemars(range(min = 0, max = 255))]
     pub opacity: u8,
     /// Erase mode. When true the command computes
     /// `a' = round(a * (255 - opacity) / 255)` per covered pixel instead of painting

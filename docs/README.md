@@ -20,7 +20,7 @@ Pixweft的公开文档分为用户文档与开发者文档；全部文档自包�
 |---|---|
 | [../CONTRIBUTING.md](../CONTRIBUTING.md) | 环境、构建、门禁、提交/DCO、评审约定 |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | 分层、crate 与 Web 模块、数据模型、命令总线、渲染、存储、UI 架构 |
-| [CLI.md](CLI.md) | 无头 `pixel-cli`：子命令、JSON 输出、QA 检查、批处理与精灵表参数、退出码 |
+| [CLI.md](CLI.md) | 无头 `pixel-cli`：子命令、JSON 输出、QA 检查、批处理与精灵表参数、命令 JSON Schema、退出码 |
 | [SYNC.md](SYNC.md) | 同步模块的开发者说明：身份/指纹、v2 状态、provider 契约、三态决策/守卫与测试边界 |
 | [FORMAT.md](FORMAT.md) | `.pxproj` 公开格式、schema 版本/上限、导出格式、哈希与追踪 ID |
 | [UI-SYSTEM.md](UI-SYSTEM.md) | 设计令牌、原语、组件、布局、输入/触控规则与门禁 |

@@ -1,7 +1,7 @@
 //! `pixel-cli` — headless CLI for Pixweft.
 //!
 //! Subcommands: `inspect`, `export`, `qa`, `batch`, `verify-watermark`,
-//! `version`.
+//! `schema`, `version`.
 //!
 //! Contract (see `docs/ARCHITECTURE.md` and `docs/CLI.md`):
 //!
@@ -16,7 +16,9 @@
 //!   error (project missing/corrupt), `4` output error (target exists without
 //!   `--overwrite`, or write failure), `5` render/export error, `6` QA check
 //!   failed, `70` internal.
-//! - `inspect`, `export`, `qa`, and `batch` never modify the source `.pxproj`.
+//! - `inspect`, `export`, `qa`, `batch`, `schema`, and `verify-watermark`
+//!   never modify the source `.pxproj` (only `schema` takes no file). An unknown
+//!   `schema --command` id is an input error (exit `3`).
 
 use std::collections::HashSet;
 use std::fs;
@@ -195,6 +197,12 @@ enum Command {
     VerifyWatermark {
         /// Path to the PNG/APNG file.
         file: std::path::PathBuf,
+    },
+    /// Print the JSON Schema (Draft 2020-12) for the wire command envelope.
+    Schema {
+        /// Restrict output to a single command id (for example `cel.stroke`).
+        #[arg(long)]
+        command: Option<String>,
     },
     /// Print the CLI name and version as JSON.
     Version,
@@ -475,6 +483,15 @@ fn run_version() -> Result<String, CliError> {
         version: env!("CARGO_PKG_VERSION"),
     };
     to_json(&output, "version")
+}
+
+fn run_schema(command: Option<&str>) -> Result<String, CliError> {
+    let schema = match command {
+        Some(id) => pixel_core::schema::command_schema_for(id)
+            .ok_or_else(|| CliError::Input(format!("unknown command `{id}`")))?,
+        None => pixel_core::schema::command_schema(),
+    };
+    to_json(&schema, "schema")
 }
 
 fn run_verify_watermark(file: &Path) -> Result<String, CliError> {
@@ -1209,6 +1226,7 @@ fn main() -> ExitCode {
             template,
         })),
         Command::VerifyWatermark { file } => finish(run_verify_watermark(&file)),
+        Command::Schema { command } => finish(run_schema(command.as_deref())),
         Command::Version => finish(run_version()),
     }
 }

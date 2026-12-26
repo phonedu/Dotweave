@@ -602,6 +602,22 @@ fn composite_pixel_over_background(pixel: [u8; 4], background: Color) -> [u8; 4]
     ]
 }
 
+/// JSON Schema (Draft 2020-12) for the full wire command envelope.
+///
+/// Uses the same `pixel_core::schema` generator as `pixel-cli schema`.
+#[wasm_bindgen]
+pub fn command_schema_json() -> String {
+    pixel_core::schema::command_schema().to_string()
+}
+
+/// JSON Schema restricted to one registered command id; errors on unknown ids.
+#[wasm_bindgen]
+pub fn command_schema_for_json(command_id: &str) -> Result<String, JsError> {
+    pixel_core::schema::command_schema_for(command_id)
+        .map(|schema| schema.to_string())
+        .ok_or_else(|| err(format!("unknown command `{command_id}`")))
+}
+
 #[wasm_bindgen]
 pub struct Session {
     editor: Editor,

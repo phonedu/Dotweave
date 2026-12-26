@@ -1,10 +1,11 @@
 //! Layer blend modes. These are separable RGB blends; alpha compositing is
 //! handled by the renderer with the same formulas for canvas, PNG and export.
 
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 /// Supported layer/group blend modes.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum BlendMode {
     #[default]

@@ -4,6 +4,7 @@
 //! (suitable for serialization at the MCP layer); apply/revert logic lives in
 //! [`crate::command`].
 
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::brush::BrushSpec;
@@ -27,7 +28,7 @@ fn is_zero_u8(value: &u8) -> bool {
 /// Serialized form (adjacently tagged):
 /// `{ "id": "cel.paint_pixels", "params": { … } }`. The per-command version
 /// lives in the envelope ([`crate::wire`]), not in this enum.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "id", content = "params")]
 pub enum Edit {
     /// Add a layer. `index: None` appends to the top; `index == len` also
@@ -53,11 +54,16 @@ pub enum Edit {
         name: Option<String>,
         visible: Option<bool>,
         locked: Option<bool>,
+        #[schemars(range(min = 0, max = 255))]
         opacity: Option<u8>,
     },
     /// Set or clear a layer/group color label (`0..=7`).
     #[serde(rename = "layer.set_color")]
-    LayerSetColor { id: LayerId, color: Option<u8> },
+    LayerSetColor {
+        id: LayerId,
+        #[schemars(range(min = 0, max = 7))]
+        color: Option<u8>,
+    },
     /// Set a layer/group blend mode.
     #[serde(rename = "layer.set_blend")]
     LayerSetBlend {
@@ -118,7 +124,11 @@ pub enum Edit {
     FrameReorderAfter { id: FrameId, after: FrameId },
     /// Set a frame's duration. The range is `1..=60_000` ms; 0 is rejected.
     #[serde(rename = "frame.set_duration")]
-    FrameSetDuration { id: FrameId, duration_ms: u32 },
+    FrameSetDuration {
+        id: FrameId,
+        #[schemars(range(min = 1, max = 60000))]
+        duration_ms: u32,
+    },
 
     /// Add an animation tag. `id: Some` requests a stable id; omit to get `T#`.
     #[serde(rename = "tag.add")]
@@ -195,6 +205,7 @@ pub enum Edit {
         /// Per-channel tolerance (0 = exact match). Omitted at 0 so old v1
         /// payload bytes stay unchanged.
         #[serde(default, skip_serializing_if = "is_zero_u8")]
+        #[schemars(range(min = 0, max = 255))]
         tolerance: u8,
     },
     /// Clear (make transparent) a rectangular region of a cel.
@@ -303,6 +314,7 @@ pub enum Edit {
         target: IRect,
         flip_x: bool,
         flip_y: bool,
+        #[schemars(range(min = 0, max = 3))]
         quarter: u8,
     },
     /// Crop the whole document to a selection: the canvas becomes the mask
@@ -313,7 +325,9 @@ pub enum Edit {
     /// Resize the canvas, placing the old canvas origin at `offset`.
     #[serde(rename = "canvas.resize")]
     CanvasResize {
+        #[schemars(range(min = 1, max = 1024))]
         width: u32,
+        #[schemars(range(min = 1, max = 1024))]
         height: u32,
         offset: IVec2,
     },
@@ -323,13 +337,21 @@ pub enum Edit {
     /// Scale the whole document by `numerator / denominator` with nearest
     /// neighbour sampling.
     #[serde(rename = "canvas.scale")]
-    CanvasScale { numerator: u32, denominator: u32 },
+    CanvasScale {
+        #[schemars(range(min = 1, max = 16))]
+        numerator: u32,
+        #[schemars(range(min = 1, max = 16))]
+        denominator: u32,
+    },
     /// Mirror the whole document horizontally or vertically.
     #[serde(rename = "canvas.flip")]
     CanvasFlip { horizontal: bool },
     /// Rotate the whole document clockwise by 0–3 quarter turns.
     #[serde(rename = "canvas.rotate")]
-    CanvasRotate { quarter: u8 },
+    CanvasRotate {
+        #[schemars(range(min = 0, max = 3))]
+        quarter: u8,
+    },
 
     /// Link the source cel to the target cel's pixels. Both must exist on the
     /// same layer; linking discards the source's own pixels (undo restores
@@ -360,11 +382,15 @@ pub enum Edit {
     PaletteMove { from: usize, to: usize },
     /// Replace the whole palette (used by `.gpl` import); 0..=32 colors.
     #[serde(rename = "palette.replace")]
-    PaletteReplace { colors: Vec<Color> },
+    PaletteReplace {
+        #[schemars(length(max = 32))]
+        colors: Vec<Color>,
+    },
     /// Set/clear palette `.gpl` metadata (name and column count).
     #[serde(rename = "palette.set_meta")]
     PaletteSetMeta {
         name: Option<String>,
+        #[schemars(range(min = 1, max = 32))]
         columns: Option<u8>,
     },
 }

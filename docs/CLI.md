@@ -13,14 +13,14 @@ Windows 下可执行文件为 `src\target\debug\pixel-cli.exe`。
 ## 全局约定
 
 - **输出**：除顶层 `--version`/`-V` 外，成功时 `stdout` 恰好输出一个 JSON 文档，`stderr` 只放诊断信息。`qa` 与 `batch` 在 QA 失败时也会向 `stdout` 输出一个完整 JSON 报告，并以退出码 `6` 结束；其它失败只在 `stderr` 输出原因。
-- **源文件只读**：`inspect`、`export`、`qa`、`batch` 都不会修改输入 `.pxproj` 的字节或 mtime。
+- **源文件只读**：`inspect`、`export`、`qa`、`batch` 都不会修改输入 `.pxproj` 的字节或 mtime；`verify-watermark` 与 `schema` 不读取工程文件。
 - **退出码**：
 
 | 退出码 | 含义 |
 |---|---|
 | `0` | 成功 |
 | `2` | 命令行用法/参数错误（clap） |
-| `3` | 输入错误：工程缺失、损坏或无法读取 |
+| `3` | 输入错误：工程缺失、损坏、无法读取，或 `schema --command` 指定了未知命令 ID |
 | `4` | 输出错误：目标已存在且未加 `--overwrite`，或写入失败 |
 | `5` | 渲染/导出错误：帧越界、非法渲染或精灵表参数等 |
 | `6` | QA 检查失败（`qa` / `batch` 专用） |
@@ -117,6 +117,12 @@ Windows 下可执行文件为 `src\target\debug\pixel-cli.exe`。
 
 `outputs[].kind` 为 `framePng`、`spriteSheetPng` 或 `spriteSheetJson`；`bytes` 与 `sha256` 对应实际写入文件的字节数与 SHA-256。`outputs` 中的 `frameIndex` 仅单帧 PNG 条目提供。
 
+### `schema [--command <id>]`
+
+输出由 `pixel-core` 从 `Edit` 与 `COMMAND_VERSIONS` 生成的命令信封 JSON Schema（Draft 2020-12），成功时 `stdout` 为单个 JSON。默认覆盖当前全部 47 条命令；`--command <id>` 只导出指定命令，并裁剪未被引用的 `$defs`。未知命令 ID 退出 `3`，`stdout` 为空。
+
+Schema 根包含 `$schema`、`type`、`oneOf` 与 `$defs`：每条命令分支描述完整信封（必需 `id`、`version`、`params`，可选 `expected_revision`），其中 `version` 列出该命令接受的线格式版本，`params` 包含字段、必需项、枚举与数值范围（如画笔尺寸 `1..=64`、帧时长 `1..=60000`、图层色标 `0..=7`）。WASM 导出 `command_schema_json()` 与 `command_schema_for_json(id)` 复用同一生成函数，不维护第二份手写命令清单。
+
 ### `verify-watermark <file>`
 
 检查 Pixweft 导出的 PNG/APNG 中是否带有不可见追踪 ID，返回 `found` 与 `exportId`；不可读 PNG 退出 `3`。
@@ -125,4 +131,4 @@ Windows 下可执行文件为 `src\target\debug\pixel-cli.exe`。
 
 - 不提供编辑/绘制命令、不修改工程、不写作者元数据/可见署名/追踪 ID，也不导出 GIF、APNG、交付档案 ZIP 或 `.aseprite`。
 - 不把 CLI 打包进安装包或发布流水线；是否随版本分发单独评估。
-- 尚未提供命令 schema 导出、脚本宿主或 MCP 接口。
+- 尚未提供脚本宿主或 MCP 接口。

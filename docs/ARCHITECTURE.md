@@ -23,16 +23,16 @@ IO/存储层（pixel-io + Web storage/sync）
 
 | crate | 职责 |
 |---|---|
-| `pixel-core` | 文档/图层/帧/Cel/标签/调色板/SelectionMask/Image；`Edit` 命令与 `Editor`/History；文档哈希与不变量；`composite` 纯合成原语（混合模式、组缓冲、预算） |
+| `pixel-core` | 文档/图层/帧/Cel/标签/调色板/SelectionMask/Image；`Edit` 命令与 `Editor`/History；`schema` 命令 JSON Schema 生成；文档哈希与不变量；`composite` 纯合成原语（混合模式、组缓冲、预算） |
 | `pixel-ops` | 兼容层：仅 re-export `pixel-core::composite`，保留既有渲染/导出调用路径 |
 | `pixel-tools` | 画笔扩张、选区 mask、填充/Lasso 等算法 |
 | `pixel-render` | CPU 合成、区域合成、洋葱预览、PNG/GIF/APNG/精灵表编码 |
 | `pixel-io` | `.pxproj` manifest/容器/版本校验/上限、PNG 解码、作者元数据、可见署名与追踪 ID |
 | `pixel-desktop` | Tauri v2 桌面/Android 壳：加载 `src/web`、原生文件对话框与原子保存、Android SAF content URI JNI 桥、CSP/capability 最小化；独立 `check:desktop` |
-| `pixel-wasm` | `Session` 门面：渲染、编辑、导出、查询 API（浏览器与桌面/Android WebView 共用） |
-| `pixel-cli` | CLI 工具/测试入口（与 core 同源）：`inspect`、`export`、`qa`、`batch`、`verify-watermark`、`version` |
+| `pixel-wasm` | `Session` 门面：渲染、编辑、导出、查询 API（浏览器与桌面/Android WebView 共用）；`command_schema_json` / `command_schema_for_json` 同源 schema 导出 |
+| `pixel-cli` | CLI 工具/测试入口（与 core 同源）：`inspect`、`export`、`qa`、`batch`、`schema`、`verify-watermark`、`version` |
 
-`pixel-cli` 的 `qa` 与 `batch` 只读打开工程，复用 `pixel-core`/`pixel-render` 的合成与 `encode_sprite_sheet`，不经过编辑命令总线也不修改 `.pxproj`；`stdout` 单 JSON、退出码 `0/2/3/4/5/6/70`，详细参数与 JSON 字段见 [CLI.md](CLI.md)。
+`pixel-cli` 的 `qa` 与 `batch` 只读打开工程，复用 `pixel-core`/`pixel-render` 的合成与 `encode_sprite_sheet`，不经过编辑命令总线也不修改 `.pxproj`；`schema` 只读 `pixel-core::schema` 生成器；`stdout` 单 JSON、退出码 `0/2/3/4/5/6/70`（未知 `schema --command` 为 `3`），详细参数与 JSON 字段见 [CLI.md](CLI.md)。
 
 ## Web 壳模块（`src/web`）
 
@@ -88,6 +88,7 @@ Cel: id, layer, frame, offset(x,y), image, linkGroup(Option)
 - UI/CLI 只通过 `Editor::dispatch`（wasm `dispatch_json`）修改文档；壳层直接改像素/图层会被 `check:commands` 拦截。
 - 命令是 `Edit` 枚举，序列化 id 为 `domain.action`（如 `cel.paint_pixels`、`cel.stroke`、`layer.add`、`layer.ungroup`、`layer.merge_down`、`layer.flatten`、`frame.reorder_after`、`tag.add`、`canvas.crop_to_selection`），带逐命令版本表 `COMMAND_VERSIONS` 与 `Edit::IDS` 清单。
 - 信封：`{"version":<命令版本>,"id":"cel.paint_pixels","params":{…}}`，可选 `expected_revision`。未知信封/参数键忽略；缺参/错类型/未知命令/版本不符返回结构化错误 `{ok:false,error:{code,message}}`（`invalid / unknown_command / unsupported_version / conflict / not_found`）。
+- 机器契约：`pixel-core::schema` 从 `Edit` 与 `COMMAND_VERSIONS` 生成 Draft 2020-12 JSON Schema（完整信封与全部命令的 id/接受版本/params 约束）；`pixel-cli schema [--command <id>]` 与 wasm `command_schema_json` / `command_schema_for_json` 共用同一生成函数，不维护第二份手写命令清单。
 - 事务：单命令或 `begin/commit/rollback_transaction`；一个事务=一步撤销；批量操作（链接、时长、粘贴、形状等）在同一事务内；向下合并与整平图层本身是单条命令（`layer.merge_down` / `layer.flatten`），一次 `dispatch` 即一步撤销，合成复用 `pixel-core::composite`，失败时恢复整文档快照不留半合并状态。
 - 预览：笔/形状/移动预览是会话状态，不写文档/历史；`Session::render` 只合成受影响区域。
 - 撤销/重做：默认 100 事务 / 64 MB；失败原子（在副本上执行，成功才换回）；链接 Cel 使用共享图像 copy-on-write；历史不持久化。

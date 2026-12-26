@@ -1,5 +1,6 @@
 //! Geometry primitives used by the document model.
 
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 /// 2D canvas size in pixels.
@@ -19,7 +20,7 @@ impl Size2 {
 }
 
 /// 2D integer vector, used for cel offsets and canvas coordinates.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize, JsonSchema)]
 pub struct IVec2 {
     /// Horizontal component.
     pub x: i32,
@@ -38,7 +39,7 @@ impl IVec2 {
 }
 
 /// Axis-aligned integer rectangle. `(x, y)` is the top-left corner.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
 pub struct IRect {
     /// Left edge.
     pub x: i32,

@@ -829,3 +829,188 @@ fn batch_qa_failure_exits_6_without_writing_files() {
     assert_eq!(v["outputs"].as_array().unwrap().len(), 0);
     assert!(!out_dir.exists(), "QA failure must not write outputs");
 }
+
+// ---- schema ---------------------------------------------------------------
+
+fn schema_branch<'a>(schema: &'a serde_json::Value, id: &str) -> Option<&'a serde_json::Value> {
+    schema["oneOf"]
+        .as_array()?
+        .iter()
+        .find(|branch| branch["properties"]["id"]["enum"][0].as_str() == Some(id))
+}
+
+#[test]
+fn schema_outputs_all_commands_with_registry_versions_and_constraints() {
+    let out = run(&["schema"]);
+    assert_eq!(out.code, 0, "stderr: {}", out.stderr);
+    assert!(
+        out.stderr.is_empty(),
+        "stderr should be empty: {}",
+        out.stderr
+    );
+    assert_eq!(
+        out.stdout.trim().lines().count(),
+        1,
+        "schema stdout must be exactly one JSON document"
+    );
+
+    let schema = json_stdout(&out);
+    assert_eq!(schema["$schema"], pixel_core::schema::DIALECT);
+    assert_eq!(schema["type"], "object");
+    let branches = schema["oneOf"].as_array().unwrap();
+    assert_eq!(branches.len(), 47);
+    assert_eq!(branches.len(), pixel_core::Edit::IDS.len());
+
+    for (index, id) in pixel_core::Edit::IDS.iter().enumerate() {
+        let branch = &branches[index];
+        assert_eq!(
+            branch["properties"]["id"]["enum"][0].as_str(),
+            Some(*id),
+            "command order/id mismatch at {index}"
+        );
+        let required = branch["required"].as_array().unwrap();
+        for field in ["id", "version", "params"] {
+            assert!(
+                required.iter().any(|item| item.as_str() == Some(field)),
+                "{id} must require {field}"
+            );
+        }
+        let expected_versions: Vec<u64> = (1..=2u32)
+            .filter(|version| pixel_core::Edit::accepts_version(id, *version))
+            .map(u64::from)
+            .collect();
+        let actual_versions: Vec<u64> = branch["properties"]["version"]["enum"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|value| value.as_u64().unwrap())
+            .collect();
+        assert_eq!(actual_versions, expected_versions, "versions for {id}");
+        assert_eq!(
+            branch["properties"]["params"]["type"], "object",
+            "params type for {id}"
+        );
+        let expected_revision = &branch["properties"]["expected_revision"];
+        assert_eq!(expected_revision["minimum"].as_f64(), Some(0.0));
+        assert!(expected_revision["type"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|kind| kind == "integer"));
+        assert!(expected_revision["type"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|kind| kind == "null"));
+    }
+
+    let stroke = schema_branch(&schema, "cel.stroke").unwrap();
+    let stroke_params = &stroke["properties"]["params"];
+    let stroke_required = stroke_params["required"].as_array().unwrap();
+    for field in ["brush", "color", "frame", "layer", "points"] {
+        assert!(stroke_required
+            .iter()
+            .any(|item| item.as_str() == Some(field)));
+    }
+    assert_eq!(
+        stroke_params["properties"]["brush"]["$ref"],
+        "#/$defs/BrushSpec"
+    );
+    let defs = &schema["$defs"];
+    let brush = &defs["BrushSpec"]["properties"];
+    assert_eq!(brush["size"]["minimum"].as_f64(), Some(1.0));
+    assert_eq!(brush["size"]["maximum"].as_f64(), Some(64.0));
+    assert_eq!(brush["opacity"]["minimum"].as_f64(), Some(0.0));
+    assert_eq!(brush["opacity"]["maximum"].as_f64(), Some(255.0));
+    assert_eq!(
+        defs["BrushShape"]["oneOf"][0]["enum"][0].as_str(),
+        Some("square")
+    );
+    assert_eq!(
+        defs["Color"]["properties"]["r"]["maximum"].as_f64(),
+        Some(255.0)
+    );
+
+    let duration = schema_branch(&schema, "frame.set_duration").unwrap();
+    let duration_versions: Vec<u64> = duration["properties"]["version"]["enum"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|value| value.as_u64().unwrap())
+        .collect();
+    assert_eq!(duration_versions, vec![1]);
+    let duration_param = &duration["properties"]["params"]["properties"]["duration_ms"];
+    assert_eq!(duration_param["minimum"].as_f64(), Some(1.0));
+    assert_eq!(duration_param["maximum"].as_f64(), Some(60_000.0));
+
+    let layer_color = &schema_branch(&schema, "layer.set_color").unwrap()["properties"]["params"]
+        ["properties"]["color"];
+    assert_eq!(layer_color["maximum"].as_f64(), Some(7.0));
+    assert!(layer_color["type"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|kind| kind == "null"));
+
+    let layer_add_versions: Vec<u64> = schema_branch(&schema, "layer.add").unwrap()["properties"]
+        ["version"]["enum"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|value| value.as_u64().unwrap())
+        .collect();
+    assert_eq!(layer_add_versions, vec![1, 2]);
+    assert_eq!(
+        schema_branch(&schema, "layer.flatten").unwrap()["properties"]["params"]["type"],
+        "object"
+    );
+}
+
+#[test]
+fn schema_command_filters_single_command_and_prunes_definitions() {
+    let out = run(&["schema", "--command", "cel.stroke"]);
+    assert_eq!(out.code, 0, "stderr: {}", out.stderr);
+    assert!(out.stderr.is_empty());
+    assert_eq!(out.stdout.trim().lines().count(), 1);
+    let schema = json_stdout(&out);
+    assert_eq!(schema["title"], "Pixweft command: cel.stroke");
+    let branches = schema["oneOf"].as_array().unwrap();
+    assert_eq!(branches.len(), 1);
+    assert_eq!(
+        branches[0]["properties"]["id"]["enum"][0].as_str(),
+        Some("cel.stroke")
+    );
+    let defs = schema["$defs"].as_object().unwrap();
+    for name in ["BrushSpec", "BrushShape", "Color", "SelectionMask", "IRect"] {
+        assert!(
+            defs.contains_key(name),
+            "missing reachable definition {name}"
+        );
+    }
+    assert!(!defs.contains_key("BlendMode"));
+
+    let flatten_out = run(&["schema", "--command", "layer.flatten"]);
+    assert_eq!(flatten_out.code, 0, "stderr: {}", flatten_out.stderr);
+    let flatten = json_stdout(&flatten_out);
+    assert_eq!(flatten["oneOf"].as_array().unwrap().len(), 1);
+    assert!(flatten.get("$defs").is_none());
+}
+
+#[test]
+fn schema_unknown_command_exits_3_and_missing_value_exits_2() {
+    let unknown = run(&["schema", "--command", "no.such.command"]);
+    assert_eq!(unknown.code, 3, "stderr: {}", unknown.stderr);
+    assert!(
+        unknown.stdout.is_empty(),
+        "failure must not print schema JSON"
+    );
+    assert!(
+        unknown.stderr.contains("unknown command") && unknown.stderr.contains("no.such.command"),
+        "stderr: {}",
+        unknown.stderr
+    );
+
+    let missing = run(&["schema", "--command"]);
+    assert_eq!(missing.code, 2, "clap usage error");
+    assert!(missing.stdout.is_empty());
+}

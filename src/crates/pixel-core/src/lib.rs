@@ -26,6 +26,7 @@ pub mod hash;
 pub mod history;
 pub mod image;
 pub mod palette;
+pub mod schema;
 pub mod selection;
 pub mod wire;
 
