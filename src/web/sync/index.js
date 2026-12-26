@@ -42,6 +42,7 @@ import {
 import { conflictRemoteKey, isConflictRemoteKey, planBackendSync, planProjectSync } from './core.js';
 import {
   classifyPlan,
+  deferBackgroundDownloads,
   previewItems,
   skipReason,
   summarizePlans,
@@ -938,12 +939,14 @@ export async function syncLibrary({ projects = [], confirm = false } = {}, { sto
     // one remote file instead of importing the same work twice.
     const localProjects = projects.map((project) => {
       const base = baselines[project.projectId];
+      const openInBackground = Boolean(project.openInBackground);
       if (base) {
         return {
           projectId: project.projectId,
           name: project.name,
           hash: project.hash,
           dirty: Boolean(project.dirty),
+          openInBackground,
         };
       }
       let key = project.projectId;
@@ -957,9 +960,16 @@ export async function syncLibrary({ projects = [], confirm = false } = {}, { sto
         name: project.name,
         hash: project.hash,
         dirty: Boolean(project.dirty),
+        openInBackground,
       };
     });
-    const { plans } = planBackendSync({ localProjects, remoteFiles, baselines });
+    // A pull for a project still open in a background tab is deferred: its
+    // local record must stay as the tab's canvas until that tab closes,
+    // otherwise the next save from the tab would push stale bytes back.
+    const plans = deferBackgroundDownloads(
+      planBackendSync({ localProjects, remoteFiles, baselines }).plans,
+      localProjects
+    );
     const names = Object.fromEntries(projects.map((project) => [project.projectId, project.name]));
     const summary = summarizePlans(plans);
     const firstSync = Object.keys(baselines).length === 0;
@@ -982,7 +992,8 @@ export async function syncLibrary({ projects = [], confirm = false } = {}, { sto
     const skipped = [];
 
     for (const plan of plans) {
-      const { kind } = classifyPlan(plan);
+      const classified = classifyPlan(plan);
+      const { kind } = classified;
       const project = projectById.get(plan.projectId) || null;
       const name = project?.name || plan.projectId;
 
@@ -1010,7 +1021,7 @@ export async function syncLibrary({ projects = [], confirm = false } = {}, { sto
       if (kind === LIBRARY_ACTION.UPLOAD) {
         const bytes = project?.bytes;
         if (!bytes) {
-          skipped.push({ projectId: plan.projectId, name, reason: '本机内容不可用', action: plan.action });
+          skipped.push({ projectId: plan.projectId, name, reason: '本机内容不可用', action: plan.action, code: 'missing-bytes' });
           continue;
         }
         try {
@@ -1091,7 +1102,13 @@ export async function syncLibrary({ projects = [], confirm = false } = {}, { sto
         continue;
       }
 
-      skipped.push({ projectId: plan.projectId, name, reason: skipReason(plan), action: plan.action });
+      skipped.push({
+        projectId: plan.projectId,
+        name,
+        reason: skipReason(plan),
+        action: plan.action,
+        code: classified.reason,
+      });
     }
 
     const result = {

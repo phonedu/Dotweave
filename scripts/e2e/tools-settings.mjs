@@ -1436,4 +1436,280 @@ export async function run(ctx) {
         await closeSettings(page);
       }
     });
+    await runStep("closing a background tab with unsaved edits saves that tab first", async () => {
+      const readRecord = (recordId) => page.evaluate((id) => new Promise((resolve, reject) => {
+        const req = indexedDB.open("pixeltool");
+        req.onsuccess = () => {
+          const db = req.result;
+          const tx = db.transaction("projects", "readonly");
+          const get = tx.objectStore("projects").get(id);
+          tx.oncomplete = () => {
+            db.close();
+            resolve(get.result ? { bytes: Array.from(get.result.bytes), updatedAt: get.result.updatedAt } : null);
+          };
+          tx.onerror = () => reject(tx.error);
+        };
+        req.onerror = () => reject(req.error);
+      }), recordId);
+      await page.evaluate(() => localStorage.removeItem("pixeltool:sync:v2:secrets"));
+      await newCanvas(page, 16, 16, "bg-close-unsaved");
+      await openTool(page, "pencil");
+      await saveNow(page);
+      const before = await page.evaluate(() => ({
+        projectId: window.__pt.session().project_id(),
+        docId: window.__pt.activeDocId(),
+      }));
+      const beforeRec = await readRecord(before.projectId);
+      // Paint one pixel and open a new tab in the same task: the autosave
+      // timer (300 ms) has not fired yet, so the old tab stays dirty in the
+      // background with an unsaved stroke.
+      await page.evaluate(() => {
+        const view = document.querySelector("#view");
+        const r = window.__pt.canvasRect();
+        const box = view.getBoundingClientRect();
+        const zoom = window.__pt.ui.zoom;
+        const px = box.left + r.x + (3 + 0.5) * zoom;
+        const py = box.top + r.y + (3 + 0.5) * zoom;
+        const send = (type) => view.dispatchEvent(new PointerEvent(type, {
+          bubbles: true,
+          cancelable: true,
+          pointerId: 31,
+          pointerType: "pen",
+          isPrimary: true,
+          button: 0,
+          buttons: type === "pointerup" ? 0 : 1,
+          clientX: px,
+          clientY: py,
+        }));
+        send("pointerdown");
+        send("pointerup");
+        document.querySelector("#doc-new-tab").click();
+      });
+      await page.waitForFunction(
+        (id) => window.__pt.docs().length === 2 && window.__pt.activeDocId() !== id,
+        before.docId,
+        { timeout: 10000 }
+      );
+      const docs = await page.evaluate(() => window.__pt.docs());
+      const dirtyBackground = docs.find((doc) => doc.id === before.docId);
+      assert(dirtyBackground && dirtyBackground.dirty === true, `background tab was not left dirty: ${JSON.stringify(docs)}`);
+      // Work and save in the new active tab so it becomes the last-opened project.
+      await clickCanvasPixel(page, 4, 4);
+      await saveNow(page);
+      const projectB = await page.evaluate(() => ({
+        projectId: window.__pt.session().project_id(),
+        last: localStorage.getItem("pixeltool:last"),
+      }));
+      assert(projectB.projectId && projectB.projectId !== before.projectId, "new tab reused the background project id");
+      assert(projectB.last === projectB.projectId, `last-opened project was ${projectB.last}, expected ${projectB.projectId}`);
+      // Close the dirty background tab: it must save its own document first.
+      await page.locator("#doc-tab-list .doc-tab").nth(0).locator(".doc-tab-close").click();
+      await page.waitForFunction(() => window.__pt.docs().length === 1, undefined, { timeout: 10000 });
+      const afterRec = await readRecord(before.projectId);
+      assert(afterRec, "background project record disappeared");
+      assert(afterRec.bytes.join(",") !== beforeRec.bytes.join(","), "closing the background tab dropped its unsaved stroke");
+      assert(afterRec.updatedAt !== beforeRec.updatedAt, "background record timestamp did not change");
+      const after = await page.evaluate(() => ({
+        activeProjectId: window.__pt.session().project_id(),
+        last: localStorage.getItem("pixeltool:last"),
+      }));
+      assert(after.activeProjectId === projectB.projectId, "closing a background tab switched the active document");
+      assert(after.last === projectB.projectId, `background save moved the last-opened project to ${after.last}`);
+    });
+    await runStep("the library sync leaves a project open in a background tab untouched and reports it", async () => {
+      const readRecord = (recordId) => page.evaluate((id) => new Promise((resolve, reject) => {
+        const req = indexedDB.open("pixeltool");
+        req.onsuccess = () => {
+          const db = req.result;
+          const tx = db.transaction("projects", "readonly");
+          const get = tx.objectStore("projects").get(id);
+          tx.oncomplete = () => {
+            db.close();
+            resolve(get.result ? { bytes: Array.from(get.result.bytes), updatedAt: get.result.updatedAt } : null);
+          };
+          tx.onerror = () => reject(tx.error);
+        };
+        req.onerror = () => reject(req.error);
+      }), recordId);
+      const readBaseline = (id) => page.evaluate((projectId) => {
+        const raw = JSON.parse(localStorage.getItem("pixeltool:sync:v2:state") || "{}");
+        const backend = raw.backends?.[raw.activeBackendId];
+        return backend?.baselines?.[projectId] || null;
+      }, id);
+      await page.evaluate(() => {
+        localStorage.removeItem("pixeltool:sync:v2:state");
+        localStorage.removeItem("pixeltool:sync:v2:secrets");
+      });
+      await newCanvas(page, 16, 16, "bg-pull");
+      await openTool(page, "pencil");
+      await saveNow(page);
+      const projectId = await page.evaluate(() => window.__pt.session().project_id());
+      const docId = await page.evaluate(() => window.__pt.activeDocId());
+      const v1 = await readRecord(projectId);
+      await clickCanvasPixel(page, 2, 2);
+      await saveNow(page);
+      const v2 = await readRecord(projectId);
+      assert(v2.bytes.join(",") !== v1.bytes.join(","), "the second save did not change the stored project");
+      // Put the first version back into the local record, then reload so the
+      // open document matches it; v2 is what the mocked cloud will serve.
+      await page.evaluate(({ id, prev }) => new Promise((resolve, reject) => {
+        const req = indexedDB.open("pixeltool");
+        req.onsuccess = () => {
+          const db = req.result;
+          const tx = db.transaction("projects", "readwrite");
+          const store = tx.objectStore("projects");
+          const get = store.get(id);
+          get.onsuccess = () => {
+            const rec = get.result;
+            rec.bytes = new Uint8Array(prev.bytes);
+            rec.updatedAt = prev.updatedAt;
+            store.put(rec);
+          };
+          tx.oncomplete = () => {
+            db.close();
+            resolve(true);
+          };
+          tx.onerror = () => reject(tx.error);
+        };
+        req.onerror = () => reject(req.error);
+      }), { id: projectId, prev: v1 });
+      await page.reload();
+      await waitSession(page);
+      let shaSeq = 0;
+      const cloud = new Map();
+      const routePattern = "**/api/v5/repos/owner/repo/contents/projects**";
+      await page.route(routePattern, async (route) => {
+        const request = route.request();
+        const headers = { "access-control-allow-origin": "*" };
+        const url = new URL(request.url());
+        const keyOf = () => decodeURIComponent(url.pathname.split("/").pop()).replace(/\.pxproj$/, "");
+        if (request.method() === "GET") {
+          if (/\/contents\/projects\/?$/.test(url.pathname)) {
+            const listing = [...cloud.entries()].map(([key, file]) => ({
+              type: "file",
+              name: `${key}.pxproj`,
+              sha: file.sha,
+              size: file.size,
+            }));
+            await route.fulfill({ status: 200, contentType: "application/json", headers, body: JSON.stringify(listing) });
+            return;
+          }
+          const file = cloud.get(keyOf());
+          if (!file) {
+            await route.fulfill({ status: 404, contentType: "application/json", headers, body: JSON.stringify({ message: "not found" }) });
+            return;
+          }
+          await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            headers,
+            body: JSON.stringify({ content: file.content, sha: file.sha, size: file.size }),
+          });
+          return;
+        }
+        const payload = JSON.parse(request.postData() || "{}");
+        const key = keyOf();
+        const current = cloud.get(key);
+        if (request.method() === "POST" && current) {
+          await route.fulfill({ status: 409, contentType: "application/json", headers, body: JSON.stringify({ message: "exists" }) });
+          return;
+        }
+        if (request.method() === "PUT" && (!current || (payload.sha && current.sha !== payload.sha))) {
+          await route.fulfill({ status: 409, contentType: "application/json", headers, body: JSON.stringify({ message: "conflict" }) });
+          return;
+        }
+        const bytes = Buffer.from(payload.content || "", "base64");
+        const sha = `mock-sha-${(shaSeq += 1)}`;
+        cloud.set(key, { content: payload.content || "", sha, size: bytes.length });
+        await route.fulfill({ status: 200, contentType: "application/json", headers, body: JSON.stringify({ sha }) });
+      });
+      try {
+        await page.evaluate(() => window.__openSettings("sync"));
+        await page.locator("#sync-repo").fill("owner/repo");
+        await page.locator("#sync-token").fill("token");
+        await page.locator("#sync-save").click();
+        await page.locator("#sync-all").click();
+        await page.waitForSelector("#sync-preview:not([hidden])", { timeout: 15000 });
+        await page.locator("#sync-preview-confirm").click();
+        await page.waitForFunction(
+          () => document.querySelector("#sync-preview").hidden,
+          undefined,
+          { timeout: 30000 }
+        );
+        await page.waitForFunction(
+          () => /已同步/.test(document.querySelector("#sync-library-status")?.textContent || ""),
+          undefined,
+          { timeout: 15000 }
+        );
+        await closeSettings(page);
+        const baselineBefore = await readBaseline(projectId);
+        assert(baselineBefore && baselineBefore.remoteSha, "first sync recorded no baseline for the project");
+        assert(
+          cloud.get(projectId) && cloud.get(projectId).sha === baselineBefore.remoteSha,
+          "the mocked cloud does not match the recorded baseline"
+        );
+        // The cloud moves to v2 while the project is open in a background tab.
+        cloud.set(projectId, {
+          content: Buffer.from(v2.bytes).toString("base64"),
+          sha: "mock-sha-remote-v2",
+          size: v2.bytes.length,
+        });
+        await page.locator("#doc-new-tab").click();
+        await page.waitForFunction(
+          (id) => window.__pt.docs().length === 2 && window.__pt.activeDocId() !== id,
+          docId,
+          { timeout: 10000 }
+        );
+        await page.evaluate(() => window.__openSettings("sync"));
+        await page.locator("#sync-all").click();
+        await page.waitForFunction(
+          () => /在后台标签打开/.test(document.querySelector("#toast")?.textContent || ""),
+          undefined,
+          { timeout: 15000 }
+        );
+        const toastText = await page.locator("#toast").textContent();
+        assert(/跳过 1/.test(toastText || ""), `background skip toast was ${toastText}`);
+        const recordAfterSkip = await readRecord(projectId);
+        assert(
+          recordAfterSkip.bytes.join(",") === v1.bytes.join(","),
+          "library sync overwrote the record of a project open in a background tab"
+        );
+        const baselineAfterSkip = await readBaseline(projectId);
+        assert(
+          baselineAfterSkip && baselineAfterSkip.remoteSha === baselineBefore.remoteSha,
+          "baseline moved while the pull was only deferred"
+        );
+        await closeSettings(page);
+        await page.locator("#doc-tab-list .doc-tab").filter({ hasText: "bg-pull" }).locator(".doc-tab-close").click();
+        await page.waitForFunction(
+          (id) => window.__pt.docs().length === 1 && window.__pt.activeDocId() !== id,
+          docId,
+          { timeout: 10000 }
+        );
+        await page.evaluate(() => window.__openSettings("sync"));
+        await page.locator("#sync-all").click();
+        await page.waitForFunction(
+          () => /拉取 1/.test(document.querySelector("#toast")?.textContent || ""),
+          undefined,
+          { timeout: 15000 }
+        );
+        const recordAfterPull = await readRecord(projectId);
+        assert(
+          recordAfterPull.bytes.join(",") === v2.bytes.join(","),
+          "closing the background tab did not let the next sync pull the cloud version"
+        );
+        const baselineAfterPull = await readBaseline(projectId);
+        assert(
+          baselineAfterPull && baselineAfterPull.remoteSha === "mock-sha-remote-v2",
+          `baseline after pull was ${baselineAfterPull && baselineAfterPull.remoteSha}`
+        );
+      } finally {
+        await page.unroute(routePattern);
+        await page.evaluate(() => {
+          localStorage.removeItem("pixeltool:sync:v2:state");
+          localStorage.removeItem("pixeltool:sync:v2:secrets");
+        });
+        await closeSettings(page);
+      }
+    });
 }

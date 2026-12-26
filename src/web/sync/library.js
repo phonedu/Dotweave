@@ -20,6 +20,7 @@ export const SKIP_REASON = Object.freeze({
   'local-deleted': '本地已删除，未传播到云端',
   'remote-missing': '云端缺失，未自动重建',
   deferred: '有未保存改动，本次跳过',
+  'open-in-background': '在后台标签打开，未覆盖；关闭该标签后再同步',
 });
 
 /** Map one core plan onto the library-level action the UI reports. */
@@ -43,7 +44,10 @@ export function classifyPlan(plan) {
     case 'equal':
       return { kind: LIBRARY_ACTION.EQUAL, reason: plan.reason || plan.action };
     case 'deferred':
-      return { kind: LIBRARY_ACTION.SKIP, reason: 'deferred' };
+      return {
+        kind: LIBRARY_ACTION.SKIP,
+        reason: plan.reason === 'open-in-background' ? 'open-in-background' : 'deferred',
+      };
     default:
       return { kind: LIBRARY_ACTION.SKIP, reason: plan.action || 'unknown' };
   }
@@ -115,6 +119,57 @@ export function markDirtyProjects(projects = [], docs = []) {
     target.dirty = Boolean(target.dirty) || Boolean(doc.dirty);
   }
   return projects;
+}
+
+/**
+ * Mark projects that a background tab currently holds.
+ *
+ * Their stored record must stay untouched while the tab is alive: replacing
+ * it with a pulled cloud version would leave the tab's canvas stale, and the
+ * next save from that tab would push the old canvas back over the cloud copy.
+ * A clean project held in the background may still upload (record and canvas
+ * match); only a pull is deferred until the tab closes.
+ */
+export function markOpenProjects(projects = [], docs = [], activeDocId = null) {
+  const held = new Set();
+  for (const doc of docs) {
+    if (!doc || !doc.projectId) continue;
+    if (doc.id === activeDocId) continue;
+    held.add(doc.projectId);
+  }
+  for (const project of projects) {
+    if (project && project.projectId && held.has(project.projectId)) {
+      project.openInBackground = true;
+    }
+  }
+  return projects;
+}
+
+/**
+ * Defer pulling a cloud update for a project held by a background tab.
+ *
+ * The local record is not overwritten and the baseline is left alone, so the
+ * next run after that tab closes pulls the same remote version normally.
+ */
+export function deferBackgroundDownloads(plans = [], projects = []) {
+  const held = new Set();
+  for (const project of projects) {
+    if (project && project.openInBackground && project.projectId) held.add(project.projectId);
+  }
+  if (!held.size) return plans;
+  return plans.map((plan) => {
+    if (plan && plan.action === 'download' && held.has(plan.projectId)) {
+      return {
+        action: 'deferred',
+        reason: 'open-in-background',
+        projectId: plan.projectId,
+        remoteKey: plan.remoteKey,
+        firstSync: false,
+        needsConfirmation: false,
+      };
+    }
+    return plan;
+  });
 }
 
 /**

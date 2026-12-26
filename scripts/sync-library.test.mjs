@@ -6,9 +6,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { hashBytes, libraryStatus, saveCredentials, syncLibrary } from '../src/web/sync/index.js';
+import { hashBytes, libraryStatus, loadSyncState, saveCredentials, syncLibrary } from '../src/web/sync/index.js';
 import { conflictRemoteKey } from '../src/web/sync/core.js';
-import { markDirtyProjects } from '../src/web/sync/library.js';
+import { markDirtyProjects, markOpenProjects } from '../src/web/sync/library.js';
 import {
   createFakeGiteeServer,
   createMemoryStorage,
@@ -169,6 +169,72 @@ test('a clean open tab does not mark its project dirty', () => {
   const projects = [{ projectId: 'P-1' }];
   markDirtyProjects(projects, [{ projectId: 'P-1', dirty: false }]);
   assert.equal(projects[0].dirty, false);
+});
+
+test('a project open in a background tab is not pulled over until that tab closes', async () => {
+  const storage = device();
+  const local = await project('P-1', 'One', 'one');
+  await run(storage, [local], true);
+  const before = loadSyncState(storage)['P-1'];
+  server.putFile(repo, 'P-1', enc('remote-two'));
+  // The same project must not have its local record replaced while a
+  // background tab still holds the previous canvas: that tab would later
+  // save and push the old bytes back over the cloud copy.
+  const open = { ...local, openInBackground: true };
+  const out = await run(storage, [open], true);
+  assert.equal(out.uploaded.length, 0);
+  assert.equal(out.applied.length, 0);
+  const skipped = out.skipped.find((row) => row.projectId === 'P-1');
+  assert.ok(skipped, 'the background-open project was not reported as skipped');
+  assert.equal(skipped.code, 'open-in-background');
+  assert.equal(skipped.reason, '在后台标签打开，未覆盖；关闭该标签后再同步');
+  assert.equal(skipped.action, 'deferred');
+  assert.deepEqual(loadSyncState(storage)['P-1'], before, 'baseline moved while nothing was applied');
+  const closed = await run(storage, [local], true);
+  assert.equal(closed.skipped.length, 0);
+  assert.equal(closed.applied.length, 1);
+  assert.equal(closed.applied[0].kind, 'download');
+  assert.equal(Buffer.from(closed.applied[0].bytes).toString(), 'remote-two');
+});
+
+test('a clean project open in a background tab still uploads its saved change', async () => {
+  const storage = device();
+  const first = await project('P-1', 'One', 'one');
+  await run(storage, [first], true);
+  const changed = await project('P-1', 'One', 'one-local');
+  const out = await run(storage, [{ ...changed, openInBackground: true }], true);
+  assert.equal(out.uploaded.length, 1);
+  assert.equal(out.applied.length, 0);
+  assert.equal(Buffer.from(server.getFile(repo, 'P-1').bytes).toString(), 'one-local');
+});
+
+test('markOpenProjects flags only projects held by a background tab', () => {
+  const projects = [{ projectId: 'P-1' }, { projectId: 'P-2' }, { projectId: 'P-3' }];
+  markOpenProjects(
+    projects,
+    [
+      { id: 'doc-1', projectId: 'P-1' },
+      { id: 'doc-2', projectId: 'P-2' },
+      { id: 'doc-3', projectId: null },
+    ],
+    'doc-1'
+  );
+  assert.equal(projects[0].openInBackground, undefined);
+  assert.equal(projects[1].openInBackground, true);
+  assert.equal(projects[2].openInBackground, undefined);
+});
+
+test('markOpenProjects flags a project that is open in a background tab even when active', () => {
+  const projects = [{ projectId: 'P-1' }];
+  markOpenProjects(
+    projects,
+    [
+      { id: 'doc-1', projectId: 'P-1' },
+      { id: 'doc-2', projectId: 'P-1' },
+    ],
+    'doc-1'
+  );
+  assert.equal(projects[0].openInBackground, true);
 });
 
 test('the library status reports the synced count and the last run', async () => {

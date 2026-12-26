@@ -203,7 +203,7 @@ import {
   saveCredentials,
   clearCredentials,
 } from './sync/index.js';
-import { markDirtyProjects } from './sync/library.js';
+import { markDirtyProjects, markOpenProjects } from './sync/library.js';
 import {
   wireInput, copySelection, cutSelection, pasteClipboard, deleteSelection, zoomIn, zoomOut,
   resetPointerState,
@@ -413,6 +413,9 @@ async function runSettingsImport(action) {
  */
 function markOpenProjectDirty(projects) {
   markDirtyProjects(projects, state.docs);
+  // A background tab still holds the older canvas: a pulled cloud version
+  // must not replace its local record until that tab is closed.
+  markOpenProjects(projects, state.docs, state.activeDocId);
 }
 
 /** Rows of the first-sync preview: what would be written to the cloud. */
@@ -466,9 +469,19 @@ async function refreshLibraryStatus() {
  */
 async function applyLibrarySync(out, { expectedSession, expectedRevision }) {
   const openId = activeDoc()?.projectId || null;
+  // A project held by a background tab must not have its local record
+  // overwritten: that tab's canvas would stay stale and its next save would
+  // push the old bytes back over the cloud copy. The plan is deferred before
+  // the network work, so this only catches a tab opened while sync was busy.
+  const heldInBackground = new Set(
+    state.docs
+      .filter((doc) => doc.id !== state.activeDocId && doc.projectId)
+      .map((doc) => doc.projectId)
+  );
   let imported = 0;
   let updated = 0;
   let conflicted = 0;
+  let deferred = 0;
   for (const item of out.applied || []) {
     if (item.kind === 'import') {
       const rec = await importRemoteToLibrary({
@@ -479,6 +492,10 @@ async function applyLibrarySync(out, { expectedSession, expectedRevision }) {
         backendId: out.backendId,
       });
       if (rec) imported += 1;
+      continue;
+    }
+    if (heldInBackground.has(item.projectId)) {
+      deferred += 1;
       continue;
     }
     if (item.projectId === openId) {
@@ -509,6 +526,11 @@ async function applyLibrarySync(out, { expectedSession, expectedRevision }) {
     // The open document resolves the conflict the established way: the local
     // version is already uploaded as a conflict copy, the cloud version is
     // loaded. Closed projects keep their local bytes until they are opened.
+    // A background tab keeps its own canvas instead of loading the cloud copy.
+    if (heldInBackground.has(item.projectId)) {
+      conflicted += 1;
+      continue;
+    }
     if (item.projectId === openId && item.bytes) {
       const ok = await applyRemoteDocument(
         { bytes: item.bytes, sha: item.sha, hash: item.hash },
@@ -523,7 +545,7 @@ async function applyLibrarySync(out, { expectedSession, expectedRevision }) {
     }
     conflicted += 1;
   }
-  return { imported, updated, conflicted };
+  return { imported, updated, conflicted, deferred };
 }
 
 /**
@@ -565,7 +587,13 @@ async function syncAllProjects({ confirm = false } = {}) {
     if (applied.updated) parts.push(`拉取 ${applied.updated}`);
     if (applied.imported) parts.push(`导入 ${applied.imported}`);
     if (applied.conflicted) parts.push(`冲突 ${applied.conflicted}`);
-    if (out.skipped.length) parts.push(`跳过 ${out.skipped.length}`);
+    const skippedTotal = out.skipped.length + applied.deferred;
+    if (skippedTotal) {
+      const held = out.skipped.filter((row) => row.code === 'open-in-background').length + applied.deferred;
+      parts.push(held
+        ? `跳过 ${skippedTotal}（${held} 个在后台标签打开，关闭后再同步）`
+        : `跳过 ${skippedTotal}`);
+    }
     toast(parts.length ? `同步完成：${parts.join(' · ')}` : '工程库已是最新');
   } catch (e) {
     toast(`同步失败：${e.message || e}`);

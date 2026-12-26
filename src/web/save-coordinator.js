@@ -108,7 +108,7 @@ export function createSaveCoordinator({
       if (doc.session.revision() === revision) doc.dirty = false;
       transition({ status: 'saved', error: null });
       notice = null;
-      rememberProject(projectId);
+      rememberProject(projectId, doc);
       onSaved({ doc, projectId, name, bytes, revision });
       schedulePush({ projectId, name, bytes });
       if (doc.dirty) schedule();
@@ -130,7 +130,7 @@ export function createSaveCoordinator({
           if (doc.session.revision() === revision) doc.dirty = false;
           doc.lastSavedAt = clock();
           notice = `保存冲突：已另存为「${copyName}」`;
-          rememberProject(copyId);
+          rememberProject(copyId, doc);
           // Legacy behavior kept by the extraction: the pre-write "saving"
           // status stays while the shell surfaces the conflict notice.
           onConflictCopy({ doc, copyId, copyName, notice, bytes, revision });

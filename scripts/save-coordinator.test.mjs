@@ -286,6 +286,24 @@ test('store failure keeps dirty state and a retry persists the project', async (
   assert.equal(h.calls.pushed.length, 1);
 });
 
+test('a background document saves its own bytes without clearing the active one', async () => {
+  const h = harness();
+  const active = h.doc({ name: 'front', projectId: 'pa', revision: 2 });
+  const background = h.doc({ name: 'back', projectId: 'pb', revision: 5 });
+  h.currentDoc = active;
+  assert.equal(await h.coordinator.save(background), true);
+  assert.deepEqual(h.store.calls.map((call) => call.id), ['pb']);
+  assert.equal(h.counters.serialize, 1);
+  assert.equal(new TextDecoder().decode(new Uint8Array(h.store.calls[0].bytes)), 'back:5');
+  assert.equal(background.dirty, false);
+  assert.equal(background.savedRevision, 5);
+  assert.equal(active.dirty, true, 'the active document was marked clean by a background save');
+  assert.deepEqual(h.calls.pushed.map((job) => job.projectId), ['pb']);
+  assert.equal(h.calls.saved.length, 1);
+  assert.equal(h.calls.saved[0].doc, background);
+  assert.equal(h.calls.saved[0].projectId, 'pb');
+});
+
 test('concurrent saves serialize through the queue and flush waits for all of them', async () => {
   const h = harness();
   const docA = h.doc({ name: 'first', projectId: 'pa' });

@@ -301,7 +301,11 @@ function serializeDocForSave(doc) {
   // not be reported as saved. Revision is cheap; content_hash walks 4 MiB+
   // per cel and would stall a 1024² save.
   const revision = doc.session.revision();
-  const thumbnail = captureDisplayThumbnail();
+  // The cached display frame belongs to the active document only; a
+  // background document's thumbnail must come from its own session.
+  const thumbnail = doc.id === state.activeDocId
+    ? captureDisplayThumbnail()
+    : captureSessionThumbnail(doc.session);
   return { bytes, revision, thumbnail };
 }
 
@@ -323,7 +327,11 @@ const saveCoordinator = createSaveCoordinator({
       if (notice) toast(notice);
     },
   }),
-  rememberProject: (projectId) => {
+  rememberProject: (projectId, doc) => {
+    // A background save must not move the last-opened pointer away from the
+    // document the user is actually looking at.
+    const active = activeDoc();
+    if (doc && active && active.id !== doc.id) return;
     try {
       localStorage.setItem(LAST_PROJECT_KEY, projectId);
     } catch { /* private mode / quota: the project itself is saved */ }
@@ -339,17 +347,21 @@ const saveCoordinator = createSaveCoordinator({
     }
   },
   onSaved: ({ doc }) => {
-    mirrorDoc(doc);
-    hideRecovery();
-    clearDraft();
+    if (doc.id === state.activeDocId) {
+      mirrorDoc(doc);
+      hideRecovery();
+      clearDraft();
+    }
     updateDirty();
     updateSaveStatus();
     syncTabState();
   },
   onConflictCopy: ({ doc, notice }) => {
-    mirrorDoc(doc);
-    hideRecovery();
-    clearDraft();
+    if (doc.id === state.activeDocId) {
+      mirrorDoc(doc);
+      hideRecovery();
+      clearDraft();
+    }
     updateDirty();
     updateSaveStatus();
     syncTabState();
@@ -365,6 +377,12 @@ const saveCoordinator = createSaveCoordinator({
 
 export function autosave(force = false) {
   return saveCoordinator.save(activeDoc, { force });
+}
+
+/** Save one specific document through the same queue and conflict rules. */
+export function saveDoc(doc) {
+  if (!doc) return true;
+  return saveCoordinator.save(doc);
 }
 
 export function saveToast(ok) {
@@ -627,6 +645,12 @@ export async function closeDoc(id) {
       toast('保存失败，已取消关闭');
       return;
     }
+  } else if (doc.dirty && !(await saveDoc(doc))) {
+    // A background tab can still hold edits the autosave debounce has not
+    // written yet (a new tab opened inside that window, for example). Save
+    // the tab's own document before removing it instead of dropping the work.
+    toast('保存失败，已取消关闭');
+    return;
   }
   const next = removeDoc(doc);
   if (next) {
@@ -683,7 +707,7 @@ export function renameActiveDoc(name) {
   scheduleAutosave();
 }
 
-/** Keep the active tab and close the rest (debug/e2e helper; no saving). */
+/** Keep the active tab and close the rest (debug/e2e helper; dirty tabs save first). */
 export async function closeOtherTabs() {
   const keep = state.activeDocId;
   for (const doc of [...state.docs]) {
