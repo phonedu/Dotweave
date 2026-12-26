@@ -4,6 +4,10 @@
 
 ## 未发布
 
+### 新增
+
+- 新增 WebDAV 同步后端：设置里选择 WebDAV 并填写服务器地址、用户名与密码/应用密码；使用 `PROPFIND` 列目录、逐级 `MKCOL` 建目录、`HEAD`/`GET` 读取、`PUT` 基于 ETag 的 `If-None-Match: *`/`If-Match` 条件写与 `DELETE` 条件删除，目录、同步核心与远端布局沿用 `projects/<projectId>.pxproj`；凭据只放 HTTP Basic 请求头且设置页不回显。兼容不返回 ETag 的 `PUT`/`HEAD`（回退 `PROPFIND` 列表）与不带引号的 ETag token。浏览器/PWA 需要服务端允许 CORS，且不会绕过自签 TLS 证书。
+
 ### 修复
 
 - 私有仓库工程库同步更可靠：自动推送按工程排队，多个工程先后保存都会上云，互不顶掉；库同步遇到还在后台标签打开的工程不覆盖本机记录、不推进基线，并提示关闭该标签后再同步；关闭有未保存改动的后台标签前先保存该标签，保存失败取消关闭并提示。
@@ -15,7 +19,7 @@
 
 ### 变更
 
-- 当前开发版 BUILD `20261226.02`，Service Worker 缓存版本 `pixweft-v128`。
+- 当前开发版 BUILD `20261226.04`，Service Worker 缓存版本 `pixweft-v130`。
 
 ## 0.1.12 — 2026-12-24
 

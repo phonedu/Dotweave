@@ -23,6 +23,7 @@ import {
 } from './config.js';
 import { createGiteeProvider } from './gitee.js';
 import { createGithubProvider } from './github.js';
+import { createWebDavProvider } from './webdav.js';
 import {
   SYNC_ERROR,
   SyncError,
@@ -122,26 +123,43 @@ export async function hashBytes(bytes) {
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-function tokenFor(secrets, backendId) {
-  const token = secrets?.backends?.[backendId]?.token;
-  return typeof token === 'string' && token ? token : null;
+function secretFor(secrets, backendId) {
+  const secret = secrets?.backends?.[backendId];
+  return secret && typeof secret === 'object' ? secret : null;
 }
 
-function providerFor(backend, token) {
-  if (!token) throw new SyncError(SYNC_ERROR.AUTH, '缺少访问令牌');
-  if (backend.provider === 'gitee') {
-    return createGiteeProvider({
-      repo: backend.config.repo,
-      token,
-      base: backend.config.base || SYNC_API_BASE,
-      remoteDir: backend.config.remoteDir || SYNC_REMOTE_DIR,
-    });
-  }
-  if (backend.provider === 'github') {
+function hasRequiredSecret(provider, secret) {
+  if (provider === 'webdav') return Boolean(secret?.username && secret?.password);
+  return Boolean(secret?.token);
+}
+
+function providerFor(backend, secret) {
+  if (backend.provider === 'gitee' || backend.provider === 'github') {
+    const token = secret?.token;
+    if (!token) throw new SyncError(SYNC_ERROR.AUTH, '缺少访问令牌');
+    if (backend.provider === 'gitee') {
+      return createGiteeProvider({
+        repo: backend.config.repo,
+        token,
+        base: backend.config.base || SYNC_API_BASE,
+        remoteDir: backend.config.remoteDir || SYNC_REMOTE_DIR,
+      });
+    }
     return createGithubProvider({
       repo: backend.config.repo,
       token,
       base: backend.config.base || SYNC_GITHUB_API_BASE,
+      remoteDir: backend.config.remoteDir || SYNC_REMOTE_DIR,
+    });
+  }
+  if (backend.provider === 'webdav') {
+    if (!secret?.username || !secret?.password) {
+      throw new SyncError(SYNC_ERROR.AUTH, '缺少 WebDAV 用户名或密码');
+    }
+    return createWebDavProvider({
+      url: backend.config.repo,
+      username: secret.username,
+      password: secret.password,
       remoteDir: backend.config.remoteDir || SYNC_REMOTE_DIR,
     });
   }
@@ -153,9 +171,14 @@ function contextFor(storage, backendId = null) {
   const backend = backendId ? state.backends?.[backendId] : activeBackend(state);
   if (!backend) throw new SyncError(SYNC_ERROR.AUTH, '未配置同步仓库与令牌');
   const secrets = loadSecrets(storage);
-  const token = tokenFor(secrets, backend.id);
-  if (!token) throw new SyncError(SYNC_ERROR.AUTH, '缺少访问令牌');
-  return { state, backend, secrets, token, provider: providerFor(backend, token) };
+  const secret = secretFor(secrets, backend.id);
+  if (!hasRequiredSecret(backend.provider, secret)) {
+    throw new SyncError(
+      SYNC_ERROR.AUTH,
+      backend.provider === 'webdav' ? '缺少 WebDAV 用户名或密码' : '缺少访问令牌',
+    );
+  }
+  return { state, backend, secrets, secret, provider: providerFor(backend, secret) };
 }
 
 export function loadCredentials(storage) {
@@ -163,10 +186,18 @@ export function loadCredentials(storage) {
   const backend = activeBackend(state);
   if (!backend) return null;
   const secrets = loadSecrets(storage);
-  const token = tokenFor(secrets, backend.id);
-  if (!token) return null;
-  if (backend.provider === 'gitee') return { repo: backend.config.repo, token };
-  return { ...backend.config, token, provider: backend.provider };
+  const secret = secretFor(secrets, backend.id);
+  if (!hasRequiredSecret(backend.provider, secret)) return null;
+  if (backend.provider === 'gitee') return { repo: backend.config.repo, token: secret.token };
+  if (backend.provider === 'webdav') {
+    return {
+      repo: backend.config.repo,
+      username: secret.username,
+      password: secret.password,
+      provider: backend.provider,
+    };
+  }
+  return { ...backend.config, token: secret.token, provider: backend.provider };
 }
 
 /** Non-secret summary of the active backend for the settings form. */
@@ -175,10 +206,11 @@ export function credentialInfo(storage) {
   const backend = activeBackend(state);
   if (!backend) return null;
   const secrets = loadSecrets(storage);
+  const secret = secretFor(secrets, backend.id);
   return {
     provider: backend.provider,
     repo: backend.config?.repo || '',
-    hasToken: Boolean(tokenFor(secrets, backend.id)),
+    hasToken: hasRequiredSecret(backend.provider, secret),
     backendId: backend.id,
   };
 }
@@ -186,11 +218,14 @@ export function credentialInfo(storage) {
 export function saveCredentials(cred, storage) {
   const box = storageOrNull(storage);
   if (!box) throw new SyncError(SYNC_ERROR.AUTH, '当前环境无法保存凭据');
+  const provider = cred.provider || SYNC_PROVIDER;
   const repo = typeof cred?.repo === 'string' ? cred.repo.trim() : '';
   if (!repo) {
-    throw new SyncError(SYNC_ERROR.AUTH, '仓库与 token 都必须填写');
+    throw new SyncError(
+      SYNC_ERROR.AUTH,
+      provider === 'webdav' ? 'WebDAV 地址、用户名和密码都必须填写' : '仓库与 token 都必须填写',
+    );
   }
-  const provider = cred.provider || SYNC_PROVIDER;
   const backend = makeBackend(provider, {
     repo,
     base: cred.base,
@@ -202,10 +237,14 @@ export function saveCredentials(cred, storage) {
   const nextState = setActiveBackend(upsertBackend(state, backend), backend.id);
   const secrets = loadSecrets(storage);
   const incoming = sanitizeSecret({ token: cred.token, username: cred.username, password: cred.password });
-  // Leaving the token blank keeps the token already stored for this exact
-  // backend, so the settings form never has to echo the secret back.
-  const resolved = { ...(secrets.backends?.[backend.id] || {}), ...incoming };
-  if (!resolved.token) {
+  // Leaving the secret blank keeps the stored credential for this exact
+  // backend, so the settings form never has to echo anything back.
+  const resolved = { ...(secretFor(secrets, backend.id) || {}), ...incoming };
+  if (provider === 'webdav') {
+    if (!resolved.username || !resolved.password) {
+      throw new SyncError(SYNC_ERROR.AUTH, 'WebDAV 地址、用户名和密码都必须填写');
+    }
+  } else if (!resolved.token) {
     throw new SyncError(SYNC_ERROR.AUTH, '仓库与 token 都必须填写');
   }
   const nextSecrets = {
@@ -308,7 +347,7 @@ export function configured(storage) {
   const state = loadState(storage);
   const backend = activeBackend(state);
   if (!backend) return false;
-  return Boolean(tokenFor(loadSecrets(storage), backend.id));
+  return Boolean(hasRequiredSecret(backend.provider, secretFor(loadSecrets(storage), backend.id)));
 }
 
 export function configStatus(storage) {
@@ -316,7 +355,7 @@ export function configStatus(storage) {
   const backend = activeBackend(state);
   return {
     enabled: SYNC_ENABLED,
-    configured: Boolean(SYNC_ENABLED && backend && tokenFor(loadSecrets(storage), backend.id)),
+    configured: Boolean(SYNC_ENABLED && backend && hasRequiredSecret(backend.provider, secretFor(loadSecrets(storage), backend.id))),
     provider: backend?.provider || SYNC_PROVIDER,
     activeBackendId: backend?.id || null,
     maxBytes: SYNC_MAX_BYTES,
@@ -332,7 +371,7 @@ export function listBackends(storage) {
     provider: backend.provider,
     config: { ...backend.config },
     active: backend.id === state.activeBackendId,
-    hasToken: Boolean(tokenFor(secrets, backend.id)),
+    hasToken: hasRequiredSecret(backend.provider, secretFor(secrets, backend.id)),
     baselineCount: Object.keys(backend.baselines || {}).length,
   }));
 }
@@ -1204,7 +1243,7 @@ export function libraryStatus(storage) {
   const baselines = backend?.baselines || {};
   const lastRun = backend?.lastRun || null;
   return {
-    configured: Boolean(SYNC_ENABLED && backend && tokenFor(secrets, backend.id)),
+    configured: Boolean(SYNC_ENABLED && backend && hasRequiredSecret(backend.provider, secretFor(secrets, backend.id))),
     backendId: backend?.id || null,
     synced: Object.keys(baselines).length,
     lastRun,

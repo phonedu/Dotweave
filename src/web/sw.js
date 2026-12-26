@@ -3,7 +3,7 @@
 // Network-first: a rebuild always reaches an online client, and the cache is
 // only used when the network fails. Cache-first was tried and it left open tabs
 // running stale code after every deploy. Bump CACHE when shipping changes.
-const CACHE = 'pixweft-v128';
+const CACHE = 'pixweft-v130';
 
 const ASSETS = [
   './',
@@ -49,6 +49,7 @@ const ASSETS = [
   './sync/provider.js',
   './sync/gitee.js',
   './sync/github.js',
+  './sync/webdav.js',
   './sync/backends.js',
   './sync/state.js',
   './sync/core.js',

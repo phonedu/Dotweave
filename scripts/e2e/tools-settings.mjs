@@ -1766,4 +1766,71 @@ export async function run(ctx) {
         await closeSettings(page);
       }
     });
+    await runStep("the sync settings expose WebDAV fields and never echo saved credentials", async () => {
+      await page.evaluate(() => {
+        localStorage.removeItem("pixeltool:sync:v2:state");
+        localStorage.removeItem("pixeltool:sync:v2:secrets");
+      });
+      try {
+        await page.evaluate(() => window.__openSettings("sync"));
+        await page.locator("#sync-provider").selectOption("webdav");
+        assert(await page.locator("#sync-username-row").isVisible(), "WebDAV username field is hidden");
+        assert(await page.locator("#sync-password-row").isVisible(), "WebDAV password field is hidden");
+        assert(!(await page.locator("#sync-token-row").isVisible()), "token field is still visible for WebDAV");
+        const labels = await page.evaluate(() => ({
+          repo: document.querySelector("#sync-repo-label").textContent,
+          placeholder: document.querySelector("#sync-repo").placeholder,
+        }));
+        assert(labels.repo === "WebDAV 地址", `repo label was ${labels.repo}`);
+        assert(labels.placeholder.startsWith("https://"), `repo placeholder was ${labels.placeholder}`);
+        await page.locator("#sync-repo").fill("https://dav.example.com/files/alice/");
+        await page.locator("#sync-username").fill("alice-e2e");
+        await page.locator("#sync-password").fill("dav-secret-123");
+        await page.locator("#sync-save").click();
+        const afterSave = await page.evaluate(() => ({
+          user: document.querySelector("#sync-username").value,
+          userPlaceholder: document.querySelector("#sync-username").placeholder,
+          pass: document.querySelector("#sync-password").value,
+          passPlaceholder: document.querySelector("#sync-password").placeholder,
+          secrets: localStorage.getItem("pixeltool:sync:v2:secrets") || "",
+          state: localStorage.getItem("pixeltool:sync:v2:state") || "",
+        }));
+        assert(afterSave.user === "", `username input still holds the saved value: ${afterSave.user}`);
+        assert(afterSave.pass === "", `password input still holds the saved secret: ${afterSave.pass}`);
+        assert(afterSave.userPlaceholder.includes("已保存"), `username placeholder was ${afterSave.userPlaceholder}`);
+        assert(afterSave.passPlaceholder.includes("已保存"), `password placeholder was ${afterSave.passPlaceholder}`);
+        assert(afterSave.secrets.includes("alice-e2e") && afterSave.secrets.includes("dav-secret-123"),
+          "WebDAV credentials were not stored");
+        assert(afterSave.state.includes("webdav:https://dav.example.com/files/alice"), "WebDAV backend id was not normalized");
+        assert(!afterSave.state.includes("dav-secret-123"), "the password leaked into sync state");
+
+        await closeSettings(page);
+        await page.evaluate(() => window.__openSettings("sync"));
+        const reopened = await page.evaluate(() => ({
+          provider: document.querySelector("#sync-provider").value,
+          repo: document.querySelector("#sync-repo").value,
+          user: document.querySelector("#sync-username").value,
+          userPlaceholder: document.querySelector("#sync-username").placeholder,
+          pass: document.querySelector("#sync-password").value,
+          passPlaceholder: document.querySelector("#sync-password").placeholder,
+        }));
+        assert(reopened.provider === "webdav", `reopened provider was ${reopened.provider}`);
+        assert(reopened.repo === "https://dav.example.com/files/alice", `reopened repo was ${reopened.repo}`);
+        assert(reopened.user === "" && reopened.pass === "", "reopening settings echoed stored WebDAV credentials");
+        assert(reopened.userPlaceholder.includes("已保存") && reopened.passPlaceholder.includes("已保存"),
+          "reopened WebDAV placeholders did not report saved credentials");
+
+        await page.locator("#sync-save").click();
+        await page.waitForTimeout(150);
+        const kept = await page.evaluate(() => localStorage.getItem("pixeltool:sync:v2:secrets") || "");
+        assert(kept.includes("alice-e2e") && kept.includes("dav-secret-123"),
+          "saving blank WebDAV fields dropped the stored credentials");
+      } finally {
+        await page.evaluate(() => {
+          localStorage.removeItem("pixeltool:sync:v2:state");
+          localStorage.removeItem("pixeltool:sync:v2:secrets");
+        });
+        await closeSettings(page);
+      }
+    });
 }

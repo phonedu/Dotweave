@@ -12,6 +12,7 @@ import {
   SYNC_REMOTE_DIR,
 } from './config.js';
 import { SYNC_ERROR, SyncError } from './provider.js';
+import { normalizeWebDavUrl } from './webdav.js';
 
 const REPO_RE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 
@@ -46,17 +47,29 @@ export function normalizeBackendConfig(provider, config = {}) {
       remoteDir: normalizeRemoteDir(config.remoteDir),
     };
   }
+  if (kind === 'webdav') {
+    return {
+      repo: normalizeWebDavUrl(config.repo),
+      remoteDir: normalizeRemoteDir(config.remoteDir),
+    };
+  }
   throw new SyncError(SYNC_ERROR.INVALID, `未知同步提供方：${kind}`);
 }
 
 export function backendIdFor(provider, config) {
   const kind = provider || SYNC_PROVIDER;
+  const remoteDir = String(config.remoteDir || SYNC_REMOTE_DIR).replace(/^\/+|\/+$/g, '') || SYNC_REMOTE_DIR;
+  if (kind === 'webdav') {
+    const url = normalizeWebDavUrl(config.repo);
+    let id = `webdav:${url}`;
+    if (remoteDir !== SYNC_REMOTE_DIR) id += `#${remoteDir}`;
+    return id;
+  }
   if (kind !== 'gitee' && kind !== 'github') {
     throw new SyncError(SYNC_ERROR.INVALID, `未知同步提供方：${kind}`);
   }
   const repo = String(config.repo || '').toLowerCase();
   const base = String(config.base || defaultBase(kind)).replace(/\/+$/, '');
-  const remoteDir = String(config.remoteDir || SYNC_REMOTE_DIR).replace(/^\/+|\/+$/g, '') || SYNC_REMOTE_DIR;
   let id = `${kind}:${repo}`;
   if (base !== defaultBase(kind)) id += `@${base}`;
   if (remoteDir !== SYNC_REMOTE_DIR) id += `#${remoteDir}`;
@@ -79,5 +92,6 @@ export function backendLabel(backend) {
   if (!backend) return '';
   if (backend.provider === 'gitee') return `Gitee ${backend.config.repo}`;
   if (backend.provider === 'github') return `GitHub ${backend.config.repo}`;
+  if (backend.provider === 'webdav') return `WebDAV ${backend.config.repo}`;
   return `${backend.provider}:${backend.id}`;
 }

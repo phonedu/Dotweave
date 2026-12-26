@@ -57,7 +57,7 @@
 
 ## 7. 修改同步 provider
 
-- 接口与实现位于 `src/web/sync/`（`core.js` 三态决策/冲突 key/守卫、`state.js` 每后端基线、`backends.js` 后端 ID、`provider.js` 契约、`gitee.js`/`github.js` provider、`config.js` 配置、`library.js` 库级规划/跳过原因、`index.js` 推送队列与控制器）；新增 provider 需保持：
+- 接口与实现位于 `src/web/sync/`（`core.js` 三态决策/冲突 key/守卫、`state.js` 每后端基线、`backends.js` 后端 ID、`provider.js` 契约、`gitee.js`/`github.js`/`webdav.js` provider、`config.js` 配置、`library.js` 库级规划/跳过原因、`index.js` 推送队列与控制器）；新增 provider 需保持：
   - 默认关闭、用户显式配置；凭据只存本机；不写日志/仓库。
   - 单工程大小上限与错误提示；离线不推送；恢复联网后补推。
   - 拉取前检查绘制/保存/未保存改动，取消并提示，不覆盖当前编辑；还在后台标签打开的工程不覆盖本机记录、不推进基线。

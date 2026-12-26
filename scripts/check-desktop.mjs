@@ -46,6 +46,12 @@ if (!errors.length) {
   if (!/connect-src[^;]*https:\/\/raw\.githubusercontent\.com(\s|;|$)/.test(csp)) {
     errors.push("CSP connect-src must allow the official theme repository (https://raw.githubusercontent.com)");
   }
+  // WebDAV endpoints are user-configured arbitrary origins, so the shell
+  // allows http/https scheme sources for sync only. The explicit hosts below
+  // stay listed for the built-in GitHub/Gitee backends and theme repository.
+  if (!/connect-src(?:\s|;|$)[^;]*\shttps:(\s|;)/.test(csp) || !/connect-src(?:\s|;|$)[^;]*\shttp:(\s|;)/.test(csp)) {
+    errors.push("CSP connect-src must allow http:/https: for user-configured WebDAV endpoints");
+  }
   const connectDirective = /connect-src([^;]*)/.exec(csp)?.[1] ?? "";
   const connectHosts = [...connectDirective.matchAll(/https?:\/\/[^\s;]+/g)].map((match) => match[0]);
   const allowedConnectHosts = new Set([

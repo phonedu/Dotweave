@@ -98,7 +98,7 @@
 - **颜色与主题**：HSV/RGB/HEX/Alpha、调色板与 `.gpl` 导入导出、固定三主题（跟随系统/深色/浅色）+ 可删除的高对比/自定义主题与应用内默认拉取安装的[主题仓库](https://github.com/phonedu/Pixweft-themes)、工作区背景。
 - **导入与导出**：`.pxproj` 无损工程、PNG、GIF、APNG、精灵表 PNG+JSON、全部工程 ZIP 备份；设置中可只读导入 `.aseprite`（新工程 + loss report）。
 - **多端交付**：Web/PWA、Windows NSIS、Linux deb/AppImage、macOS Apple Silicon DMG、Android arm64 APK；各端共用同一 Rust/WASM 核心。
-- **本地优先**：自动保存、恢复快照、冲突副本；可选私有仓库（Gitee / GitHub）工程库同步，默认关闭。
+- **本地优先**：自动保存、恢复快照、冲突副本；可选 Gitee/GitHub 私有仓库或 WebDAV 工程库同步，默认关闭。
 
 不包含账号/云后端、实时协作、非像素绘画、索引色、图层样式、瓦片地图、PSD/Tiled 或 `.aseprite` 写回；完整边界见 [docs/LIMITS.md](docs/LIMITS.md)。
 

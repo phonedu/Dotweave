@@ -1152,18 +1152,25 @@
             <p class="settings-section">同步 · 私有仓库</p>
             <button class="settings-help-btn" type="button" aria-expanded="false" aria-controls="settings-help-popover" data-help-source="settings-help-text-6" aria-label="同步 · 私有仓库 说明"><span class="settings-help-mark" aria-hidden="true">?</span>说明</button>
           </div>
-          <div class="settings-help-source" id="settings-help-text-6" hidden>凭据只保存在本机；同步只读写仓库的 projects/ 目录。可选 Gitee 或 GitHub 私有仓库（GitHub 需要带 repo 权限的访问令牌）。「同步全部工程」覆盖整个本机工程库；首次同步先给预览，删除不会传播到云端。</div>
+          <div class="settings-help-source" id="settings-help-text-6" hidden>凭据只保存在本机；同步只读写远端目录的 projects/ 子目录。可选 Gitee/GitHub 私有仓库（GitHub 需要带 repo 权限的访问令牌）或 WebDAV（地址 + 用户名 + 密码/应用密码）。WebDAV 在浏览器/PWA 中需要服务端允许跨域（CORS）并信任其 HTTPS 证书，自签证书不会被绕过。「同步全部工程」覆盖整个本机工程库；首次同步先给预览，删除不会传播到云端。</div>
           <div class="settings-group">
             <label class="settings-row field"><span>同步后端</span>
               <select id="sync-provider">
                 <option value="gitee">Gitee 私有仓库</option>
                 <option value="github">GitHub 私有仓库</option>
+                <option value="webdav">WebDAV</option>
               </select>
             </label>
-            <label class="settings-row field"><span>仓库</span>
+            <label class="settings-row field"><span id="sync-repo-label">仓库</span>
               <input id="sync-repo" placeholder="owner/name" spellcheck="false" autocomplete="off">
             </label>
-            <label class="settings-row field"><span>访问令牌</span>
+            <label class="settings-row field" id="sync-username-row" hidden><span>用户名</span>
+              <input id="sync-username" spellcheck="false" autocomplete="off">
+            </label>
+            <label class="settings-row field" id="sync-password-row" hidden><span>密码 / 应用密码</span>
+              <input id="sync-password" type="password" placeholder="密码或应用密码" autocomplete="off">
+            </label>
+            <label class="settings-row field" id="sync-token-row"><span id="sync-token-label">访问令牌</span>
               <input id="sync-token" type="password" placeholder="personal access token" autocomplete="off">
             </label>
           </div>
@@ -1186,7 +1193,7 @@
           </div>
           <div id="sync-library-card" class="settings-status-card" data-state="off">
             <p id="sync-library-status" class="settings-status" aria-live="polite">未配置同步后端</p>
-            <p id="sync-library-detail" class="settings-note">填写仓库与令牌后即可同步整个工程库。</p>
+            <p id="sync-library-detail" class="settings-note">填写同步配置后即可同步整个工程库。</p>
           </div>
           <div id="sync-preview" class="settings-group" hidden>
             <div class="settings-row"><span>首次同步预览 · 确认后才会写入云端</span></div>

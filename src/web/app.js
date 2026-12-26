@@ -230,15 +230,47 @@ import {
   labelForKeys,
 } from './commands.js';
 
+function syncFormProviderUi(provider, info = null) {
+  const kind = provider || 'gitee';
+  const webdav = kind === 'webdav';
+  const saved = '已保存（留空保持不变）';
+  const hasSaved = Boolean(info && info.provider === kind && info.hasToken);
+  const repoLabel = $('#sync-repo-label');
+  const repoInput = $('#sync-repo');
+  if (repoLabel) repoLabel.textContent = webdav ? 'WebDAV 地址' : '仓库';
+  if (repoInput) repoInput.placeholder = webdav ? 'https://dav.example.com/path' : 'owner/name';
+  const userRow = $('#sync-username-row');
+  const passRow = $('#sync-password-row');
+  const tokenRow = $('#sync-token-row');
+  if (userRow) userRow.hidden = !webdav;
+  if (passRow) passRow.hidden = !webdav;
+  if (tokenRow) tokenRow.hidden = webdav;
+  const userInput = $('#sync-username');
+  if (userInput) {
+    userInput.value = '';
+    userInput.placeholder = hasSaved ? saved : 'WebDAV 用户名';
+  }
+  const passInput = $('#sync-password');
+  if (passInput) {
+    passInput.value = '';
+    passInput.placeholder = hasSaved ? saved : '密码或应用密码';
+  }
+  const tokenInput = $('#sync-token');
+  if (tokenInput) {
+    tokenInput.value = '';
+    tokenInput.placeholder = hasSaved ? saved : 'personal access token';
+  }
+}
+
 function syncStatusText(status = getStatus()) {
   const conf = configStatus();
-  if (!conf.configured) return '未配置：填入仓库与 token，保存后启用';
+  if (!conf.configured) return '未配置：填写同步配置，保存后启用';
   if (status.phase === 'syncing') return status.message || '正在同步…';
   if (status.phase === 'error') return `同步失败：${status.message || '未知错误'}`;
   if (status.phase === 'stale') return status.message || '云端已更新，请点击立即同步';
   if (status.phase === 'conflict') return status.message || '存在冲突';
   if (status.phase === 'preview') return status.message || '首次同步需要确认';
-  if (status.phase === 'unconfigured') return '未配置：填入仓库与 token，保存后启用';
+  if (status.phase === 'unconfigured') return '未配置：填写同步配置，保存后启用';
   if (status.phase === 'synced' || status.phase === 'pulled') {
     const t = new Date(status.at || Date.now());
     return `已同步 ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`;
@@ -333,7 +365,7 @@ async function applyRemoteDocument(
 async function manualSync() {
   if (!state.session) return;
   if (!configStatus().configured) {
-    toast('先在设置里填写仓库与 token');
+    toast('先在设置里完成同步配置');
     return;
   }
   try {
@@ -446,7 +478,7 @@ async function refreshLibraryStatus() {
   const info = libraryStatus();
   if (!info.configured) {
     statusEl.textContent = '未配置同步后端';
-    if (detailEl) detailEl.textContent = '填写仓库与令牌后即可同步整个工程库。';
+    if (detailEl) detailEl.textContent = '填写同步配置后即可同步整个工程库。';
     return;
   }
   const total = await countLibraryProjects().catch(() => 0);
@@ -556,7 +588,7 @@ async function applyLibrarySync(out, { expectedSession, expectedRevision }) {
  */
 async function syncAllProjects({ confirm = false } = {}) {
   if (!configStatus().configured) {
-    toast('先在设置里填写仓库与 token');
+    toast('先在设置里完成同步配置');
     return;
   }
   const button = $('#sync-all');
@@ -2519,11 +2551,7 @@ function openSettings(category = 'appearance', options = {}) {
   const cred = credentialInfo();
   $('#sync-provider').value = cred?.provider || 'gitee';
   $('#sync-repo').value = cred?.repo || '';
-  const tokenInput = $('#sync-token');
-  if (tokenInput) {
-    tokenInput.value = '';
-    tokenInput.placeholder = cred?.hasToken ? '已保存（留空保持不变）' : 'personal access token';
-  }
+  syncFormProviderUi(cred?.provider || 'gitee', cred);
   updateSyncSettings();
   updateCloudHint();
   void refreshLibraryStatus();
@@ -4284,17 +4312,21 @@ function wire() {
     setMoreOpen(false);
   });
   $('#timeline-close').addEventListener('click', () => setTimelineOpen(false));
+  $('#sync-provider').addEventListener('change', () => {
+    syncFormProviderUi($('#sync-provider').value, null);
+  });
   $('#sync-save').addEventListener('click', () => {
     try {
-      const tokenInput = $('#sync-token');
+      const provider = $('#sync-provider').value;
+      const webdav = provider === 'webdav';
       saveCredentials({
-        provider: $('#sync-provider').value,
+        provider,
         repo: $('#sync-repo').value.trim(),
-        token: tokenInput.value.trim(),
+        token: webdav ? '' : $('#sync-token').value.trim(),
+        username: webdav ? $('#sync-username').value.trim() : '',
+        password: webdav ? $('#sync-password').value.trim() : '',
       });
-      const info = credentialInfo();
-      tokenInput.value = '';
-      tokenInput.placeholder = info?.hasToken ? '已保存（留空保持不变）' : 'personal access token';
+      syncFormProviderUi(provider, credentialInfo());
       toast('同步已启用');
       updateSyncSettings();
       updateCloudHint();
@@ -4306,8 +4338,7 @@ function wire() {
     clearCredentials();
     $('#sync-provider').value = 'gitee';
     $('#sync-repo').value = '';
-    $('#sync-token').value = '';
-    $('#sync-token').placeholder = 'personal access token';
+    syncFormProviderUi('gitee', null);
     updateSyncSettings();
     updateCloudHint();
     toast('已清除同步凭据');
