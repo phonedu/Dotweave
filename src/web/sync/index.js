@@ -24,6 +24,7 @@ import {
 import { createGiteeProvider } from './gitee.js';
 import { createGithubProvider } from './github.js';
 import { createWebDavProvider } from './webdav.js';
+import { createNativeFetch } from './transport.js';
 import {
   SYNC_ERROR,
   SyncError,
@@ -156,11 +157,13 @@ function providerFor(backend, secret) {
     if (!secret?.username || !secret?.password) {
       throw new SyncError(SYNC_ERROR.AUTH, '缺少 WebDAV 用户名或密码');
     }
+    const nativeInvoke = typeof window !== 'undefined' && window.__TAURI__?.core?.invoke;
     return createWebDavProvider({
       url: backend.config.repo,
       username: secret.username,
       password: secret.password,
       remoteDir: backend.config.remoteDir || SYNC_REMOTE_DIR,
+      fetchImpl: typeof nativeInvoke === 'function' ? createNativeFetch(nativeInvoke) : undefined,
     });
   }
   throw new SyncError(SYNC_ERROR.INVALID, `未知同步提供方：${backend.provider}`);

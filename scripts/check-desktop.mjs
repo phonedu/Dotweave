@@ -106,7 +106,7 @@ if (!errors.length) {
 
   const lib = read("src/crates/pixel-desktop/src/lib.rs");
   const commands = [...lib.matchAll(/#\[tauri::command\][\s\S]*?fn\s+(\w+)/g)].map((m) => m[1]);
-  const expected = ["desktop_open_file", "desktop_open_folder", "desktop_save_file"];
+  const expected = ["desktop_open_file", "desktop_open_folder", "desktop_save_file", "sync_http_request"];
   if (commands.join(",") !== expected.join(",")) {
     errors.push(`custom commands must be exactly ${expected.join(", ")} (got ${commands.join(", ") || "none"})`);
   }
@@ -127,9 +127,11 @@ if (!errors.length) {
   if (invokes.join(",") !== "desktop_open_file,desktop_open_folder,desktop_save_file") {
     errors.push(`web bridge must invoke only the three desktop commands (got ${invokes.join(", ") || "none"})`);
   }
-  for (const cmd of expected) {
+  for (const cmd of ["desktop_open_file", "desktop_open_folder", "desktop_save_file"]) {
     if (!bridge.includes(`'${cmd}'`)) errors.push(`web bridge missing ${cmd}`);
   }
+  const transport = read("src/web/sync/transport.js");
+  if (!transport.includes("'sync_http_request'")) errors.push("sync transport missing sync_http_request");
 
   const app = read("src/web/app.js");
   if (!app.includes("initDesktop()")) errors.push("app.js must call initDesktop()");
@@ -144,7 +146,7 @@ if (!errors.length) {
     errors.push("index.html must not contain inline scripts under the desktop CSP");
   }
   const sw = read("src/web/sw.js");
-  for (const asset of ["./desktop.js", "./theme-boot.js"]) {
+  for (const asset of ["./desktop.js", "./theme-boot.js", "./sync/transport.js"]) {
     if (!sw.includes(`'${asset}'`)) errors.push(`sw.js ASSETS missing ${asset}`);
   }
   const mainActivity = read(

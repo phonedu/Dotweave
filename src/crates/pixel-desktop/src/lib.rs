@@ -485,6 +485,172 @@ async fn desktop_save_file(
     })
 }
 
+/// Largest `.pxproj` a sync request may upload or download.
+const MAX_SYNC_BODY_BYTES: usize = 2 * 1024 * 1024;
+/// Small allowance for WebDAV XML listings on top of a project payload.
+const MAX_SYNC_RESPONSE_BYTES: usize = 4 * 1024 * 1024;
+const DEFAULT_SYNC_TIMEOUT_MS: u64 = 15_000;
+const MAX_SYNC_TIMEOUT_MS: u64 = 60_000;
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SyncHttpRequest {
+    method: String,
+    url: String,
+    #[serde(default)]
+    headers: std::collections::BTreeMap<String, String>,
+    /// Base64-encoded request body; required for PUT and optional otherwise.
+    #[serde(default)]
+    body_base64: String,
+    #[serde(default)]
+    timeout_ms: Option<u64>,
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct SyncHttpResponse {
+    status: u16,
+    headers: std::collections::BTreeMap<String, String>,
+    /// Base64-encoded response bytes.
+    body_base64: String,
+}
+
+/// Only the methods and headers the sync providers actually need. This keeps
+/// the native transport narrower than a general HTTP proxy.
+fn validate_sync_method(method: &str) -> Result<reqwest::Method, String> {
+    let upper = method.trim().to_ascii_uppercase();
+    if !matches!(
+        upper.as_str(),
+        "GET" | "HEAD" | "PUT" | "DELETE" | "PROPFIND" | "MKCOL"
+    ) {
+        return Err("同步请求方法不受支持".to_string());
+    }
+    reqwest::Method::from_bytes(upper.as_bytes()).map_err(|_| "同步请求方法无效".to_string())
+}
+
+fn validate_sync_url(raw: &str) -> Result<reqwest::Url, String> {
+    let url = reqwest::Url::parse(raw.trim()).map_err(|_| "WebDAV 地址无效".to_string())?;
+    if url.scheme() != "http" && url.scheme() != "https" {
+        return Err("WebDAV 地址只支持 http:// 或 https://".to_string());
+    }
+    if !url.username().is_empty() || url.password().is_some() {
+        return Err("WebDAV 地址不要包含账号密码".to_string());
+    }
+    if url.query().is_some() || url.fragment().is_some() {
+        return Err("WebDAV 地址不要包含查询参数或锚点".to_string());
+    }
+    Ok(url)
+}
+
+fn validate_sync_headers(
+    headers: &std::collections::BTreeMap<String, String>,
+) -> Result<std::collections::BTreeMap<String, String>, String> {
+    let mut out = std::collections::BTreeMap::new();
+    for (name, value) in headers {
+        let lower = name.trim().to_ascii_lowercase();
+        let allowed = matches!(
+            lower.as_str(),
+            "authorization" | "depth" | "content-type" | "if-match" | "if-none-match" | "accept"
+        );
+        if !allowed {
+            return Err("同步请求包含不允许的请求头".to_string());
+        }
+        if value.contains('\r') || value.contains('\n') || value.contains('\0') {
+            return Err("同步请求头包含非法字符".to_string());
+        }
+        if lower == "authorization" && !value.starts_with("Basic ") {
+            return Err("同步请求只支持 Basic 认证头".to_string());
+        }
+        out.insert(lower, value.clone());
+    }
+    Ok(out)
+}
+
+fn decode_sync_body(body_base64: &str) -> Result<Vec<u8>, String> {
+    if body_base64.is_empty() {
+        return Ok(Vec::new());
+    }
+    let max_encoded = MAX_SYNC_BODY_BYTES.div_ceil(3) * 4;
+    if body_base64.len() > max_encoded + 4 {
+        return Err(format!(
+            "同步请求内容过大（超过 {} MiB）",
+            MAX_SYNC_BODY_BYTES / (1024 * 1024)
+        ));
+    }
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(body_base64)
+        .map_err(|_| "同步请求内容编码无效".to_string())?;
+    if bytes.len() > MAX_SYNC_BODY_BYTES {
+        return Err(format!(
+            "同步请求内容过大（超过 {} MiB）",
+            MAX_SYNC_BODY_BYTES / (1024 * 1024)
+        ));
+    }
+    Ok(bytes)
+}
+
+/// Run one WebDAV request from the Rust side so desktop/Android shells are not
+/// subject to WebView CORS. TLS verification stays on and redirects are not
+/// followed automatically (so credentials never travel to another origin).
+/// Errors never echo URLs, headers or bodies.
+#[tauri::command]
+async fn sync_http_request(request: SyncHttpRequest) -> Result<SyncHttpResponse, String> {
+    let method = validate_sync_method(&request.method)?;
+    let url = validate_sync_url(&request.url)?;
+    let headers = validate_sync_headers(&request.headers)?;
+    let body = decode_sync_body(&request.body_base64)?;
+    if method == reqwest::Method::PUT && body.len() > MAX_SYNC_BODY_BYTES {
+        return Err("同步请求内容过大".to_string());
+    }
+    let timeout_ms = request
+        .timeout_ms
+        .unwrap_or(DEFAULT_SYNC_TIMEOUT_MS)
+        .clamp(1_000, MAX_SYNC_TIMEOUT_MS);
+    let client = reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .build()
+        .map_err(|_| "无法初始化同步网络客户端".to_string())?;
+    let mut builder = client
+        .request(method.clone(), url)
+        .timeout(std::time::Duration::from_millis(timeout_ms));
+    for (name, value) in headers {
+        builder = builder.header(name.as_str(), value);
+    }
+    if method != reqwest::Method::GET && method != reqwest::Method::HEAD && !body.is_empty() {
+        builder = builder.body(body);
+    }
+    let response = builder
+        .send()
+        .await
+        .map_err(|_| "同步请求失败（请检查网络或 HTTPS 证书）".to_string())?;
+    let status = response.status().as_u16();
+    if let Some(length) = response.content_length() {
+        if length > MAX_SYNC_RESPONSE_BYTES as u64 {
+            return Err("同步响应过大".to_string());
+        }
+    }
+    let mut out_headers = std::collections::BTreeMap::new();
+    for name in ["etag", "content-length", "content-type"] {
+        if let Some(value) = response.headers().get(name) {
+            if let Ok(text) = value.to_str() {
+                out_headers.insert(name.to_string(), text.to_string());
+            }
+        }
+    }
+    let bytes = response
+        .bytes()
+        .await
+        .map_err(|_| "读取同步响应失败".to_string())?;
+    if bytes.len() > MAX_SYNC_RESPONSE_BYTES {
+        return Err("同步响应过大".to_string());
+    }
+    Ok(SyncHttpResponse {
+        status,
+        headers: out_headers,
+        body_base64: base64::engine::general_purpose::STANDARD.encode(&bytes),
+    })
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let result = tauri::Builder::default()
@@ -492,7 +658,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             desktop_open_file,
             desktop_open_folder,
-            desktop_save_file
+            desktop_save_file,
+            sync_http_request
         ])
         .run(tauri::generate_context!());
     if let Err(error) = result {
@@ -583,6 +750,50 @@ mod tests {
         assert_eq!(sanitize_file_name("../a/b\\c.png"), "c.png");
         assert_eq!(sanitize_file_name("bad\u{0}name.txt"), "badname.txt");
         assert_eq!(sanitize_file_name(".."), "export.bin");
+    }
+
+    #[test]
+    fn sync_transport_only_accepts_dav_methods_and_safe_urls() {
+        assert!(validate_sync_method("PROPFIND").is_ok());
+        assert!(validate_sync_method("MKCOL").is_ok());
+        assert!(validate_sync_method("POST").is_err());
+        assert!(validate_sync_url("https://dav.example.com/dav/").is_ok());
+        assert!(validate_sync_url("http://127.0.0.1:8080/dav").is_ok());
+        assert!(validate_sync_url("file:///etc/passwd").is_err());
+        assert!(validate_sync_url("https://user:pass@dav.example.com/dav").is_err());
+        assert!(validate_sync_url("https://dav.example.com/dav?token=x").is_err());
+        assert!(validate_sync_url("https://dav.example.com/dav#x").is_err());
+    }
+
+    #[test]
+    fn sync_transport_header_allowlist_rejects_smuggling_and_non_basic_auth() {
+        let mut headers = std::collections::BTreeMap::new();
+        headers.insert("Authorization".to_string(), "Basic abc".to_string());
+        headers.insert("depth".to_string(), "1".to_string());
+        headers.insert("If-Match".to_string(), "\"e1\"".to_string());
+        assert_eq!(validate_sync_headers(&headers).unwrap().len(), 3);
+
+        let mut bad = std::collections::BTreeMap::new();
+        bad.insert("Host".to_string(), "evil.example".to_string());
+        assert!(validate_sync_headers(&bad).is_err());
+
+        let mut bearer = std::collections::BTreeMap::new();
+        bearer.insert("Authorization".to_string(), "Bearer x".to_string());
+        assert!(validate_sync_headers(&bearer).is_err());
+
+        let mut crlf = std::collections::BTreeMap::new();
+        crlf.insert("If-Match".to_string(), "\"a\"\r\nHost: evil".to_string());
+        assert!(validate_sync_headers(&crlf).is_err());
+    }
+
+    #[test]
+    fn sync_transport_body_is_base64_and_size_bounded() {
+        assert_eq!(decode_sync_body("").unwrap(), Vec::<u8>::new());
+        let encoded = base64::engine::general_purpose::STANDARD.encode([1u8, 2, 3]);
+        assert_eq!(decode_sync_body(&encoded).unwrap(), vec![1, 2, 3]);
+        assert!(decode_sync_body("not base64!").is_err());
+        let huge = "A".repeat((MAX_SYNC_BODY_BYTES.div_ceil(3) * 4) + 16);
+        assert!(decode_sync_body(&huge).is_err());
     }
 
     #[test]

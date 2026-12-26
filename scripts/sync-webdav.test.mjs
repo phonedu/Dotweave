@@ -5,6 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { createWebDavProvider } from '../src/web/sync/webdav.js';
+import { createNativeFetch } from '../src/web/sync/transport.js';
 import { availableProviders, backendIdFor, isProviderAvailable, normalizeBackendConfig } from '../src/web/sync/backends.js';
 import { SYNC_ERROR, isSyncError } from '../src/web/sync/provider.js';
 import {
@@ -370,4 +371,80 @@ test('library sync uploads, skips unchanged and reads back through WebDAV', asyn
   assert.equal(remote.action, 'synced');
   assert.equal(remote.remoteCount, 2);
   assert.equal(remote.localCount, 0);
+});
+test('native translator sends only allowlisted DAV payloads and maps responses', async () => {
+  const calls = [];
+  const invoke = async (command, args) => {
+    calls.push({ command, args });
+    return {
+      status: 200,
+      headers: { ETag: '"e-1"', 'content-length': '3' },
+      bodyBase64: Buffer.from('abc').toString('base64'),
+    };
+  };
+  const nativeFetch = createNativeFetch(invoke);
+  const response = await nativeFetch(`${baseUrl}/projects/p-1.pxproj`, {
+    method: 'PUT',
+    headers: { Authorization: 'Basic abc', 'If-Match': '"e-1"', 'content-type': 'application/octet-stream' },
+    body: new Uint8Array([1, 2, 3]),
+  });
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].command, 'sync_http_request');
+  assert.equal(calls[0].args.request.method, 'PUT');
+  assert.equal(calls[0].args.request.url, `${baseUrl}/projects/p-1.pxproj`);
+  assert.equal(calls[0].args.request.bodyBase64, Buffer.from([1, 2, 3]).toString('base64'));
+  assert.equal(response.ok, true);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('etag'), '"e-1"');
+  assert.equal(response.headers.get('Content-Length'), '3');
+  assert.equal(await response.text(), 'abc');
+  assert.deepEqual([...new Uint8Array(await response.arrayBuffer())], [97, 98, 99]);
+});
+
+test('native translator rejects unsafe methods and credentials in URLs before invoking, and WebDAV uses it end to end', async () => {
+  let invoked = 0;
+  const nativeFetch = createNativeFetch(async () => {
+    invoked += 1;
+    throw new Error('must not be called');
+  });
+  await assert.rejects(() => nativeFetch(baseUrl, { method: 'POST' }), /不受支持/);
+  await assert.rejects(() => nativeFetch('https://user:pass@dav.test/dav'), /账号密码/);
+  await assert.rejects(() => nativeFetch('file:///etc/passwd'), /http/);
+  await assert.rejects(() => nativeFetch(`${baseUrl}?x=1`), /查询参数/);
+  assert.equal(invoked, 0);
+
+  const server = createFakeWebDavServer();
+  const seenAuth = [];
+  const bridgeFetch = createNativeFetch(async (command, { request }) => {
+    assert.equal(command, 'sync_http_request');
+    if (request.headers.Authorization || request.headers.authorization) {
+      seenAuth.push(request.headers.Authorization || request.headers.authorization);
+    }
+    const response = await server.fetchImpl(request.url, {
+      method: request.method,
+      headers: request.headers,
+      body: request.bodyBase64 ? Buffer.from(request.bodyBase64, 'base64') : undefined,
+    });
+    const headers = {};
+    for (const [name, value] of response.headers.entries()) headers[name] = value;
+    return {
+      status: response.status,
+      headers,
+      bodyBase64: Buffer.from(await response.arrayBuffer()).toString('base64'),
+    };
+  });
+  const provider = createWebDavProvider({
+    url: baseUrl,
+    username: 'alice',
+    password: TEST_PASSWORD,
+    fetchImpl: bridgeFetch,
+  });
+  const put = await provider.put('p-1', enc('hello'), null);
+  assert.equal(put.sha, '"dav-1"');
+  const expectedAuth = `Basic ${Buffer.from(`alice:${TEST_PASSWORD}`).toString('base64')}`;
+  assert.ok(seenAuth.length > 0);
+  assert.ok(seenAuth.every((value) => value === expectedAuth));
+  const fetched = await provider.get('p-1');
+  assert.equal(fetched.sha, put.sha);
+  assert.equal(new TextDecoder().decode(fetched.bytes), 'hello');
 });
