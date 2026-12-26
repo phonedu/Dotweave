@@ -20,7 +20,7 @@
 npm ci
 npm run build:web     # 生成 src/web/pkg（不入库）
 npm run check         # 文档/隐私/公开面/Web/UI/命令总线/同步/Rust 全部门禁
-npm run test:e2e      # 浏览器验收（含 118 项检查）
+npm run test:e2e      # 浏览器验收（以脚本输出为准）
 npm run check:full    # check + test:e2e
 npm run check:desktop # 桌面壳静态检查 + clippy + 单测
 ```

@@ -41,7 +41,7 @@ cargo fmt --all -- --check
 | `check:commands` | 壳层（web/wasm/cli）不得绕过命令总线直接改文档 |
 | `check:rust` | `cargo fmt/clippy/build/test` + WASM target check |
 
-改过 `src/web` 壳文件后，记得同时递增 `src/web/state.js` 的 `BUILD` 与 `src/web/sw.js` 的 `CACHE`，避免用户继续运行旧缓存壳。
+改过 `src/web` 壳文件后，记得同时递增 `src/web/state.js` 的 `BUILD`、`src/web/sw.js` 的 `CACHE` 与 `src/crates/pixel-desktop/tauri.conf.json` 的窗口标题，避免用户继续运行旧缓存壳。
 
 ## 目录与职责
 
@@ -75,7 +75,7 @@ cargo fmt --all -- --check
 3. 提交信息写清“改了什么、为什么”；每个提交使用 DCO 签名：`git commit -s`（`Signed-off-by: Name <email>`）。
 4. 不要求 CLA；提交贡献即表示按仓库 MPL-2.0 许可授权。
 5. 桌面壳/Android 打包改动跑 `npm run check:desktop`；Android 需要 `ANDROID_KEYSTORE_PATH`/`ANDROID_KEY_PASSWORD`/`ANDROID_KEY_ALIAS` 本地签名环境（keystore 不入库）；发布前按 [docs/RELEASING.md](docs/RELEASING.md) 生成并校验 `SHA256SUMS` 与三段发布说明。
-5. 开 PR 前在本地跑 `npm run check:full`；评审会关注数据安全、格式兼容、UI 令牌边界与测试覆盖。
+6. 开 PR 前在本地跑 `npm run check:full`；评审会关注数据安全、格式兼容、UI 令牌边界与测试覆盖。
 
 ## 安全与问题报告
 

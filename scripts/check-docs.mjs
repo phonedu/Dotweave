@@ -20,6 +20,8 @@ const required = [
   "docs/USER-GUIDE.md",
   "docs/FEATURES.md",
   "docs/DATA-AND-SYNC.md",
+  "docs/DATA-SAFETY.md",
+  "docs/SYNC.md",
   "docs/RECOVERY.md",
   "docs/LIMITS.md",
   "docs/FAQ.md",

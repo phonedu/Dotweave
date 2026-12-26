@@ -46,7 +46,7 @@
 2. 新 token 同时加入 `src/web/tokens.css`、`docs/UI-SYSTEM.md` 令牌清单（`check:ui-doc` 会校验），并在主题块（light/hc/自定义派生）中给出值。
 3. 新面板入口按入口归属表放置（顶栏/更多/设置/画布内）；设置是对话框不是面板。
 4. `src/web` 新模块必须加入 `index.html` 引用（如需）与 `sw.js` 的 `ASSETS`；通过 `check:web`/`check:ui-raw`。
-5. 修改壳文件后同时递增 `state.js` 的 `BUILD` 与 `sw.js` 的 `CACHE`。
+5. 修改壳文件后同时递增 `src/web/state.js` 的 `BUILD`、`src/web/sw.js` 的 `CACHE` 与桌面壳 `src/crates/pixel-desktop/tauri.conf.json` 的窗口标题。
 6. e2e：视口 1280×800 / 844×390 / 390×844 不重叠、无可见滚动条、浮层贴触发点、键盘/触控可达；视觉改动附 1280/390 截图。
 
 ## 6. 新增本地偏好或应用设置
@@ -57,13 +57,13 @@
 
 ## 7. 修改同步 provider
 
-- 接口与实现位于 `src/web/sync/`（`provider.js`/`gitee.js`/`config.js`/`index.js`）；新增 provider 需保持：
+- 接口与实现位于 `src/web/sync/`（`core.js` 三态决策/冲突 key/守卫、`state.js` 每后端基线、`backends.js` 后端 ID、`provider.js` 契约、`gitee.js`/`github.js` provider、`config.js` 配置、`library.js` 库级规划/跳过原因、`index.js` 推送队列与控制器）；新增 provider 需保持：
   - 默认关闭、用户显式配置；凭据只存本机；不写日志/仓库。
   - 单工程大小上限与错误提示；离线不推送；恢复联网后补推。
-  - 拉取前检查绘制/保存/未保存改动，取消并提示，不覆盖当前编辑。
-  - 冲突上传副本、当前载入远端版本，不静默覆盖。
+  - 拉取前检查绘制/保存/未保存改动，取消并提示，不覆盖当前编辑；还在后台标签打开的工程不覆盖本机记录、不推进基线。
+  - 冲突上传副本、当前载入远端版本，不静默覆盖；关闭有未保存改动的后台标签前先保存。
   - 云端文件按稳定 `projectId` 命名；改名不改 key。
-- 加单测到 `scripts/sync-provider.test.mjs`；更新 [DATA-AND-SYNC.md](DATA-AND-SYNC.md) 与 [SECURITY.md](../SECURITY.md)。
+- 单测跨 `scripts/sync-*.test.mjs`（含 `sync-provider`/`sync-core`/`sync-matrix`/`sync-library`/`sync-github`，新增到 `package.json` 的 `test:sync`）；更新 [DATA-AND-SYNC.md](DATA-AND-SYNC.md)、[SYNC.md](SYNC.md) 与 [SECURITY.md](../SECURITY.md)。
 
 ## 8. 改完必跑
 

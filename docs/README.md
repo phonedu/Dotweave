@@ -28,7 +28,7 @@ Pixweft的公开文档分为用户文档与开发者文档；全部文档自包�
 | [RELEASING.md](RELEASING.md) | 版本/BUILD/CACHE、构建、发布检查、托管与缓存排障 |
 | [../SECURITY.md](../SECURITY.md) | 安全模型、数据边界与报告渠道 |
 
-发布说明：[v0.1.0](release-notes/v0.1.0.md)（`docs/release-notes/`）。
+发布说明：[v0.1.12](release-notes/v0.1.12.md)（全部版本见 `docs/release-notes/`）。
 
 根目录：[README](../README.md) · [CHANGELOG](../CHANGELOG.md) · [ROADMAP](../ROADMAP.md) · [LICENSE](../LICENSE) · [NOTICE](../NOTICE) · [THIRD_PARTY](../THIRD_PARTY.md) · [PROVENANCE](../PROVENANCE.md) · [AGENTS](../AGENTS.md)
 

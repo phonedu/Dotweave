@@ -121,7 +121,7 @@ Get installers, `SHA256SUMS` and release notes from [GitHub Releases](https://gi
 - **Colors and themes**: HSV/RGB/HEX/Alpha, palette and `.gpl` import/export, fixed system/dark/light themes plus removable high-contrast/custom themes and the [theme repository](https://github.com/phonedu/Pixweft-themes), workspace background.
 - **Import and export**: lossless `.pxproj`, PNG, GIF, APNG, sprite sheet PNG+JSON, ZIP backup of all projects, and read-only `.aseprite` import from Settings (new project + loss report).
 - **Cross-device**: Web/PWA, Windows NSIS, Linux deb/AppImage, macOS Apple Silicon DMG and Android arm64 APK share one Rust/WASM core.
-- **Local first**: autosave, recovery snapshots, conflict copies; optional current-project Gitee sync, off by default.
+- **Local first**: autosave, recovery snapshots, conflict copies; optional private-repository (Gitee / GitHub) project-library sync, off by default.
 
 Out of scope: accounts/cloud backend, real-time collaboration, non-pixel painting, indexed color, layer styles, tilemaps, PSD/Tiled, and `.aseprite` write-back. See [docs/LIMITS.md](docs/LIMITS.md) for the full boundary.
 
