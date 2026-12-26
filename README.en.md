@@ -11,7 +11,7 @@ Keep working on the same `.pxproj` project across Windows, Linux, macOS and Andr
 <sub>Formerly named Dotweave; renamed to Pixweft in December 2026. Current releases, docs and downloads use Pixweft.</sub>
 
 [![License](https://img.shields.io/badge/license-MPL--2.0-3b82f6.svg)](LICENSE)
-[![Release](https://img.shields.io/badge/release-v0.1.11-56a8ff.svg)](https://github.com/phonedu/Pixweft/releases)
+[![Release](https://img.shields.io/badge/release-v0.1.13-56a8ff.svg)](https://github.com/phonedu/Pixweft/releases)
 [![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20Linux%20%7C%20macOS%20%7C%20Android-555.svg)](https://github.com/phonedu/Pixweft/releases)
 [![Rust + WASM](https://img.shields.io/badge/core-Rust%20%2B%20WASM-orange.svg)](https://www.rust-lang.org/)
 
@@ -106,7 +106,7 @@ Get installers, `SHA256SUMS` and release notes from [GitHub Releases](https://gi
 
 | Project | License / price | Platforms | Main differences from Pixweft |
 |---|---|---|---|
-| **Pixweft** | MPL-2.0, free and open source | Windows, Linux, macOS (Apple Silicon), Android | Same `.pxproj` on desktop and mobile apps; website keeps a simplified test entry only; local-first, no account; read-only `.aseprite` import; smaller feature set than mature editors (no indexed color, tilemap, scripting or CLI) |
+| **Pixweft** | MPL-2.0, free and open source | Windows, Linux, macOS (Apple Silicon), Android | Same `.pxproj` on desktop and mobile apps; website keeps a simplified test entry only; local-first, no account; read-only `.aseprite` import; smaller feature set than mature editors (no indexed color, tilemap or scripting; headless CLI is source-build only) |
 | [Aseprite](https://www.aseprite.org/) | Proprietary, $19.99 one-time (source readable) | Windows, macOS, Linux (no official mobile/web app) | Broad, mature feature set: indexed color, tilemaps, Lua scripting, CLI, slices and extensions. Pixweft does not replace those workflows, but can import `.aseprite` read-only to get started |
 | [Pixelorama](https://pixelorama.org/) | MIT, free and open source | Windows, Linux, macOS, Web (experimental Android) | More features (3D layers, tilemaps, shader effects, extension API, keyframe timeline), desktop-first. Pixweft is lighter and focuses on touch and the same project across devices |
 | [Piskel](https://www.piskelapp.com/) | Apache-2.0, free and open source | Web, Windows, macOS, Linux (no mobile app) | Lightweight, basic pixel art and animation starter; Pixweft adds layer groups/blend modes, linked cels, custom themes, read-only `.aseprite` import and mobile |
@@ -141,6 +141,7 @@ Most detailed guides are currently in Chinese; this README summarizes installati
 | Getting started, concepts and FAQ | [User guide](docs/USER-GUIDE.md) · [Features](docs/FEATURES.md) · [FAQ](docs/FAQ.md) |
 | Data, backup, cross-device and recovery | [Data and sync](docs/DATA-AND-SYNC.md) · [Recovery](docs/RECOVERY.md) · [Limits](docs/LIMITS.md) |
 | Architecture, format and UI system | [Architecture](docs/ARCHITECTURE.md) · [Format](docs/FORMAT.md) · [UI system](docs/UI-SYSTEM.md) |
+| Headless CLI and QA batch | [CLI contract](docs/CLI.md) (source build only, not bundled with installers) |
 | Theme repository | [Pixweft-themes](https://github.com/phonedu/Pixweft-themes) |
 | Contributing, testing and releases | [Contributing](CONTRIBUTING.md) · [Extending](docs/EXTENDING.md) · [Testing](docs/TESTING.md) · [Releasing](docs/RELEASING.md) |
 

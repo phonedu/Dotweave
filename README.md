@@ -9,7 +9,7 @@
 同一份 `.pxproj` 工程在 Windows、Linux、macOS 与 Android 软件间接着改；官网只保留一个简化在线测试入口（非正式产品形态，不提供 PWA 服务）。支持只读导入 `.aseprite`；本地优先、无账号、无后端、无遥测，MPL-2.0 开源免费。
 
 [![License](https://img.shields.io/badge/license-MPL--2.0-3b82f6.svg)](LICENSE)
-[![Release](https://img.shields.io/badge/release-v0.1.11-56a8ff.svg)](https://github.com/phonedu/Pixweft/releases)
+[![Release](https://img.shields.io/badge/release-v0.1.13-56a8ff.svg)](https://github.com/phonedu/Pixweft/releases)
 [![Platforms](https://img.shields.io/badge/platforms-Web%20%7C%20Windows%20%7C%20Linux%20%7C%20macOS%20%7C%20Android-555.svg)](https://github.com/phonedu/Pixweft/releases)
 [![Rust + WASM](https://img.shields.io/badge/core-Rust%20%2B%20WASM-orange.svg)](https://www.rust-lang.org/)
 
@@ -83,7 +83,7 @@
 
 | 项目 | 许可 / 价格 | 平台 | 和 Pixweft 的主要区别 |
 |---|---|---|---|
-| **Pixweft** | MPL-2.0，免费开源 | Windows、Linux、macOS（Apple Silicon）、Android | 手机/电脑共用同一份 `.pxproj`，本地优先、无账号；官网仅简化测试入口；可只读导入 `.aseprite`；功能集比成熟竞品精简（无索引色、瓦片地图、脚本、CLI） |
+| **Pixweft** | MPL-2.0，免费开源 | Windows、Linux、macOS（Apple Silicon）、Android | 手机/电脑共用同一份 `.pxproj`，本地优先、无账号；官网仅简化测试入口；可只读导入 `.aseprite`；功能集比成熟竞品精简（无索引色、瓦片地图、脚本；无头 CLI 仅源码构建） |
 | [Aseprite](https://www.aseprite.org/) | 专有，$19.99 买断（源码可读） | Windows、macOS、Linux（无官方移动端/Web） | 功能覆盖广、生态成熟：索引色、瓦片地图、Lua 脚本、切片与扩展等；Pixweft 不替代其高级工作流，但能只读导入 `.aseprite` 起步 |
 | [Pixelorama](https://pixelorama.org/) | MIT，免费开源 | Windows、Linux、macOS、Web（实验性 Android） | 功能更丰富（3D 图层、瓦片地图、着色器效果、扩展 API、关键帧时间线），桌面优先；Pixweft 更轻量，强调移动触控与跨端同一份工程 |
 | [Piskel](https://www.piskelapp.com/) | Apache-2.0，免费开源 | Web、Windows、macOS、Linux（无移动端 App） | 定位轻量、功能较基础的像素画与动画入门工具；Pixweft 提供图层组/混合模式、链接 Cel、自定义主题、`.aseprite` 只读导入与移动端 |
@@ -116,6 +116,7 @@
 | 上手使用、功能概念与 FAQ | [上手指南](docs/USER-GUIDE.md) · [功能与概念](docs/FEATURES.md) · [FAQ](docs/FAQ.md) |
 | 数据、备份、跨设备与恢复 | [数据与同步](docs/DATA-AND-SYNC.md) · [恢复与排障](docs/RECOVERY.md) · [已知限制](docs/LIMITS.md) |
 | 架构、文件格式与界面系统 | [架构](docs/ARCHITECTURE.md) · [文件格式](docs/FORMAT.md) · [UI 系统](docs/UI-SYSTEM.md) |
+| 无头 CLI 与 QA 批处理 | [CLI 契约](docs/CLI.md)（源码构建，不随安装包分发） |
 | 主题仓库 | [Pixweft-themes](https://github.com/phonedu/Pixweft-themes)（打开设置外观页默认拉取安装；也可下载 `theme.json` 手动导入） |
 | 开发、扩展、测试与发布 | [贡献指南](CONTRIBUTING.md) · [扩展指南](docs/EXTENDING.md) · [测试与性能](docs/TESTING.md) · [发布](docs/RELEASING.md) |
 | 全部文档索引 | [docs/README.md](docs/README.md) |

@@ -20,6 +20,7 @@ Pixweft的公开文档分为用户文档与开发者文档；全部文档自包�
 |---|---|
 | [../CONTRIBUTING.md](../CONTRIBUTING.md) | 环境、构建、门禁、提交/DCO、评审约定 |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | 分层、crate 与 Web 模块、数据模型、命令总线、渲染、存储、UI 架构 |
+| [CLI.md](CLI.md) | 无头 `pixel-cli`：子命令、JSON 输出、QA 检查、批处理与精灵表参数、退出码 |
 | [SYNC.md](SYNC.md) | 同步模块的开发者说明：身份/指纹、v2 状态、provider 契约、三态决策/守卫与测试边界 |
 | [FORMAT.md](FORMAT.md) | `.pxproj` 公开格式、schema 版本/上限、导出格式、哈希与追踪 ID |
 | [UI-SYSTEM.md](UI-SYSTEM.md) | 设计令牌、原语、组件、布局、输入/触控规则与门禁 |
@@ -28,7 +29,7 @@ Pixweft的公开文档分为用户文档与开发者文档；全部文档自包�
 | [RELEASING.md](RELEASING.md) | 版本/BUILD/CACHE、构建、发布检查、托管与缓存排障 |
 | [../SECURITY.md](../SECURITY.md) | 安全模型、数据边界与报告渠道 |
 
-发布说明：[v0.1.12](release-notes/v0.1.12.md)（全部版本见 `docs/release-notes/`）。
+发布说明：[v0.1.13](release-notes/v0.1.13.md)（全部版本见 `docs/release-notes/`）。
 
 根目录：[README](../README.md) · [CHANGELOG](../CHANGELOG.md) · [ROADMAP](../ROADMAP.md) · [LICENSE](../LICENSE) · [NOTICE](../NOTICE) · [THIRD_PARTY](../THIRD_PARTY.md) · [PROVENANCE](../PROVENANCE.md) · [AGENTS](../AGENTS.md)
 

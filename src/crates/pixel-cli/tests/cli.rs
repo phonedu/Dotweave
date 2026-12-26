@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use pixel_core::{Cel, Color, Document, Frame, Image, Layer, Palette, Size2};
+use pixel_core::{Cel, Color, Document, Frame, Image, Layer, Palette, Size2, Tag, TagDirection};
 
 static COUNTER: AtomicUsize = AtomicUsize::new(0);
 
@@ -45,6 +45,18 @@ fn build_doc() -> Document {
             Color::rgba(255, 0, 0, 255),
             Color::rgba(0, 255, 0, 255),
         ])
+        .unwrap(),
+    )
+    .unwrap();
+    doc.add_tag(
+        Tag::new(
+            "T0",
+            "walk",
+            "F0",
+            "F1",
+            Color::rgba(255, 200, 0, 255),
+            TagDirection::Forward,
+        )
         .unwrap(),
     )
     .unwrap();
@@ -446,4 +458,374 @@ fn source_hash_unchanged_after_inspect_and_export() {
     let mtime_after = fs::metadata(&path).unwrap().modified().unwrap();
     assert_eq!(before_hash, after_hash, "source bytes changed");
     assert_eq!(mtime_before, mtime_after, "source mtime changed");
+}
+
+// ---- qa -------------------------------------------------------------------
+
+#[test]
+fn qa_outputs_checks_frame_stats_and_warnings() {
+    let dir = temp_dir();
+    let path = save_project(&dir, "hero.pxproj");
+    let before = fs::read(&path).unwrap();
+
+    let out = run(&["qa", path.to_str().unwrap()]);
+    assert_eq!(out.code, 0, "stderr: {}", out.stderr);
+    assert!(out.stderr.is_empty(), "stderr: {}", out.stderr);
+    let v = json_stdout(&out);
+
+    assert_eq!(v["ok"], true);
+    assert_eq!(v["document"]["name"], "hero");
+    assert_eq!(v["document"]["frameCount"], 2);
+    assert!(v["documentHash"].as_str().is_some_and(|s| !s.is_empty()));
+
+    let checks = v["checks"].as_array().unwrap();
+    assert_eq!(
+        checks
+            .iter()
+            .map(|c| c["id"].as_str().unwrap())
+            .collect::<Vec<_>>(),
+        vec!["canvas", "layers", "frames", "cels", "tags", "render"]
+    );
+    assert!(checks.iter().all(|c| c["ok"] == true));
+    assert_eq!(v["errors"].as_array().unwrap().len(), 0);
+
+    let stats = v["frameStats"].as_array().unwrap();
+    assert_eq!(stats.len(), 2);
+    assert_eq!(stats[0]["id"], "F0");
+    assert_eq!(stats[0]["durationMs"], 100);
+    assert_eq!(stats[0]["width"], 4);
+    assert_eq!(stats[0]["height"], 4);
+    assert_eq!(stats[0]["nonTransparentPixels"], 2);
+    assert_eq!(stats[0]["opaquePixels"], 1);
+    assert_eq!(stats[0]["semiTransparentPixels"], 1);
+    assert_eq!(stats[0]["empty"], false);
+    assert_eq!(stats[1]["id"], "F1");
+    assert_eq!(stats[1]["nonTransparentPixels"], 0);
+    assert_eq!(stats[1]["empty"], true);
+
+    let warnings = v["warnings"].as_array().unwrap();
+    assert!(warnings.iter().any(|w| w
+        .as_str()
+        .unwrap()
+        .contains("frame 1 (F1) is fully transparent")));
+
+    assert_eq!(fs::read(&path).unwrap(), before, "source file modified");
+}
+
+fn save_reversed_tag_project(dir: &Path) -> PathBuf {
+    let mut doc = build_doc();
+    doc.add_tag(
+        Tag::new(
+            "T1",
+            "backwards",
+            "F1",
+            "F0",
+            Color::rgba(0, 255, 0, 255),
+            TagDirection::Forward,
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    let path = dir.join("bad-tag.pxproj");
+    pixel_io::save(&doc, &path).unwrap();
+    path
+}
+
+#[test]
+fn qa_reversed_tag_project_exits_6_with_json_report() {
+    let dir = temp_dir();
+    let path = save_reversed_tag_project(&dir);
+
+    let out = run(&["qa", path.to_str().unwrap()]);
+    assert_eq!(out.code, 6, "stdout: {} stderr: {}", out.stdout, out.stderr);
+    let v = json_stdout(&out);
+    assert_eq!(v["ok"], false);
+    assert!(v["errors"].as_array().unwrap().iter().any(|e| e
+        .as_str()
+        .unwrap()
+        .contains("starts at frame 1 after its end 0")));
+    let tags_check = v["checks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|c| c["id"] == "tags")
+        .unwrap();
+    assert_eq!(tags_check["ok"], false);
+}
+
+// ---- batch ----------------------------------------------------------------
+
+#[test]
+fn batch_exports_frame_pngs_and_generic_sprite_sheet_in_one_json() {
+    let dir = temp_dir();
+    let path = save_project(&dir, "hero.pxproj");
+    let before = fs::read(&path).unwrap();
+    let mtime_before = fs::metadata(&path).unwrap().modified().unwrap();
+    let out_dir = dir.join("out");
+
+    let out = run(&[
+        "batch",
+        path.to_str().unwrap(),
+        "--out-dir",
+        out_dir.to_str().unwrap(),
+        "--png-frames",
+        "0",
+        "--frames",
+        "0,1",
+        "--scale",
+        "2",
+        "--columns",
+        "2",
+        "--spacing",
+        "1",
+        "--margin",
+        "2",
+        "--padding",
+        "1",
+        "--extrude",
+        "1",
+        "--name",
+        "hero",
+        "--template",
+        "{name}_{index1}",
+    ]);
+    assert_eq!(out.code, 0, "stderr: {}", out.stderr);
+    assert!(out.stderr.is_empty(), "stderr: {}", out.stderr);
+    let v = json_stdout(&out);
+    assert_eq!(v["ok"], true);
+    assert_eq!(v["qa"]["ok"], true);
+    assert_eq!(v["sheet"]["format"], "generic");
+    assert_eq!(v["sheet"]["name"], "hero");
+    assert_eq!(v["sheet"]["image"], "hero.png");
+    assert_eq!(v["sheet"]["json"], "hero.json");
+    assert_eq!(v["sheet"]["columns"], 2);
+    assert_eq!(v["sheet"]["rows"], 1);
+    assert_eq!(v["sheet"]["width"], 25);
+    assert_eq!(v["sheet"]["height"], 14);
+    assert_eq!(v["sheet"]["frameIndices"], serde_json::json!([0, 1]));
+
+    let outputs = v["outputs"].as_array().unwrap();
+    assert_eq!(outputs.len(), 3);
+    assert_eq!(outputs[0]["kind"], "framePng");
+    assert_eq!(outputs[0]["frameIndex"], 0);
+    assert_eq!(outputs[1]["kind"], "spriteSheetPng");
+    assert_eq!(outputs[2]["kind"], "spriteSheetJson");
+    for entry in outputs {
+        let file_path = PathBuf::from(entry["path"].as_str().unwrap());
+        assert!(file_path.exists(), "missing output {}", file_path.display());
+        let bytes = fs::read(&file_path).unwrap();
+        assert_eq!(entry["bytes"].as_u64().unwrap() as usize, bytes.len());
+        assert_eq!(entry["sha256"].as_str().unwrap(), sha256_hex(&bytes));
+    }
+
+    let frame_png = fs::read(out_dir.join("frame_0000.png")).unwrap();
+    let (w, h, rgba) = pixel_io::decode_rgba8(&frame_png).unwrap();
+    assert_eq!((w, h), (8, 8));
+    assert_eq!(rgba[3], 128);
+    assert_eq!(
+        &rgba[((4 * 8) + 4) * 4..((4 * 8) + 4) * 4 + 4],
+        &[200, 0, 0, 255]
+    );
+
+    let sheet_png = fs::read(out_dir.join("hero.png")).unwrap();
+    let (sw, sh, sr) = pixel_io::decode_rgba8(&sheet_png).unwrap();
+    assert_eq!((sw, sh), (25, 14));
+    assert_eq!(sr[3], 0, "sheet margin should stay transparent");
+    // First cell starts at x = 2 (margin) + 1 (padding), y = 3.
+    let first_cell_pixel = (3 * 25 + 3) * 4;
+    assert_eq!(sr[first_cell_pixel + 3], 128);
+    // Second cell holds the empty frame F1.
+    let second_cell_pixel = (3 * 25 + 14) * 4;
+    assert_eq!(sr[second_cell_pixel + 3], 0);
+
+    let sheet_json: serde_json::Value =
+        serde_json::from_slice(&fs::read(out_dir.join("hero.json")).unwrap()).unwrap();
+    assert_eq!(sheet_json["format"], "pixweft-spritesheet");
+    assert_eq!(sheet_json["size"], serde_json::json!({"w": 25, "h": 14}));
+    assert_eq!(sheet_json["frameSize"], serde_json::json!({"w": 8, "h": 8}));
+    assert_eq!(sheet_json["columns"], 2);
+    assert_eq!(sheet_json["spacing"], 1);
+    assert_eq!(sheet_json["margin"], 2);
+    assert_eq!(sheet_json["padding"], 1);
+    assert_eq!(sheet_json["extrude"], 1);
+    assert_eq!(sheet_json["frames"][0]["name"], "hero_1");
+    assert_eq!(sheet_json["frames"][1]["name"], "hero_2");
+    assert_eq!(sheet_json["tags"][0]["name"], "walk");
+    assert_eq!(sheet_json["tags"][0]["from"], 0);
+    assert_eq!(sheet_json["tags"][0]["to"], 1);
+
+    assert_eq!(fs::read(&path).unwrap(), before, "source file modified");
+    assert_eq!(
+        fs::metadata(&path).unwrap().modified().unwrap(),
+        mtime_before,
+        "source mtime changed"
+    );
+}
+
+#[test]
+fn batch_exports_aseprite_hash_and_array_with_selected_frames() {
+    let dir = temp_dir();
+    let path = save_project(&dir, "hero.pxproj");
+
+    let hash_dir = dir.join("hash");
+    let out = run(&[
+        "batch",
+        path.to_str().unwrap(),
+        "--out-dir",
+        hash_dir.to_str().unwrap(),
+        "--frames",
+        "0,1",
+        "--preset",
+        "aseprite-hash",
+        "--image",
+        "atlas.png",
+        "--name",
+        "hero",
+        "--scale",
+        "2",
+    ]);
+    assert_eq!(out.code, 0, "stderr: {}", out.stderr);
+    let v = json_stdout(&out);
+    assert_eq!(v["sheet"]["format"], "aseprite-hash");
+    assert_eq!(v["sheet"]["image"], "atlas.png");
+    assert_eq!(v["sheet"]["json"], "atlas.json");
+    let hash_json: serde_json::Value =
+        serde_json::from_slice(&fs::read(hash_dir.join("atlas.json")).unwrap()).unwrap();
+    assert_eq!(hash_json["meta"]["image"], "atlas.png");
+    assert_eq!(
+        hash_json["meta"]["size"],
+        serde_json::json!({"w": 16, "h": 8})
+    );
+    assert!(hash_json["frames"].is_object());
+    assert!(hash_json["frames"].get("hero_0").is_some());
+    assert!(hash_json["frames"].get("hero_1").is_some());
+
+    let array_dir = dir.join("array");
+    let out = run(&[
+        "batch",
+        path.to_str().unwrap(),
+        "--out-dir",
+        array_dir.to_str().unwrap(),
+        "--frames",
+        "1",
+        "--preset",
+        "aseprite-array",
+        "--image",
+        "arr.png",
+        "--name",
+        "hero",
+    ]);
+    assert_eq!(out.code, 0, "stderr: {}", out.stderr);
+    let v = json_stdout(&out);
+    assert_eq!(v["sheet"]["format"], "aseprite-array");
+    assert_eq!(v["sheet"]["columns"], 1);
+    assert_eq!(v["sheet"]["rows"], 1);
+    let array_json: serde_json::Value =
+        serde_json::from_slice(&fs::read(array_dir.join("arr.json")).unwrap()).unwrap();
+    assert_eq!(array_json["meta"]["image"], "arr.png");
+    assert!(array_json["frames"].is_array());
+    assert_eq!(array_json["frames"].as_array().unwrap().len(), 1);
+    assert_eq!(array_json["frames"][0]["filename"], "hero_0");
+    assert_eq!(v["sheet"]["frameIndices"], serde_json::json!([1]));
+}
+
+#[test]
+fn batch_refuses_to_overwrite_and_keeps_source_unchanged() {
+    let dir = temp_dir();
+    let path = save_project(&dir, "hero.pxproj");
+    let before = fs::read(&path).unwrap();
+    let out_dir = dir.join("out");
+    fs::create_dir_all(&out_dir).unwrap();
+    let existing = out_dir.join("frame_0000.png");
+    fs::write(&existing, b"sentinel").unwrap();
+
+    let out = run(&[
+        "batch",
+        path.to_str().unwrap(),
+        "--out-dir",
+        out_dir.to_str().unwrap(),
+    ]);
+    assert_eq!(out.code, 4, "stdout: {} stderr: {}", out.stdout, out.stderr);
+    assert_eq!(fs::read(&existing).unwrap(), b"sentinel");
+    assert!(
+        !out_dir.join("sprite.png").exists(),
+        "wrote after preflight failed"
+    );
+    assert!(!out_dir.join("sprite.json").exists());
+
+    let out = run(&[
+        "batch",
+        path.to_str().unwrap(),
+        "--out-dir",
+        out_dir.to_str().unwrap(),
+        "--overwrite",
+    ]);
+    assert_eq!(out.code, 0, "stderr: {}", out.stderr);
+    let replacement = fs::read(&existing).unwrap();
+    assert_ne!(replacement, b"sentinel");
+    assert_eq!(&replacement[..8], b"\x89PNG\r\n\x1a\n");
+    assert_eq!(fs::read(&path).unwrap(), before, "source file modified");
+}
+
+#[test]
+fn batch_invalid_parameters_exit_5_without_creating_outputs() {
+    let dir = temp_dir();
+    let path = save_project(&dir, "hero.pxproj");
+    let path_str = path.to_str().unwrap();
+
+    let cases: Vec<(&str, Vec<&str>)> = vec![
+        ("extrude", vec!["--padding", "1", "--extrude", "2"]),
+        ("frame_range", vec!["--frames", "9"]),
+        ("frame_duplicate", vec!["--frames", "0,0"]),
+        ("template", vec!["--frames", "0,1", "--template", "fixed"]),
+        ("image_escape", vec!["--image", "../hero.png"]),
+        ("name_escape", vec!["--name", "../hero"]),
+        ("name_empty_path", vec!["--name", "a/b"]),
+    ];
+    for (label, extra) in cases {
+        let out_dir = dir.join(format!("bad_{label}"));
+        let mut args = vec!["batch", path_str, "--out-dir", out_dir.to_str().unwrap()];
+        args.extend(extra);
+        let out = run(&args);
+        assert_eq!(
+            out.code, 5,
+            "{label}: stdout: {} stderr: {}",
+            out.stdout, out.stderr
+        );
+        assert!(
+            !out_dir.exists(),
+            "{label}: output directory should not be created"
+        );
+    }
+
+    let out = run(&[
+        "batch",
+        path_str,
+        "--out-dir",
+        dir.join("bad_preset").to_str().unwrap(),
+        "--preset",
+        "unknown",
+    ]);
+    assert_eq!(out.code, 2, "unknown preset should be a clap usage error");
+}
+
+#[test]
+fn batch_qa_failure_exits_6_without_writing_files() {
+    let dir = temp_dir();
+    let path = save_reversed_tag_project(&dir);
+    let out_dir = dir.join("out");
+
+    let out = run(&[
+        "batch",
+        path.to_str().unwrap(),
+        "--out-dir",
+        out_dir.to_str().unwrap(),
+    ]);
+    assert_eq!(out.code, 6, "stderr: {}", out.stderr);
+    let v = json_stdout(&out);
+    assert_eq!(v["ok"], false);
+    assert_eq!(v["qa"]["ok"], false);
+    assert!(v["sheet"].is_null());
+    assert_eq!(v["outputs"].as_array().unwrap().len(), 0);
+    assert!(!out_dir.exists(), "QA failure must not write outputs");
 }

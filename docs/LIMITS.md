@@ -35,6 +35,7 @@
 - 无 PSD/Tiled/`.resprite` 支持；`.aseprite` 为**只读导入**（设置 → 导入与存储 →「导入…」选择文件），不支持写回 `.aseprite`；导入为新工程/新标签，不覆盖当前工程或已有记录。
 - `.aseprite` 导入按支持范围转换并展示 loss report：索引色/灰度转 RGBA8；调色板只保留前 32 色；不支持的混合模式映射为 Normal；tilemap 图层/参考图层丢弃（若没有可用图层则报错拒绝）；颜色配置（ICC）、切片、蒙版、User Data、外部文件、Cel Extra、未知 chunk 等忽略或跳过；上限为输入 ≤288 MiB、画布/单 Cel ≤1024×1024、≤64 帧、≤64 层、组深 ≤8、解码像素与解压总量 ≤288 MiB，超限整文件拒绝。
 - `.aseprite` 自动验收覆盖 28 个自生成样本（像素探针/结构/loss/重复导入/`.pxproj` 往返）+ 11 个公开许可真实样本；本地私有参考样本另做补充验收但不随公库分发。**未与 Aseprite 应用做跨软件逐像素渲染/导出对照**（无 Aseprite 依赖/环境），真实样本的正确性以 manifest 结构/loss 与既有语义断言为准。
+- 无头 CLI（`pixel-cli`）当前只从源码构建，**不随安装包分发**；提供 `inspect`/`export`/`qa`/`batch`/`verify-watermark`/`version`。`batch` 仅导出 PNG 帧与精灵表 PNG+JSON（通用 / Aseprite Hash / Aseprite Array），不做工程编辑、GIF/APNG、交付档案 ZIP、作者元数据、可见署名或追踪 ID；不提供命令 schema 导出、脚本宿主或 MCP 接口。详细契约见 [CLI.md](CLI.md)。
 - 无账号、云后端、实时协作、插件/脚本宿主、内置生成式模型、遥测。
 - 应用内主题仓库只读官方 <https://github.com/phonedu/Pixweft-themes>（`raw.githubusercontent.com`），在打开「设置 → 外观」时默认拉取并显示列表（不设单独浏览按钮）；拉取失败/离线只显示「主题仓库拉取失败」与重试，不缓存离线列表；不支持第三方仓库 URL 或镜像源，也不后台自动更新主题。安装/更新仍可手动导入 JSON 兜底；主题元数据只做本地展示与校验，不参与同步或云列表。
 - 网络出口：打开「设置 → 外观」会向 `https://raw.githubusercontent.com` 请求公开主题仓库的 `index.json` 与预览图，点击安装/更新时请求对应 `theme.json`；同步仅在用户配置后访问所选 Gitee/GitHub 或用户自己的 WebDAV 地址。不发送工程内容、账号或凭据到分析/遥测服务，也不从其它主机加载脚本或样式；离线时仅显示拉取失败，不影响本机功能。

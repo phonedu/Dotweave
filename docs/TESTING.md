@@ -18,7 +18,7 @@
 - `test:themes`：主题规则单元测试（固定/可删除解析、元数据校验与展示、对比度门槛）。
 - `test:theme-repo`：主题仓库客户端单元测试（id/url 白名单、索引解析、版本比较、拉取超时/大小/HTTP 错误、主题校验与对比度、预览 PNG 校验）。
 - `check:commands`：web/wasm/cli 壳层不得绕过命令总线直接调用低层变更 API。
-- `check:rust`：`cargo fmt --all -- --check`、`cargo clippy --workspace --exclude pixel-desktop --all-targets -- -D warnings`、`cargo build -p pixel-cli`、`cargo test --workspace --exclude pixel-desktop`、`cargo check -p pixel-wasm --target wasm32-unknown-unknown`。
+- `check:rust`：`cargo fmt --all -- --check`、`cargo clippy --workspace --exclude pixel-desktop --all-targets -- -D warnings`、`cargo build -p pixel-cli`、`cargo test --workspace --exclude pixel-desktop`、`cargo check -p pixel-wasm --target wasm32-unknown-unknown`。其中 `pixel-cli` 含单元测试与真实二进制 E2E（`inspect`/`export`/`qa`/`batch`/`verify-watermark`、三预设精灵表与 padding/extrude/模板、单 JSON、源文件只读、覆盖预检与退出码 `0/2/3/4/5/6`）。
 
 `npm run check:desktop`（完整桌面门禁）：在静态检查之外运行 `cargo clippy -p pixel-desktop --all-targets -- -D warnings` 与 `cargo test -p pixel-desktop --lib`；需要 Windows WebView2 或 Linux webkit2gtk/GTK 开发库。
 
@@ -34,6 +34,7 @@
 | 回放测试 | 命令序列→文档哈希一致、撤销/重做一致性 | `pixel-core/tests/replay.rs` |
 | 图像/Golden | 合成、混合模式、缩放、PNG/动画导出、精灵表（通用/Aseprite Hash/Array、padding/extrude、帧名模板与非法输入）、缩略图与局部脏区一致性 | `pixel-render`/`pixel-io`/`pixel-wasm` 测试 |
 | 格式往返/畸形 | `.pxproj`/PNG 往返、未知字段/资源、截断/炸弹/路径穿越/超限拒绝 | `pixel-io`、`pixel-wasm`、e2e |
+| CLI 批处理与 QA | `qa` 结构检查与逐帧透明统计、`batch` 单次导出 PNG 帧与精灵表（三预设/内边距/外扩/模板）、单个 JSON、输出 SHA-256、源文件不变、覆盖预检不落盘、错误码 `0/2/3/4/5/6` | `src/crates/pixel-cli/tests/cli.rs` |
 | 端到端 | 打开→画→保存→重开→导出→导入、双标签冲突、离线、主题/背景、导出、时间轴/图层/选区/画布/性能 | `scripts/e2e.mjs` + `scripts/e2e/harness.mjs` + `scripts/e2e/*.mjs` |
 | 无 DOM 用例 | 保存协调器（节流、串行、代际守卫、快照、冲突副本、同步入队）、导出策略（文件名、帧/tag 范围、精灵表尺寸/内边距/预设默认与模板校验、追踪校验、四预设打包默认）、交付档案纯函数（包名、README/LICENSE/清单与缺失作者/许可回退）、`.aseprite` 导入持久化与副本导入 | `scripts/save-coordinator.test.mjs`、`scripts/export-policy.test.mjs`、`scripts/delivery.test.mjs`、`scripts/persistence.test.mjs`、`scripts/project-copies.test.mjs` |
 | 性能 | 1024²×64 处理延迟/帧率/字节/内存 | e2e 性能步骤、`cargo test --release --test performance` |

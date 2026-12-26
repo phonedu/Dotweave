@@ -30,7 +30,9 @@ IO/存储层（pixel-io + Web storage/sync）
 | `pixel-io` | `.pxproj` manifest/容器/版本校验/上限、PNG 解码、作者元数据、可见署名与追踪 ID |
 | `pixel-desktop` | Tauri v2 桌面/Android 壳：加载 `src/web`、原生文件对话框与原子保存、Android SAF content URI JNI 桥、CSP/capability 最小化；独立 `check:desktop` |
 | `pixel-wasm` | `Session` 门面：渲染、编辑、导出、查询 API（浏览器与桌面/Android WebView 共用） |
-| `pixel-cli` | CLI 工具/测试入口（与 core 同源） |
+| `pixel-cli` | CLI 工具/测试入口（与 core 同源）：`inspect`、`export`、`qa`、`batch`、`verify-watermark`、`version` |
+
+`pixel-cli` 的 `qa` 与 `batch` 只读打开工程，复用 `pixel-core`/`pixel-render` 的合成与 `encode_sprite_sheet`，不经过编辑命令总线也不修改 `.pxproj`；`stdout` 单 JSON、退出码 `0/2/3/4/5/6/70`，详细参数与 JSON 字段见 [CLI.md](CLI.md)。
 
 ## Web 壳模块（`src/web`）
 
