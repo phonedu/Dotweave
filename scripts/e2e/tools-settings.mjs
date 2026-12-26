@@ -1712,4 +1712,58 @@ export async function run(ctx) {
         await closeSettings(page);
       }
     });
+    await runStep("the sync settings never echo a saved token and reuse it when saved blank", async () => {
+      await page.evaluate(() => {
+        localStorage.removeItem("pixeltool:sync:v2:state");
+        localStorage.removeItem("pixeltool:sync:v2:secrets");
+      });
+      try {
+        await page.evaluate(() => window.__openSettings("sync"));
+        await page.locator("#sync-repo").fill("owner/token-echo");
+        await page.locator("#sync-token").fill("e2e-saved-token-123");
+        await page.locator("#sync-save").click();
+        const afterSave = await page.evaluate(() => ({
+          value: document.querySelector("#sync-token").value,
+          placeholder: document.querySelector("#sync-token").placeholder,
+          secrets: localStorage.getItem("pixeltool:sync:v2:secrets") || "",
+        }));
+        assert(afterSave.value === "", `token input still holds the saved secret: ${afterSave.value}`);
+        assert(afterSave.placeholder.includes("已保存"), `placeholder after save was ${afterSave.placeholder}`);
+        assert(afterSave.secrets.includes("e2e-saved-token-123"), "the saved secret was not stored");
+        await closeSettings(page);
+
+        await page.evaluate(() => window.__openSettings("sync"));
+        const reopened = await page.evaluate(() => ({
+          value: document.querySelector("#sync-token").value,
+          placeholder: document.querySelector("#sync-token").placeholder,
+          repo: document.querySelector("#sync-repo").value,
+        }));
+        assert(reopened.value === "", `reopening settings echoed the stored token: ${reopened.value}`);
+        assert(reopened.placeholder.includes("已保存"), `reopened placeholder was ${reopened.placeholder}`);
+        assert(reopened.repo === "owner/token-echo", `reopened repo was ${reopened.repo}`);
+
+        // Saving blank keeps the stored token for the same backend.
+        await page.locator("#sync-save").click();
+        await page.waitForTimeout(150);
+        const kept = await page.evaluate(() => ({
+          secrets: localStorage.getItem("pixeltool:sync:v2:secrets") || "",
+          state: localStorage.getItem("pixeltool:sync:v2:state") || "",
+        }));
+        assert(kept.secrets.includes("e2e-saved-token-123"), "saving blank dropped the stored token");
+        assert(kept.state.includes("owner/token-echo"), "saving blank lost the backend config");
+
+        // A different repo with a blank token must be rejected, not silently bind.
+        await page.locator("#sync-repo").fill("owner/other-repo");
+        await page.locator("#sync-save").click();
+        await page.waitForTimeout(150);
+        const rejected = await page.evaluate(() => localStorage.getItem("pixeltool:sync:v2:state") || "");
+        assert(!rejected.includes("owner/other-repo"), "a new repo saved without a token");
+      } finally {
+        await page.evaluate(() => {
+          localStorage.removeItem("pixeltool:sync:v2:state");
+          localStorage.removeItem("pixeltool:sync:v2:secrets");
+        });
+        await closeSettings(page);
+      }
+    });
 }

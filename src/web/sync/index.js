@@ -23,7 +23,13 @@ import {
 } from './config.js';
 import { createGiteeProvider } from './gitee.js';
 import { createGithubProvider } from './github.js';
-import { SYNC_ERROR, SyncError, isSyncError } from './provider.js';
+import {
+  SYNC_ERROR,
+  SyncError,
+  isSyncError,
+  redactSecrets,
+  sanitizeSecret,
+} from './provider.js';
 import { makeBackend } from './backends.js';
 import {
   activeBackend,
@@ -33,6 +39,7 @@ import {
   removeBackend,
   saveSecrets,
   saveV2State,
+  secretValues,
   setActiveBackend,
   setBaseline,
   setLastRun,
@@ -162,15 +169,30 @@ export function loadCredentials(storage) {
   return { ...backend.config, token, provider: backend.provider };
 }
 
+/** Non-secret summary of the active backend for the settings form. */
+export function credentialInfo(storage) {
+  const state = loadState(storage);
+  const backend = activeBackend(state);
+  if (!backend) return null;
+  const secrets = loadSecrets(storage);
+  return {
+    provider: backend.provider,
+    repo: backend.config?.repo || '',
+    hasToken: Boolean(tokenFor(secrets, backend.id)),
+    backendId: backend.id,
+  };
+}
+
 export function saveCredentials(cred, storage) {
   const box = storageOrNull(storage);
   if (!box) throw new SyncError(SYNC_ERROR.AUTH, '当前环境无法保存凭据');
-  if (!cred || !cred.repo || !cred.token) {
+  const repo = typeof cred?.repo === 'string' ? cred.repo.trim() : '';
+  if (!repo) {
     throw new SyncError(SYNC_ERROR.AUTH, '仓库与 token 都必须填写');
   }
   const provider = cred.provider || SYNC_PROVIDER;
   const backend = makeBackend(provider, {
-    repo: cred.repo,
+    repo,
     base: cred.base,
     remoteDir: cred.remoteDir,
   });
@@ -179,11 +201,18 @@ export function saveCredentials(cred, storage) {
   // baselines intact; only the new backend is added/switched to active.
   const nextState = setActiveBackend(upsertBackend(state, backend), backend.id);
   const secrets = loadSecrets(storage);
+  const incoming = sanitizeSecret({ token: cred.token, username: cred.username, password: cred.password });
+  // Leaving the token blank keeps the token already stored for this exact
+  // backend, so the settings form never has to echo the secret back.
+  const resolved = { ...(secrets.backends?.[backend.id] || {}), ...incoming };
+  if (!resolved.token) {
+    throw new SyncError(SYNC_ERROR.AUTH, '仓库与 token 都必须填写');
+  }
   const nextSecrets = {
     version: secrets.version,
     backends: {
       ...secrets.backends,
-      [backend.id]: { ...(secrets.backends?.[backend.id] || {}), token: cred.token },
+      [backend.id]: resolved,
     },
   };
   if (!saveSecrets(nextSecrets, box) || !saveV2State(nextState, box)) {
@@ -212,6 +241,25 @@ export function clearCredentials(storage) {
     box.removeItem(SYNC_STATE_KEY);
   } catch { /* best-effort cleanup */ }
   setStatus(activeBackend(loadState(storage)) ? 'idle' : 'unconfigured');
+}
+
+/**
+ * Remove only the stored secret of one backend, keeping its configuration and
+ * baselines (and every other backend's secret). Returns false when there was
+ * nothing to clear.
+ */
+export function clearBackendCredentials(backendId, storage) {
+  const box = storageOrNull(storage);
+  if (!box || !backendId) return false;
+  const state = loadState(storage);
+  if (!state.backends?.[backendId]) return false;
+  const secrets = loadSecrets(storage);
+  if (!secrets.backends?.[backendId]) return false;
+  if (!saveSecrets(deleteSecret(secrets, backendId), box)) {
+    throw new SyncError(SYNC_ERROR.STORAGE, '同步凭据未能清除');
+  }
+  setStatus(configured(storage) ? 'idle' : 'unconfigured');
+  return true;
 }
 
 /** Compatibility view of the active backend's baselines in the old flat shape. */
@@ -297,9 +345,14 @@ export function activateBackend(backendId, storage) {
   return true;
 }
 
-function describe(error) {
-  if (isSyncError(error)) return error.message;
-  return '同步失败';
+function describe(error, storage) {
+  if (!isSyncError(error)) return '同步失败';
+  return redactSecrets(error.message, secretValues(loadSecrets(storage)));
+}
+
+/** Redacted user-facing error text; exported for UI/tests. */
+export function redactErrorMessage(error, storage) {
+  return describe(error, storage);
 }
 
 async function getRemoteInfo(provider, key) {
@@ -388,8 +441,8 @@ export async function listRemote({ storage } = {}) {
     setStatus('idle');
     return { ok: true, files };
   } catch (error) {
-    setStatus('error', describe(error));
-    return { ok: false, action: 'error', message: describe(error) };
+    setStatus('error', describe(error, storage));
+    return { ok: false, action: 'error', message: describe(error, storage) };
   }
 }
 
@@ -406,8 +459,8 @@ export async function fetchRemote(key, { storage } = {}) {
     setStatus('idle');
     return { ok: true, bytes: remote.bytes, sha: remote.sha, hash, backendId: backend.id };
   } catch (error) {
-    setStatus('error', describe(error));
-    return { ok: false, action: 'error', message: describe(error) };
+    setStatus('error', describe(error, storage));
+    return { ok: false, action: 'error', message: describe(error, storage) };
   }
 }
 
@@ -575,7 +628,7 @@ export async function pushOnly({ projectId, name, bytes }, { storage } = {}) {
     }
     return staleForPlan(storage, state, backend, id, found.remoteKey, plan);
   } catch (error) {
-    setStatus('error', describe(error));
+    setStatus('error', describe(error, storage));
     throw error;
   }
 }
@@ -697,7 +750,7 @@ export async function syncNow({ projectId, name, bytes, dirty = false }, { stora
     }
     return staleForPlan(storage, state, backend, id, found.remoteKey, plan);
   } catch (error) {
-    setStatus('error', describe(error));
+    setStatus('error', describe(error, storage));
     throw error;
   }
 }
@@ -742,7 +795,7 @@ export async function pullIfRemoteNewer({ projectId, name, hash } = {}, { storag
     }
     return { action: 'none' };
   } catch (error) {
-    setStatus('error', describe(error));
+    setStatus('error', describe(error, storage));
     return { action: 'error', reason: (error && error.code) || '' };
   }
 }
@@ -1138,7 +1191,7 @@ export async function syncLibrary({ projects = [], confirm = false } = {}, { sto
     }
     return result;
   } catch (error) {
-    setStatus('error', describe(error));
+    setStatus('error', describe(error, storage));
     throw error;
   }
 }

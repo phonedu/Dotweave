@@ -13,7 +13,7 @@ import {
   SYNC_PROVIDER,
 } from './config.js';
 import { makeBackend } from './backends.js';
-import { SYNC_ERROR, SyncError } from './provider.js';
+import { SYNC_ERROR, SyncError, sanitizeSecret } from './provider.js';
 
 export function storageOrNull(storage) {
   if (storage) return storage;
@@ -98,10 +98,16 @@ export function loadSecrets(storage) {
     const raw = box.getItem(SYNC_V2_SECRETS_KEY);
     if (!raw) return emptySecrets();
     const parsed = JSON.parse(raw);
-    if (!parsed || parsed.version !== SYNC_STATE_VERSION || !parsed.backends || typeof parsed.backends !== 'object') {
+    if (!parsed || parsed.version !== SYNC_STATE_VERSION || !parsed.backends || typeof parsed.backends !== 'object' || Array.isArray(parsed.backends)) {
       return emptySecrets();
     }
-    return { version: SYNC_STATE_VERSION, backends: { ...parsed.backends } };
+    const backends = {};
+    for (const [id, secret] of Object.entries(parsed.backends)) {
+      if (!id || id === '__proto__' || id === 'prototype' || id === 'constructor') continue;
+      const clean = sanitizeSecret(secret);
+      if (Object.keys(clean).length) backends[id] = clean;
+    }
+    return { version: SYNC_STATE_VERSION, backends };
   } catch {
     return emptySecrets();
   }
@@ -110,12 +116,33 @@ export function loadSecrets(storage) {
 export function saveSecrets(secrets, storage) {
   const box = storageOrNull(storage);
   if (!box) return false;
+  const backends = {};
+  for (const [id, secret] of Object.entries(secrets?.backends || {})) {
+    if (!id || id === '__proto__' || id === 'prototype' || id === 'constructor') continue;
+    const clean = sanitizeSecret(secret);
+    if (Object.keys(clean).length) backends[id] = clean;
+  }
   try {
-    box.setItem(SYNC_V2_SECRETS_KEY, JSON.stringify({ version: SYNC_STATE_VERSION, backends: secrets?.backends || {} }));
+    box.setItem(SYNC_V2_SECRETS_KEY, JSON.stringify({ version: SYNC_STATE_VERSION, backends }));
     return true;
   } catch {
     return false;
   }
+}
+
+/** Flat list of stored secret values, for error redaction only. */
+export function secretValues(secrets, backendId = null) {
+  const out = [];
+  const entries = backendId
+    ? [[backendId, secrets?.backends?.[backendId]]]
+    : Object.entries(secrets?.backends || {});
+  for (const [, secret] of entries) {
+    if (!secret || typeof secret !== 'object') continue;
+    for (const value of Object.values(secret)) {
+      if (typeof value === 'string' && value) out.push(value);
+    }
+  }
+  return out;
 }
 
 export function loadLegacy(storage) {
@@ -161,7 +188,7 @@ export function migrateLegacyState(cred, legacyState = {}, deviceId = '') {
   state.backends[backend.id] = backend;
   return {
     state,
-    secrets: { version: SYNC_STATE_VERSION, backends: { [backend.id]: { token: cred.token } } },
+    secrets: { version: SYNC_STATE_VERSION, backends: { [backend.id]: sanitizeSecret({ token: cred.token }) } },
   };
 }
 

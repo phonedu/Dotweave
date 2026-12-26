@@ -199,7 +199,8 @@ import {
   listRemote,
   fetchRemote,
   hashBytes,
-  loadCredentials,
+  credentialInfo,
+  redactErrorMessage,
   saveCredentials,
   clearCredentials,
 } from './sync/index.js';
@@ -2515,10 +2516,14 @@ function saveAuthorForm() {
 
 function openSettings(category = 'appearance', options = {}) {
   if (themeDraft) void cancelThemeEditor({ navigate: false, notify: true });
-  const cred = loadCredentials();
+  const cred = credentialInfo();
   $('#sync-provider').value = cred?.provider || 'gitee';
   $('#sync-repo').value = cred?.repo || '';
-  $('#sync-token').value = cred?.token || '';
+  const tokenInput = $('#sync-token');
+  if (tokenInput) {
+    tokenInput.value = '';
+    tokenInput.placeholder = cred?.hasToken ? '已保存（留空保持不变）' : 'personal access token';
+  }
   updateSyncSettings();
   updateCloudHint();
   void refreshLibraryStatus();
@@ -4281,11 +4286,15 @@ function wire() {
   $('#timeline-close').addEventListener('click', () => setTimelineOpen(false));
   $('#sync-save').addEventListener('click', () => {
     try {
+      const tokenInput = $('#sync-token');
       saveCredentials({
         provider: $('#sync-provider').value,
         repo: $('#sync-repo').value.trim(),
-        token: $('#sync-token').value.trim(),
+        token: tokenInput.value.trim(),
       });
+      const info = credentialInfo();
+      tokenInput.value = '';
+      tokenInput.placeholder = info?.hasToken ? '已保存（留空保持不变）' : 'personal access token';
       toast('同步已启用');
       updateSyncSettings();
       updateCloudHint();
@@ -4298,6 +4307,7 @@ function wire() {
     $('#sync-provider').value = 'gitee';
     $('#sync-repo').value = '';
     $('#sync-token').value = '';
+    $('#sync-token').placeholder = 'personal access token';
     updateSyncSettings();
     updateCloudHint();
     toast('已清除同步凭据');
@@ -4715,7 +4725,7 @@ async function boot() {
         );
       }
     } catch (e) {
-      console.warn('sync pull', e);
+      console.warn('sync pull', redactErrorMessage(e));
     }
   }
 
