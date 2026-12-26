@@ -227,6 +227,7 @@ jobs:
   release:
     name: Checksums, notes and GitHub Release
     needs: [verify, build-windows, build-linux, build-android, build-macos]
+    if: ${{ !cancelled() && needs.verify.result == 'success' && needs.build-windows.result == 'success' && needs.build-linux.result == 'success' && needs.build-android.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -258,7 +259,7 @@ jobs:
         run: node scripts/release-artifacts.mjs verify dist
 
       - name: Generate three-section release notes
-        run: node scripts/release-notes.mjs --out dist/RELEASE_NOTES.md
+        run: node scripts/release-notes.mjs --out dist/RELEASE_NOTES.md --dist dist
 
       - uses: actions/upload-artifact@v4
         with:

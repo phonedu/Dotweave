@@ -1,7 +1,7 @@
 {
   "name": "pixweft",
   "private": true,
-  "version": "0.1.12",
+  "version": "0.1.13",
   "license": "MPL-2.0",
   "description": "Cross-device pixel art and animation editor (Rust core + desktop/Android apps + website test entry)",
   "scripts": {

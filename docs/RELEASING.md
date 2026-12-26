@@ -4,7 +4,7 @@
 
 | 标识 | 位置 | 规则 |
 |---|---|---|
-| 包版本 | `package.json` `version` | 当前 `0.1.12`；发布时手动维护 |
+| 包版本 | `package.json` `version` | 当前 `0.1.13`；发布时手动维护 |
 | 构建号 | `src/web/state.js` `BUILD` | `日期.序号`，显示在标签页标题，用于识别陈旧缓存 |
 | SW 缓存 | `src/web/sw.js` `CACHE` | 每次改壳文件必须递增；`activate` 清理旧缓存 |
 | 图标/manifest | `src/web/icon*`、`manifest.webmanifest` | `npm run check:web` 校验存在性、尺寸、主题色一致；SW/manifest 仅为官网测试入口测试用途，不再对外宣传 PWA |
@@ -34,17 +34,15 @@ npm run release:verify
 `src/web/pkg` 由 wasm-pack 生成，不入库；静态托管即可运行，无服务端逻辑。
 
 - macOS 构建由 `.github/workflows/macos-build.yml` 提供：支持 `workflow_dispatch` 手动只产 `build-macos` artifact（不创建 Release），也由 `release.yml` 的 `build-macos` job 在 tag 时复用；runner 固定 `macos-15`（arm64），只产 `Pixweft_*_aarch64.dmg` 构建产物，不写 Apple 账号/证书/公证 secrets。发布前 `release-artifacts.mjs aliases` 会把带版本产物重命名为稳定别名；`release:collect`/`release:verify` 与 `SHA256SUMS` 已包含 `.dmg`。
-- 发布说明 `docs/release-notes/v<version>.md`（v0.1.9 之后的版本）必须包含 macOS 安装段、仅 Apple Silicon、ad-hoc 未公证、Gatekeeper 放行（含 `xattr`）与 `aarch64.dmg` 产物名；`release-notes` 脚本会强制校验这些提示。
+- 发布说明 `docs/release-notes/v<version>.md`（v0.1.9 之后的版本）默认必须包含 macOS 安装段、仅 Apple Silicon、ad-hoc 未公证、Gatekeeper 放行（含 `xattr`）与 `aarch64.dmg` 产物名；模板可用 `{{MACOS_INSTALL}}` 与 `{{MACOS_LIMIT}}` 占位，`release-notes.mjs --dist dist` 会按 `dist` 是否含 `Pixweft-macos-arm64.dmg` 自动生成：缺 DMG 时省略 macOS 安装项并在已知限制中写明「macOS 包本版本暂缓发布」，不指向不存在的资产。
 - 发布说明保持简洁：重点写用户可见变更、升级/迁移注意事项与安装/平台限制，避免把内部流程或重复说明写进发布页。
 
-### macOS runner 排队失败时的补救（2026-12-25 更新）
+### macOS runner 排队失败时的补救（2026-12-26 更新）
 
-- 症状：`release.yml` 调用的 reusable `build-macos` 在 GitHub 获取 `macos-15` runner 阶段超时被 `cancelled`，随后 `Checksums, notes and GitHub Release` 被跳过；Windows/Linux/Android 构建仍可成功。job 详情里 `runner_name` 为空、`steps` 为 0、排队约 15 分钟（GitHub 托管 runner 获取超时）即可确认是 runner 容量问题，不是 DMG 构建或签名失败。2026-12-22 的 v0.1.10、12-23 的 v0.1.11、12-24 的 v0.1.12 连续三次都是这个原因；2026-11 起 GitHub 托管 macOS 容量长期紧张，无法通过 `timeout-minutes` 或 `continue-on-error` 规避。
-- **首选（无需下载产物）：`gh run rerun <run-id> --failed`**。容量恢复后重跑失败 job，同一 run 里已成功的 `build-windows` / `build-linux` / `build-android` 及其 artifact 会被复用；macOS 成功后再自动执行 `release` job 完成校验、笔记与发布。容量紧张时可能仍被取消，间隔几分钟到几十分钟多试几次，期间不要推新 tag 或新提交。
-- 不要先做手工组装：v0.1.12 时走了手工下载路线，本机到 GitHub artifact 存储的连接反复中途重置且不支持续传，85MB 的 Linux 产物花了约 8 小时。只有 `rerun --failed` 多次仍拿不到 runner、或需要单独补一个平台的产物时才进入下面的手工流程。
-- 独立补跑：`gh workflow run macos-build.yml --ref vX.Y.Z`（**必须用 tag**，不要 `main`：tag 之后 `main` 可能已有新提交），等待 `macOS build` workflow 成功并产出 `build-macos` artifact。独立的 `build-macos` 成功不会自动触发已经跳过的 `release` job。
-- 手工组装兜底：把 `build-windows`、`build-linux`、`build-android`（来自 Release run）与 `build-macos`（来自独立 run）下载到临时 `dist/`，扁平化目录后依次运行 `node scripts/release-artifacts.mjs aliases dist`、`node scripts/release-artifacts.mjs sums dist`、`node scripts/release-artifacts.mjs verify dist`、`node scripts/release-notes.mjs --out dist/RELEASE_NOTES.md`（`aliases` 会移除带版本文件，只保留稳定别名，最终资产固定为 5 个安装包 + `RELEASE_NOTES.md` + `SHA256SUMS`）。下载 artifact 中断时不要整包重试：`gh api` 带 `Range: bytes=start-end` 分片（Git Bash 下加 `MSYS_NO_PATHCONV=1`）追加，凑齐后 `unzip -t` 校验。不要另设全局版本号或改 tag，优先补全当前 tag 的 Release。
-- 上传大资产遇到连接重置时重试 `gh release upload --clobber`；优先创建 draft、逐个上传并核对全部资产（5 个稳定别名安装包、`RELEASE_NOTES.md` 与 `SHA256SUMS`；不得出现带版本号重复文件）后再执行 `gh release edit --draft=false --title ... --notes-file ...`，避免发布半成品；上传失败时 draft 保留可重跑。
+- 症状：`release.yml` 调用的 reusable `build-macos` 在 GitHub 获取 `macos-15` runner 阶段超时被 `cancelled`；Windows/Linux/Android 构建仍可成功。job 详情里 `runner_name` 为空、`steps` 为 0、排队约 15 分钟（GitHub 托管 runner 获取超时）即可确认是 runner 容量问题，不是 DMG 构建或签名失败。2026-12-22 的 v0.1.10、12-23 的 v0.1.11、12-24 的 v0.1.12 连续三次都是这个原因；2026-11 起 GitHub 托管 macOS 容量长期紧张。
+- 当前策略：tag 流水线仍会尝试 `build-macos`；若约 15 分钟拿不到 runner 被取消，`release` job 不再被卡住，会自动用 Windows/Linux/Android 产物完成校验、生成标记「macOS 包本版本暂缓发布」的发布说明并公开 4 平台 Release（不伪造、不包含 DMG）。此时不要把 Release 当成 5 平台完整发布。
+- 等 `macos-15` 容量恢复后，再用 `gh workflow run macos-build.yml --ref vX.Y.Z`（**必须用 tag**，不要 `main`）单独构建 DMG；独立构建成功不会自动修改已发布 Release，需要按需下载 `build-macos` artifact、更新 `SHA256SUMS`/发布说明并补上传 DMG。
+- 只有需要单独补一个平台产物、且 GitHub artifact 下载可用时才走手工组装：下载对应 artifact 到临时 `dist/`，扁平化后依次运行 `aliases`/`sums`/`verify`/`release-notes`；上传大资产重试 `gh release upload --clobber`，先核对资产与 `SHA256SUMS` 再 `gh release edit --draft=false`。下载中断时不要整包重试，可用 `gh api` 的 `Range` 分片续传并 `unzip -t` 校验。
 
 ## 发布前检查单
 
@@ -54,7 +52,7 @@ npm run release:verify
 4. 改过格式 → 用当前版本文件做一次往返，确认确定性字节与旧开发版明确拒绝；并更新 `docs/FORMAT.md`。
 5. 公开面检查：无个人路径/设备型号/令牌/内部流程词；`gitleaks` 或等价工具扫历史；依赖许可更新 `THIRD_PARTY.md`。
 6. 更新 `CHANGELOG.md` 与 `docs/release-notes/v<version>.md`（三段）；提交与 tag 仅在维护者决定发布时创建。
-7. 发布构建：`npm run build:desktop` → `npm run release:collect` → `npm run release:notes` → `npm run release:verify`，确认安装/卸载与校验和；macOS 必须先在 Actions 运行 `macOS build` 的 `workflow_dispatch` 产出示意 DMG artifact，再打 tag 由 `release.yml` 自动重建并纳入 `SHA256SUMS`/Release。
+7. 发布构建：`npm run build:desktop` → `npm run release:collect` → `npm run release:notes` → `npm run release:verify`，确认安装/卸载与校验和；macOS 可先在 Actions 运行 `macOS build` 的 `workflow_dispatch` 确认 runner 可用，再打 tag 由 `release.yml` 自动构建并纳入 `SHA256SUMS`/Release；若 tag 流水线仍拿不到 macOS runner，则按上面的策略暂缓 macOS、先发布其余平台。
 
 ## 托管要求
 
